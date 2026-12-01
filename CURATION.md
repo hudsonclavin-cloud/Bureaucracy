@@ -8112,3 +8112,35 @@ statement is already committed; if the job ever misses a September, the fiscal y
 
 The held cycle of 16 December will be the first test: the November statement (FY2027, two months) should hold under
 `anchor_fiscal_year_changes` and be recorded `designedHold`. If GitHub drops the 16th again, the 17th and 18th retry it.
+
+
+## 37. Thirty-four pay leads closed as "not this post" (2026-12-01)
+
+The owner gave the pay leads a deadline of one o'clock that day, so only the cases that needed no judgement about WHICH
+office a row is were taken. Reading all 109 leads against `docs/PAY_LEADS.md`, 34 are plainly a different office from the
+post's own, and `data/curation/pay_lead_decisions.json` now records each as `not_this_post` with its basis, in the
+assistant's name and not the owner's (the basis text says so, and `decidedOn` is 2026-12-01). Nothing is published from a
+decision; every post stays unpriced with its documents-checked blank.
+
+| group | posts | why it is not this post |
+|---|---|---|
+| the printed title names another unit | 6 | "DEPUTY ADMINISTRATOR, VETERINARY SERVICES" for the FNS and FSA, "DEPUTY CHIEF, NATIONAL FOREST SYSTEM" for NRCS, "DEPUTY DIRECTOR, INTERIOR BUSINESS CENTER" for BLM, NPS and USGS |
+| the row is filed under an office of a different unit and the title is generic | 14 | EERE's and EM's Deputy Assistant Secretary (the row is Nuclear Energy's), the IHS Chief Medical Officer (ASPR's), AHRQ's Deputy Director (CMMI's), the CDC's and NIH's Principal Deputy Director (CMS's and the Administration for Native Americans'), FLETC's and the Secret Service's Deputy Director (Homeland Security Situational Awareness's and Legislative Affairs'), the FBI's Deputy Director (the U.S. Attorneys' and Trustees'), Treasury's OFR Chief Data Officer (the Assistant Secretary for Management's) and the Chiefs of Staff of FinCEN, the IRS, the Mint and the OFR (the Comptroller's and the Secretary's) |
+| the row names the Tax and Trade Bureau | 1 | the OCC's Chief Counsel |
+| the Department of the Treasury's own General Counsel at EX level IV | 3 | FinCEN's, the Mint's and the OFR's General Counsel |
+| NASA's agency CFO at EX level IV | 10 | the ten field centres' CFOs |
+
+What was **not** closed, and why. 75 leads stay open. Most of the Defense agencies' ten exact-title leads (DFAS's CFO,
+Director and General Counsel; DISA's, DLA's, DTRA's and MDA's General Counsel; the DHA's Deputy Director; DTRA's
+Director; the CAAF's Clerk of the Court) and the one-row head-office Chiefs of Staff and General Counsels (OMB, ONDCP,
+OPM, SBA, SSA, NASA, NSF, FCC, FERC, DOT, DOI) look like "yes", and the Treasury's own Chief of Staff, Deputy General
+Counsel and Executive Secretary and the TTB's Chief Counsel too. A "yes" is the owner's, and it publishes a salary only
+through a reviewed-row route that does not exist yet: a sixth `plum_current` pass (a table keyed by node id with the
+export's agency, organisation and title copied exactly, re-checked against the committed export every run, mirrored in
+the gate, worded on the panel as this project's identification and never as the export's statement, and claiming no
+placement). It is a small build and it is not started. The rest are leads whose rows come from several organisations at
+different rates (the department-level Chiefs of Staff, Deputy General Counsels and Chief Counsels), which only a person who
+knows the office can settle.
+
+The criterion-2 reach test read 109 as a literal and now reads the open count from the decisions file, so the next batch of
+decisions moves it without editing a test.

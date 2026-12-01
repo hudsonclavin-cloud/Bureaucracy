@@ -4,7 +4,7 @@
 > budget passing the first month of fiscal year 2027, so `anchor_fiscal_year_changes` now holds it for a person, the
 > workflow retries on the 16th to 18th with one cycle per month, and the statement's registry lag is 15 days
 > (CURATION.md §36). Open, the owner's: keep the last COMPLETED fiscal year as the headline with the new year beside it,
-> or let the headline become the new year to date (§36.3). The pay leads (docs/PAY_LEADS.md, 109) and the $3.15tn of
+> or let the headline become the new year to date (§36.3). The pay leads (docs/PAY_LEADS.md: 109, of which 34 were closed on 2026-12-01 as clear "not this post" cases, 75 open; CURATION.md §37) and the $3.15tn of
 > printed programme lines still apportioned to estimated children (criterion 4b) are not worked; analysis from a
 > stopped session is not kept.
 >
