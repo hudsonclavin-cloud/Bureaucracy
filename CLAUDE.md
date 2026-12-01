@@ -6214,6 +6214,17 @@ clean. The workflow runs `--hold` monthly and on demand, uploads the report
 and opens a pull request from an `update/` branch; merging it is the publish
 step, and nothing pushes to `main`. `CURATION.md` §30.
 
+**The fiscal-year rollover and the schedule's retries (since 2026-12-01, `CURATION.md` §36).** The first statement of a
+fiscal year changes what every measured cost means (the figures are fiscal-year-to-date), and a rehearsal on 2026-11-16
+showed the change budget passing it: anchor $7.40tn → $0.77tn, median measured cost to 7.9%. `anchor_fiscal_year_changes`
+is the seventh budget rule and HOLDS such a build for a person (October to December belong to the next fiscal year; two
+statements in one year never trip it; the gate accepts a six-rule entry recorded before 2026-12-01). A scheduled cycle held
+by that rule alone is recorded `designedHold` and neither counts toward nor breaks the clean streak. The workflow fires
+on the 16th to 18th, because GitHub dropped the event of 2026-11-16; only one scheduled cycle per calendar month runs
+(branch guard `update/scheduled-YYYY-MM`, and the script's own month guard). The statement's registry lag is 15 days with
+a 35-day margin. Not decided, the owner's: whether the headline should stay the last COMPLETED fiscal year with the new
+year published beside it as a year-to-date line (§36.3).
+
 ### Export and download (`scripts/export_flat_csv.py`, since 2026-10-22)
 
 `output/nodes.csv` is one row per node in tree order, 52 columns, each read

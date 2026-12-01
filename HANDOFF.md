@@ -1,5 +1,13 @@
 # HANDOFF — read this first, then CLAUDE.md
 
+> **Updated 2026-12-01.** The 2026-11-16 scheduled update cycle never fired; a rehearsal on that day showed the change
+> budget passing the first month of fiscal year 2027, so `anchor_fiscal_year_changes` now holds it for a person, the
+> workflow retries on the 16th to 18th with one cycle per month, and the statement's registry lag is 15 days
+> (CURATION.md §36). Open, the owner's: keep the last COMPLETED fiscal year as the headline with the new year beside it,
+> or let the headline become the new year to date (§36.3). The pay leads (docs/PAY_LEADS.md, 109) and the $3.15tn of
+> printed programme lines still apportioned to estimated children (criterion 4b) are not worked; analysis from a
+> stopped session is not kept.
+>
 > **Updated 2026-11-03.** Everything below is the state at 2026-10-12 and is out of date in its numbers. The
 > current state is `docs/DEFINITION_OF_DONE.md`'s finish-line table, `docs/NEXT_CYCLE.md` and `CURATION.md`
 > §28–§35. What changed since: criterion 2 was **redefined** on 2026-11-03 (every post is priced, carries a

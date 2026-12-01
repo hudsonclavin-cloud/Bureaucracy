@@ -14,11 +14,14 @@ name: update cycle (hold mode)
 
 on:
   schedule:
-    # the 16th of each month, 09:17 UTC. The Monthly Treasury Statement appears on
-    # the 8th business day, which is the 12th or 13th in some months (November
-    # 2026, January 2027), so the 12th could run before the statement exists and
-    # leave the anchor a month stale. The 16th is after it in every month.
-    - cron: "17 9 16 * *"
+    # the 16th to the 18th of each month, 09:17 UTC. The Monthly Treasury Statement
+    # appears on the 8th business day, which is the 12th to the 14th in some months, so the
+    # 16th is after it (the September statement, the fiscal year's close, appears later in
+    # October and a firing that finds nothing newer stays clean). GitHub dropped the event of
+    # 2026-11-16 (every earlier run was started by hand), so the two following days retry it:
+    # only ONE scheduled cycle per calendar month runs and is recorded (the branch guard below
+    # and `scripts/update_cycle.py`'s own month guard), so a retry never counts twice.
+    - cron: "17 9 16-18 * *"
   workflow_dispatch:
     inputs:
       offline:
@@ -43,15 +46,27 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: A scheduled retry stops when this month's cycle already has its branch
+        id: guard
+        if: github.event_name == 'schedule'
+        run: |
+          if git ls-remote --exit-code --heads origin "update/scheduled-$(date -u +%Y-%m)" >/dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "This month's scheduled cycle already has its branch (update/scheduled-$(date -u +%Y-%m)); nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
       - uses: actions/setup-python@v5
+        if: steps.guard.outputs.skip != 'true'
         with:
           python-version: "3.12"
 
       - uses: actions/setup-node@v4
+        if: steps.guard.outputs.skip != 'true'
         with:
           node-version: "20"
 
       - name: Install the test and smoke dependencies
+        if: steps.guard.outputs.skip != 'true'
         run: |
           python -m pip install --upgrade pip
           python -m pip install pytest
@@ -60,6 +75,7 @@ jobs:
 
       - name: Run the cycle in hold mode
         id: cycle
+        if: steps.guard.outputs.skip != 'true'
         continue-on-error: true
         env:
           BUREAUCRACY_PIPELINE_UA: "bureaucracy-data-pipeline/1.0 (+https://github.com/hudsonclavin-cloud/Bureaucracy; scheduled update cycle)"
@@ -71,7 +87,7 @@ jobs:
           echo "exit=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
 
       - name: Upload the report and the log
-        if: always()
+        if: always() && steps.guard.outputs.skip != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: update-cycle-report
@@ -82,14 +98,18 @@ jobs:
             data/audit/review_queue.json
 
       - name: Open a pull request with the cycle's result
-        if: always()
+        if: always() && steps.guard.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
           git config user.name "update-cycle"
           git config user.email "update-cycle@users.noreply.github.com"
-          BRANCH="update/$(date -u +%Y-%m-%d)-${{ github.run_id }}"
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            BRANCH="update/scheduled-$(date -u +%Y-%m)"
+          else
+            BRANCH="update/$(date -u +%Y-%m-%d)-${{ github.run_id }}"
+          fi
           git checkout -b "$BRANCH"
           git add -A tests/fixtures data data/audit docs output/graph.json output/graph.min.json output/candidate_nodes.json output/change_history.json output/update_cycle_report.json output/pipeline_stats.json 2>/dev/null || true
           if git diff --cached --quiet; then

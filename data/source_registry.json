@@ -8,9 +8,9 @@
       "publisher": "Treasury, Bureau of the Fiscal Service (FiscalData)",
       "cadence": {
         "kind": "period_end_monthly",
-        "lagDays": 20,
-        "overdueMarginDays": 30,
-        "basis": "the statement for a month appears early in the next month, the September (fiscal year-end) statement later in October; the reviewer's statement of the publisher's cycle, not read from a publisher's document; to be tuned on the first cycles"
+        "lagDays": 15,
+        "overdueMarginDays": 35,
+        "basis": "the statement for a month appears about the 8th business day of the next month (the 12th to the 14th in some months, the September statement later in October); the update job runs on the 16th to the 18th, so a statement is due from the 16th and 'expected by' is the 15th; the margin keeps 'overdue after' on the 19th to the 22nd, after the last retry; the reviewer's statement of the publisher's cycle, not read from a publisher's document; to be tuned on the first cycles"
       },
       "copy": {
         "kind": "graph_root",

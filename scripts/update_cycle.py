@@ -56,6 +56,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from data_pipeline import freshness as fr  # noqa: E402
+from data_pipeline.changes import RULE_FISCAL_YEAR_CHANGES  # noqa: E402
 from data_pipeline.crawler.treasury_outlays import API_URL as MTS_API_URL  # noqa: E402
 
 GRAPH = PROJECT_ROOT / "output" / "graph.json"
@@ -296,11 +297,38 @@ def clean_streak(cycles: list[dict[str, Any]]) -> int:
     for record in reversed(cycles):
         if record.get("trigger") != SCHEDULED_TRIGGER:
             continue
+        if record.get("designedHold"):
+            # The first statement of a fiscal year is held for a person ON PURPOSE (changes.RULE_FISCAL_YEAR_CHANGES):
+            # every measured cost restarts with the year. A cycle held by that rule and nothing else says the job
+            # worked, so it neither counts nor breaks the run, as a cycle a person started does not.
+            continue
         if record.get("mode") == "hold" and record.get("clean"):
             streak += 1
         else:
             break
     return streak
+
+
+def tripped_budget_rules() -> list[str]:
+    """The change budget rules the latest recorded build tripped, by name (empty when none, or when nothing was recorded)."""
+    try:
+        history = json.loads((PROJECT_ROOT / "output" / "change_history.json").read_text(encoding="utf-8"))
+        rules = history[0]["budget"]["rules"]
+        return [str(r["rule"]) for r in rules if r.get("tripped")]
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return []
+
+
+def cycle_month(record: dict[str, Any]) -> str | None:
+    """`YYYY-MM` (UTC) of a cycle record's start, or None."""
+    text = str(record.get("startedAt") or "")
+    return text[:7] if len(text) >= 7 and text[:4].isdigit() and text[4] == "-" and text[5:7].isdigit() else None
+
+
+def scheduled_cycle_of_month(cycles: list[dict[str, Any]], month: str) -> dict[str, Any] | None:
+    """The month's recorded scheduled cycle (the first), if any: the schedule fires on three days a month so that a
+    dropped event is retried, and only one cycle per calendar month is ever recorded."""
+    return next((r for r in cycles if r.get("trigger") == SCHEDULED_TRIGGER and cycle_month(r) == month), None)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -318,6 +346,12 @@ def main(argv: list[str] | None = None) -> int:
 
     started = now_iso()
     today = date.today()
+    if not args.plan and trigger_of_this_run() == SCHEDULED_TRIGGER:
+        earlier = scheduled_cycle_of_month(load_cycles(), started[:7])
+        if earlier is not None:
+            print(f"retry firing: the scheduled cycle for {started[:7]} is already recorded (started {earlier.get('startedAt')}, "
+                  f"{'clean' if earlier.get('clean') else 'held'}); nothing fetched, nothing rebuilt, nothing recorded")
+            return 0
     graph = json.loads(GRAPH.read_text(encoding="utf-8"))
     registry = fr.load_registry()
     block, refused_rows = fr.derive(graph, registry, today)
@@ -395,6 +429,7 @@ def main(argv: list[str] | None = None) -> int:
     elif budget["exit"] != 0:
         report["held"] = True
         report["reasons"].append(f"the change history step exited {budget['exit']}")
+    report["budgetRulesTripped"] = tripped_budget_rules()
     step("gate", [PYTHON, str(PROJECT_ROOT / "scripts" / "validate_published_graph.py")])
     if not args.no_tests:
         step("test suite", [PYTHON, "-m", "pytest", "tests/", "-q", "-p", "no:cacheprovider"], timeout=5400)
@@ -417,9 +452,13 @@ def main(argv: list[str] | None = None) -> int:
 
     clean = not report["held"]
     report["clean"] = clean
+    # held by the yearly rule and by nothing else: no step failed, no other budget rule tripped
+    report["designedHold"] = bool(report["held"] and report["budgetRulesTripped"] == [RULE_FISCAL_YEAR_CHANGES]
+                                  and report["reasons"] == ["the change budget held the build"])
     report["publishable"] = bool(args.publish and clean and streak >= CLEAN_CYCLES_BEFORE_PUBLISH)
     report["finishedAt"] = now_iso()
     report["verdict"] = ("PUBLISHABLE: every check passed and three held cycles were clean" if report["publishable"]
+                         else "HELD BY DESIGN: the first statement of a fiscal year; a person approves the change of year" if report["designedHold"]
                          else "HELD: a person must look" if report["held"]
                          else f"CLEAN, held by mode: {streak + 1} of {CLEAN_CYCLES_BEFORE_PUBLISH} clean scheduled held cycles once this one is recorded" if report["trigger"] == SCHEDULED_TRIGGER
                          else f"CLEAN, held by mode; started by {report['trigger']}, so it does not count toward the {CLEAN_CYCLES_BEFORE_PUBLISH} scheduled cycles ({streak} so far)")
@@ -428,6 +467,7 @@ def main(argv: list[str] | None = None) -> int:
     cycles = load_cycles()
     cycles.append({"startedAt": started, "finishedAt": report["finishedAt"], "mode": report["mode"], "trigger": report["trigger"], "clean": clean, "held": report["held"],
                    "reasons": report["reasons"], "anchorBefore": report["anchorBefore"], "anchorAfter": report.get("anchorAfter"),
+                   "budgetRulesTripped": report["budgetRulesTripped"], "designedHold": report["designedHold"],
                    "fetched": [f.get("source") for f in report["fetches"] if f.get("outcome") == "fetched"],
                    "reviewQueueOpen": report.get("reviewQueueOpen"), "publishable": report["publishable"]})
     CYCLES.parent.mkdir(parents=True, exist_ok=True)

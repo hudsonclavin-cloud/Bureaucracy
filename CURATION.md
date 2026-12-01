@@ -8055,3 +8055,60 @@ skeptics rated the high ones medium. What was changed because of them:
 Left as recorded decisions and not changed: the monthly job reports a new FWD edition and does not stream it
 (1.66 GB per cycle); a source a person fetches now names the command to run; FedScope's closed-record status rests
 on what has not appeared, as stated; the per-record FWD pay figures are not read.
+
+
+## 36. The fiscal-year rollover is held for a person, and the schedule retries (2026-12-01)
+
+### 36.1 What was found
+
+On 2026-11-16 the update job was due and did not run: GitHub started no scheduled event (every run of the workflow so
+far had been started by hand). Rehearsing it on that day, with the October 2026 statement (record date 2026-10-31, the
+FIRST month of fiscal year 2027) fetched through the job's own function and rebuilt exactly as the job rebuilds, showed
+three things:
+
+1. The registry gave the statement a 20-day lag, so on the 16th the statement for the month just ended was never due:
+   the job would have refreshed it every other month.
+2. Adopting the October statement passed every check. The anchor fell from $7,395.8bn (fiscal year 2026 complete) to
+   $773.0bn, the median measured cost fell to 7.9% of its figure, 15 measured lines changed sign and one lost its line
+   (the Corporation for Public Broadcasting), 121 large moves were queued as events, and the change budget printed
+   "within the change budget". The figures are fiscal-year-to-date, so the first statement of a fiscal year changes what
+   every measured cost and estimate means; nothing in the budget said so.
+3. Three suite tests failed: one for the cents of the September statement, two pinned to the calendar or to one
+   statement. One of them (`test_the_known_states_on_the_published_graph`) failed on any rebuild after 2026-11-09 with no
+   change in the data at all.
+
+### 36.2 What was built
+
+- `anchor_fiscal_year_changes`, the seventh change-budget rule (`data_pipeline/changes.py`, mirrored dated by the gate):
+  a build whose anchor statement belongs to a different fiscal year (October to December count to the next year) than the
+  previous build's HOLDS, with the two statements and the number of restarted measured costs in its detail. Large moves
+  between those statements are not also queued as 121 events: the single hold says it. Two statements in one fiscal year
+  never trip it. An entry recorded before 2026-12-01 carries six rules and is accepted.
+- A scheduled cycle held by that rule and by nothing else is `designedHold` and neither counts toward nor breaks the
+  streak (a cycle a person started is treated the same way); any other held scheduled cycle still breaks it. The record
+  names the tripped rules (`budgetRulesTripped`).
+- The statement's registry row: `lagDays 15`, `overdueMarginDays 35`, so it is due from the 16th and not overdue before
+  the 19th to the 22nd.
+- The workflow fires on the 16th to the 18th. Only one scheduled cycle per calendar month runs and is recorded: a guard
+  step skips a firing when the branch `update/scheduled-YYYY-MM` already exists on the remote (a scheduled run's branch
+  is named that), and the script itself exits 0 having written nothing when a scheduled cycle of the month is recorded.
+- `test_the_known_states_on_the_published_graph` derives the Federal Workforce Data status from the block's own dates.
+
+### 36.3 Not built, and why
+
+The decision this does NOT make is what the site should show once a new fiscal year's statement exists: today the build
+adopts the newest statement as the anchor, so after a person approves the hold the site's headline costs become one
+month of the new year. The alternative the rehearsal considered is to keep the last completed fiscal year as the cost
+basis and publish the new year's figure beside it as a year-to-date line (a per-node `treasuryYearToDate` block from a
+second pass of the exporter's own matching on the newer statement, a gate mirror and a panel line). It is a day's work
+and changes what the headline means, so it is the owner's call. If the owner takes it, three tests pinned to the basis
+statement's cents (`test_post_dollar_weights` and `test_treasury_row_aliases`, both read the figure the graph's own
+`statement_file` names) need to read it from there.
+
+Also not built: the job still fetches only the API's newest statement, not every month between. This year the September
+statement is already committed; if the job ever misses a September, the fiscal year's close would not be committed by it.
+
+### 36.4 What would change this
+
+The held cycle of 16 December will be the first test: the November statement (FY2027, two months) should hold under
+`anchor_fiscal_year_changes` and be recorded `designedHold`. If GitHub drops the 16th again, the 17th and 18th retry it.

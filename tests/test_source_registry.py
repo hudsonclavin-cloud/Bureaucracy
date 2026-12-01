@@ -132,8 +132,14 @@ class RegistryTests(unittest.TestCase):
         # the one source whose next edition is past the margin as of this build; FedScope is a closed record
         # since Federal Workforce Data (its successor, a monthly source of its own) became the headline headcount
         self.assertEqual(by_id["opm_fedscope_employment"]["statusAtBuild"], fr.STATUS_CLOSED)
-        self.assertEqual(by_id["opm_fwd_employment"]["statusAtBuild"], fr.STATUS_CURRENT)
-        self.assertEqual(by_id["opm_fwd_employment"]["copy"]["date"], "2026-08-31")
+        # Federal Workforce Data's status depends on the day the graph was built (its next edition is expected
+        # about 40 days after a month's end): pin it to the block's own dates, never to a literal, or any rebuild
+        # after the expected-by date fails with no data change at all (found 2026-11-16).
+        fwd = by_id["opm_fwd_employment"]
+        self.assertEqual(fwd["copy"]["date"], "2026-08-31")
+        built_on = fr.parse_date(self.block["asOf"])
+        self.assertEqual(fwd["statusAtBuild"], fr.STATUS_CURRENT if built_on <= fr.parse_date(fwd["expected"]["expectedBy"])
+                         else fr.STATUS_EXPECTED if built_on <= fr.parse_date(fwd["expected"]["overdueAfter"]) else fr.STATUS_OVERDUE)
         self.assertEqual(by_id["doj_usao_ad_pay_plan"]["statusAtBuild"], fr.STATUS_OVERDUE)
 
     def test_the_committed_document_is_what_the_script_renders(self):

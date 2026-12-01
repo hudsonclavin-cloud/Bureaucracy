@@ -93,7 +93,7 @@
       }
     ],
     "__sourceRegistry": {
-      "asOf": "2026-11-03",
+      "asOf": "2026-12-01",
       "cadencesAre": "the reviewer's statements of each publisher's cycle, with a basis beside each; none was read from a publisher's own schedule, and every lag and margin is to be tuned on the first update cycles",
       "sources": [
         {
@@ -102,10 +102,10 @@
           "publisher": "Treasury, Bureau of the Fiscal Service (FiscalData)",
           "cadence": {
             "kind": "period_end_monthly",
-            "lagDays": 20,
-            "overdueMarginDays": 30,
-            "basis": "the statement for a month appears early in the next month, the September (fiscal year-end) statement later in October; the reviewer's statement of the publisher's cycle, not read from a publisher's document; to be tuned on the first cycles",
-            "text": "monthly; published about 20 days after the period, overdue 30 days after that"
+            "lagDays": 15,
+            "overdueMarginDays": 35,
+            "basis": "the statement for a month appears about the 8th business day of the next month (the 12th to the 14th in some months, the September statement later in October); the update job runs on the 16th to the 18th, so a statement is due from the 16th and 'expected by' is the 15th; the margin keeps 'overdue after' on the 19th to the 22nd, after the last retry; the reviewer's statement of the publisher's cycle, not read from a publisher's document; to be tuned on the first cycles",
+            "text": "monthly; published about 15 days after the period, overdue 35 days after that"
           },
           "copy": {
             "kind": "graph_root",
@@ -116,11 +116,11 @@
           },
           "expected": {
             "next": "2026-10-31",
-            "expectedBy": "2026-11-20",
+            "expectedBy": "2026-11-15",
             "overdueAfter": "2026-12-20",
             "recheckDue": null
           },
-          "statusAtBuild": "current",
+          "statusAtBuild": "newer_edition_expected",
           "lastReadAfterExpected": null,
           "graphFields": [
             {
@@ -208,7 +208,7 @@
             "overdueAfter": "2027-01-28",
             "recheckDue": null
           },
-          "statusAtBuild": "current",
+          "statusAtBuild": "newer_edition_expected",
           "lastReadAfterExpected": false,
           "graphFields": [
             "spendingByKind"
@@ -245,7 +245,7 @@
             "overdueAfter": "2026-12-29",
             "recheckDue": null
           },
-          "statusAtBuild": "current",
+          "statusAtBuild": "newer_edition_expected",
           "lastReadAfterExpected": false,
           "graphFields": [
             {
@@ -679,7 +679,7 @@
             "overdueAfter": "2026-12-09",
             "recheckDue": null
           },
-          "statusAtBuild": "current",
+          "statusAtBuild": "newer_edition_expected",
           "lastReadAfterExpected": false,
           "graphFields": [
             {
@@ -1326,8 +1326,8 @@
       ],
       "unused": [],
       "counts": {
-        "current": 25,
-        "newer_edition_expected": 0,
+        "current": 21,
+        "newer_edition_expected": 4,
         "overdue": 1,
         "recheck_due": 0,
         "closed_record": 2,

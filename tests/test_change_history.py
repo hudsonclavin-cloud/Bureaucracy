@@ -81,7 +81,9 @@ class DiffTests(unittest.TestCase):
         rules, _ = self._rules(base, copy.deepcopy(base))
         self.assertFalse(rules[ch.RULE_REBUILT_WITHOUT_STATEMENT])
         self.assertEqual(ch.BUDGET_RULES[:5], ch.BUDGET_RULES_ORIGINAL)
+        self.assertEqual(ch.BUDGET_RULES[:6], ch.BUDGET_RULES_SIX)
         self.assertEqual(tuple(gate.CHANGE_BUDGET_RULES), ch.BUDGET_RULES)
+        self.assertEqual(tuple(gate.CHANGE_BUDGET_RULES_SIX), ch.BUDGET_RULES_SIX)
 
     def test_the_gate_accepts_the_original_five_rules_only_on_an_entry_recorded_before_the_sixth_existed(self):
         import tempfile
@@ -102,8 +104,41 @@ class DiffTests(unittest.TestCase):
         five["builtAt"] = gate.CHANGE_BUDGET_SIXTH_RULE_FROM + "T08:00:00Z"
         self.assertTrue(budget_violations([five]), "recorded after it, so it must carry all six")
         six = copy.deepcopy(five)
-        six["budget"]["rules"] = [{"rule": r, "tripped": False, "detail": "x"} for r in ch.BUDGET_RULES]
-        self.assertEqual(budget_violations([six]), [])
+        six["budget"]["rules"] = [{"rule": r, "tripped": False, "detail": "x"} for r in ch.BUDGET_RULES_SIX]
+        self.assertEqual(budget_violations([six]), [], "six rules are all an entry recorded before the seventh existed carries")
+        six["builtAt"] = gate.CHANGE_BUDGET_SEVENTH_RULE_FROM + "T08:00:00Z"
+        self.assertTrue(budget_violations([six]), "recorded after the seventh rule, so it must carry all seven")
+        seven = copy.deepcopy(six)
+        seven["budget"]["rules"] = [{"rule": r, "tripped": False, "detail": "x"} for r in ch.BUDGET_RULES]
+        self.assertEqual(budget_violations([seven]), [])
+
+    def test_the_first_statement_of_a_fiscal_year_holds_the_build_for_a_person(self):
+        self.assertEqual([ch.fiscal_year_of(d) for d in ("2026-09-30", "2026-10-31", "2026-12-31", "2027-01-31", "", None, "bad")],
+                         [2026, 2027, 2027, 2027, None, None, None])
+        base = small_graph()
+        base["__budgetSummary"]["record_date"] = "2026-09-30"
+        # September (FY2026 complete) -> October (FY2027, one month): held, and every large move is ONE hold, not a hundred events
+        after = copy.deepcopy(base); after["__budgetSummary"]["record_date"] = "2026-10-31"
+        after["children"][0]["children"][0]["resolved_total_amount"] = 100_000_000.0
+        before = copy.deepcopy(base); before["children"][0]["children"][0]["resolved_total_amount"] = 2_500_000_000.0
+        rules, entry = self._rules(before, after)
+        self.assertTrue(rules[ch.RULE_FISCAL_YEAR_CHANGES]); self.assertTrue(entry["budget"]["held"])
+        self.assertEqual(entry["measuredCosts"]["forReview"], [])
+        detail = next(r["detail"] for r in entry["budget"]["rules"] if r["rule"] == ch.RULE_FISCAL_YEAR_CHANGES)
+        self.assertIn("fiscal year 2026", detail); self.assertIn("fiscal year 2027", detail)
+        self.assertEqual(entry["anchor"]["before"]["fiscalYear"], 2026); self.assertEqual(entry["anchor"]["after"]["fiscalYear"], 2027)
+        # two statements in one fiscal year (August -> September; October -> November) never trip it
+        for first, second in (("2026-08-31", "2026-09-30"), ("2026-10-31", "2026-11-30")):
+            a = copy.deepcopy(base); a["__budgetSummary"]["record_date"] = first
+            b = copy.deepcopy(base); b["__budgetSummary"]["record_date"] = second
+            rules, entry = self._rules(a, b)
+            self.assertFalse(rules[ch.RULE_FISCAL_YEAR_CHANGES], (first, second)); self.assertFalse(entry["budget"]["held"])
+        # an unchanged anchor, and a lost anchor, are not a rollover
+        rules, _ = self._rules(base, copy.deepcopy(base))
+        self.assertFalse(rules[ch.RULE_FISCAL_YEAR_CHANGES])
+        lost = copy.deepcopy(base); lost["__budgetSummary"] = {}
+        rules, _ = self._rules(base, lost)
+        self.assertFalse(rules[ch.RULE_FISCAL_YEAR_CHANGES]); self.assertTrue(rules[ch.RULE_ANCHOR_LOST])
 
     def test_an_event_record_stays_open_until_a_person_resolves_it_and_a_condition_record_closes(self):
         today = "2026-10-25"
