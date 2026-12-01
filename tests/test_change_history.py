@@ -81,7 +81,9 @@ class DiffTests(unittest.TestCase):
         rules, _ = self._rules(base, copy.deepcopy(base))
         self.assertFalse(rules[ch.RULE_REBUILT_WITHOUT_STATEMENT])
         self.assertEqual(ch.BUDGET_RULES[:5], ch.BUDGET_RULES_ORIGINAL)
+        self.assertEqual(ch.BUDGET_RULES[:6], ch.BUDGET_RULES_SIX)
         self.assertEqual(tuple(gate.CHANGE_BUDGET_RULES), ch.BUDGET_RULES)
+        self.assertEqual(tuple(gate.CHANGE_BUDGET_RULES_SIX), ch.BUDGET_RULES_SIX)
 
     def test_the_gate_accepts_the_original_five_rules_only_on_an_entry_recorded_before_the_sixth_existed(self):
         import tempfile
@@ -102,8 +104,41 @@ class DiffTests(unittest.TestCase):
         five["builtAt"] = gate.CHANGE_BUDGET_SIXTH_RULE_FROM + "T08:00:00Z"
         self.assertTrue(budget_violations([five]), "recorded after it, so it must carry all six")
         six = copy.deepcopy(five)
-        six["budget"]["rules"] = [{"rule": r, "tripped": False, "detail": "x"} for r in ch.BUDGET_RULES]
-        self.assertEqual(budget_violations([six]), [])
+        six["budget"]["rules"] = [{"rule": r, "tripped": False, "detail": "x"} for r in ch.BUDGET_RULES_SIX]
+        self.assertEqual(budget_violations([six]), [], "six rules are all an entry recorded before the seventh existed carries")
+        six["builtAt"] = gate.CHANGE_BUDGET_SEVENTH_RULE_FROM + "T08:00:00Z"
+        self.assertTrue(budget_violations([six]), "recorded after the seventh rule, so it must carry all seven")
+        seven = copy.deepcopy(six)
+        seven["budget"]["rules"] = [{"rule": r, "tripped": False, "detail": "x"} for r in ch.BUDGET_RULES]
+        self.assertEqual(budget_violations([seven]), [])
+
+    def test_the_first_statement_of_a_fiscal_year_holds_the_build_for_a_person(self):
+        self.assertEqual([ch.fiscal_year_of(d) for d in ("2026-09-30", "2026-10-31", "2026-12-31", "2027-01-31", "", None, "bad")],
+                         [2026, 2027, 2027, 2027, None, None, None])
+        base = small_graph()
+        base["__budgetSummary"]["record_date"] = "2026-09-30"
+        # September (FY2026 complete) -> October (FY2027, one month): held, and every large move is ONE hold, not a hundred events
+        after = copy.deepcopy(base); after["__budgetSummary"]["record_date"] = "2026-10-31"
+        after["children"][0]["children"][0]["resolved_total_amount"] = 100_000_000.0
+        before = copy.deepcopy(base); before["children"][0]["children"][0]["resolved_total_amount"] = 2_500_000_000.0
+        rules, entry = self._rules(before, after)
+        self.assertTrue(rules[ch.RULE_FISCAL_YEAR_CHANGES]); self.assertTrue(entry["budget"]["held"])
+        self.assertEqual(entry["measuredCosts"]["forReview"], [])
+        detail = next(r["detail"] for r in entry["budget"]["rules"] if r["rule"] == ch.RULE_FISCAL_YEAR_CHANGES)
+        self.assertIn("fiscal year 2026", detail); self.assertIn("fiscal year 2027", detail)
+        self.assertEqual(entry["anchor"]["before"]["fiscalYear"], 2026); self.assertEqual(entry["anchor"]["after"]["fiscalYear"], 2027)
+        # two statements in one fiscal year (August -> September; October -> November) never trip it
+        for first, second in (("2026-08-31", "2026-09-30"), ("2026-10-31", "2026-11-30")):
+            a = copy.deepcopy(base); a["__budgetSummary"]["record_date"] = first
+            b = copy.deepcopy(base); b["__budgetSummary"]["record_date"] = second
+            rules, entry = self._rules(a, b)
+            self.assertFalse(rules[ch.RULE_FISCAL_YEAR_CHANGES], (first, second)); self.assertFalse(entry["budget"]["held"])
+        # an unchanged anchor, and a lost anchor, are not a rollover
+        rules, _ = self._rules(base, copy.deepcopy(base))
+        self.assertFalse(rules[ch.RULE_FISCAL_YEAR_CHANGES])
+        lost = copy.deepcopy(base); lost["__budgetSummary"] = {}
+        rules, _ = self._rules(base, lost)
+        self.assertFalse(rules[ch.RULE_FISCAL_YEAR_CHANGES]); self.assertTrue(rules[ch.RULE_ANCHOR_LOST])
 
     def test_an_event_record_stays_open_until_a_person_resolves_it_and_a_condition_record_closes(self):
         today = "2026-10-25"
@@ -176,6 +211,53 @@ class DiffTests(unittest.TestCase):
         self.assertEqual(entry["evidence"]["withdrawn"][0]["method"], "name_labelled_on_own_official_page")
         self.assertEqual([x["id"] for x in entry["sourcedFigures"]["usaspendingOutlays"]["added"]], ["dept"])
         self.assertEqual(sorted(entry["touched"]), ["dept", "exec", "leg", "new", "sec"])
+
+    def test_an_official_headcount_swapped_to_another_table_is_a_sourced_change_and_named(self):
+        base = small_graph()
+        dept = base["children"][0]["children"][0]
+        dept["employeesOfficial"] = 287
+        dept["employeesOfficialSource"] = {"source": "opm_fedscope_employment", "period": "2025-03", "url": "https://www.opm.gov/x.zip"}
+        after = copy.deepcopy(base)
+        after_dept = after["children"][0]["children"][0]
+        after_dept["employeesOfficial"] = 240
+        after_dept["employeesOfficialSource"] = {"source": "opm_fwd_employment", "period": "2026-08", "url": "https://data.opm.gov/x"}
+        entry = ch.diff_graphs(base, after, built_at="2026-11-03T00:00:00Z")
+        moved = entry["sourcedFigures"]["employeesOfficial"]["moved"]
+        self.assertEqual([(m["id"], m["before"], m["after"]) for m in moved], [("dept", 287, 240)])
+        self.assertEqual((moved[0]["sourceBefore"], moved[0]["sourceAfter"]),
+                         ("OPM FedScope 2025-03", "OPM Federal Workforce Data 2026-08"))
+        self.assertIn("dept", entry["touched"])
+        # the same count under a new edition is still a change: the monthly refresh must not be invisible
+        again = copy.deepcopy(after)
+        again["children"][0]["children"][0]["employeesOfficialSource"]["period"] = "2026-09"
+        entry2 = ch.diff_graphs(after, again, built_at="2026-12-03T00:00:00Z")
+        self.assertEqual(entry2["sourcedFigures"]["employeesOfficial"]["moved"][0]["sourceAfter"], "OPM Federal Workforce Data 2026-09")
+        # an unchanged headcount touches nothing
+        self.assertNotIn("employeesOfficial", ch.diff_graphs(after, copy.deepcopy(after), built_at="x")["sourcedFigures"])
+        # and a headcount that appears or disappears is read
+        gone = copy.deepcopy(after)
+        gone["children"][0]["children"][0].pop("employeesOfficial")
+        self.assertEqual([x["id"] for x in ch.diff_graphs(gone, after, built_at="x")["sourcedFigures"]["employeesOfficial"]["added"]], ["dept"])
+        self.assertEqual([x["id"] for x in ch.diff_graphs(after, gone, built_at="x")["sourcedFigures"]["employeesOfficial"]["withdrawn"]], ["dept"])
+
+    def test_a_headcount_dispute_is_keyed_by_node_and_source_and_named_for_its_table(self):
+        graph = small_graph()
+        dept = graph["children"][0]["children"][0]
+        dept["cost_weight_dispute"] = {"source": "opm_fwd_employment", "period": "2026-08", "curatedEmployees": "~350",
+                                       "officialEmployees": 240, "url": "https://data.opm.gov/x"}
+        first = [r for r in ch.queue_records_from_graph(graph, "2026-11-03") if r["kind"] == "cost_weight_dispute"][0]
+        dept["cost_weight_dispute"]["period"] = "2026-09"
+        second = [r for r in ch.queue_records_from_graph(graph, "2026-12-03") if r["kind"] == "cost_weight_dispute"][0]
+        self.assertEqual(first["key"], second["key"], "a monthly edition must not reopen the dispute")
+        self.assertIn("OPM Federal Workforce Data, 2026-08", first["summary"] if "summary" in first else json.dumps(first))
+        self.assertNotIn("FedScope", json.dumps(first))
+        merged = ch.merge_queue([dict(first, status="resolved", resolution="decided")], [second], "2026-12-03")
+        self.assertEqual((merged[0]["status"], merged[0]["resolution"]), ("resolved", "decided"))
+        self.assertIn("2026-09", json.dumps(merged[0]))
+        # FedScope's own dispute is still named for FedScope
+        dept["cost_weight_dispute"].update(source="opm_fedscope_employment", period="2025-03")
+        fed = [r for r in ch.queue_records_from_graph(graph, "2026-11-03") if r["kind"] == "cost_weight_dispute"][0]
+        self.assertIn("OPM FedScope 2025-03", json.dumps(fed))
 
     def test_the_queue_holds_the_graphs_disagreements_and_merges_without_deleting(self):
         base = small_graph()

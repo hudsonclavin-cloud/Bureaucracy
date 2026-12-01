@@ -67,6 +67,36 @@ class StreakTests(unittest.TestCase):
         self.assertEqual(uc.CLEAN_CYCLES_BEFORE_PUBLISH, 3)
         self.assertEqual(uc.clean_streak([{"mode": "publish", "clean": True, "trigger": "schedule"}, clean]), 1)
 
+    def test_a_cycle_held_only_by_the_yearly_rule_neither_counts_nor_breaks_the_run(self):
+        clean = {"mode": "hold", "clean": True, "trigger": "schedule"}
+        yearly = {"mode": "hold", "clean": False, "held": True, "trigger": "schedule", "designedHold": True,
+                  "budgetRulesTripped": ["anchor_fiscal_year_changes"]}
+        other = {"mode": "hold", "clean": False, "held": True, "trigger": "schedule", "designedHold": False,
+                 "budgetRulesTripped": ["node_count_drops"]}
+        self.assertEqual(uc.clean_streak([clean, clean, yearly, clean]), 3)
+        self.assertEqual(uc.clean_streak([yearly, yearly]), 0)
+        self.assertEqual(uc.clean_streak([clean, clean, other, clean]), 1, "any other held scheduled cycle still breaks it")
+
+    def test_only_the_yearly_rule_alone_makes_a_hold_by_design(self):
+        import tempfile
+        from data_pipeline import changes as ch
+        self.assertEqual(uc.RULE_FISCAL_YEAR_CHANGES, ch.RULE_FISCAL_YEAR_CHANGES)
+
+        def tripped(rules):
+            with tempfile.TemporaryDirectory() as tmp:
+                original = uc.PROJECT_ROOT
+                try:
+                    out = Path(tmp) / "output"; out.mkdir()
+                    (out / "change_history.json").write_text(json.dumps([{"budget": {"rules": [{"rule": r, "tripped": t} for r, t in rules]}}]), encoding="utf-8")
+                    uc.PROJECT_ROOT = Path(tmp)
+                    return uc.tripped_budget_rules()
+                finally:
+                    uc.PROJECT_ROOT = original
+        self.assertEqual(tripped([("node_count_drops", False), (ch.RULE_FISCAL_YEAR_CHANGES, True)]), [ch.RULE_FISCAL_YEAR_CHANGES])
+        self.assertEqual(tripped([("node_count_drops", True), (ch.RULE_FISCAL_YEAR_CHANGES, True)]), ["node_count_drops", ch.RULE_FISCAL_YEAR_CHANGES])
+        self.assertEqual(tripped([]), [])
+        self.assertEqual(uc.tripped_budget_rules.__doc__ is not None, True)
+
     def test_a_cycle_a_person_started_does_not_count_and_does_not_break_the_run(self):
         clean = {"mode": "hold", "clean": True, "trigger": "schedule"}
         for trigger in ("workflow_dispatch", "manual", None):
@@ -115,6 +145,26 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(sorted(uc.DERIVE_STEPS), derive_scripts, "a derive script the cycle does not run")
 
 
+class FetchHintTests(unittest.TestCase):
+    def test_a_source_a_person_fetches_names_the_command_to_run(self):
+        row = {"id": "opm_fwd_employment", "fetch": {"kind": "url_changes_each_period", "url": "https://data.opm.gov/x",
+                                                     "command": "python scripts/fetch_fwd_aggregate.py"}}
+        block = {"sources": [{"id": "opm_fwd_employment", "statusAtBuild": "newer_edition_expected"}]}
+        registry = {"sources": [row]}
+        results = uc.fetch_due(block, registry, dry=True)
+        self.assertEqual(results[0]["outcome"], "needs_a_reviewed_url")
+        self.assertEqual(results[0]["command"], "python scripts/fetch_fwd_aggregate.py")
+        self.assertIn("python scripts/fetch_fwd_aggregate.py", results[0]["reason"])
+        row["fetch"].pop("command")
+        self.assertNotIn("command", uc.fetch_due(block, registry, dry=True)[0])
+
+    def test_the_registry_row_for_federal_workforce_data_names_its_command(self):
+        registry = json.loads((PROJECT_ROOT / "data" / "source_registry.json").read_text(encoding="utf-8"))
+        row = next(r for r in registry["sources"] if r["id"] == "opm_fwd_employment")
+        self.assertEqual(row["fetch"]["command"], "python scripts/fetch_fwd_aggregate.py")
+        self.assertTrue((PROJECT_ROOT / "scripts" / "fetch_fwd_aggregate.py").is_file())
+
+
 class WorkflowTests(unittest.TestCase):
     def test_the_workflow_runs_the_job_in_hold_mode_and_never_pushes_to_main(self):
         self.assertTrue(WORKFLOW.is_file())
@@ -149,14 +199,45 @@ class RebuildInputTests(unittest.TestCase):
         source = Path(uc.__file__).read_text(encoding="utf-8")
         self.assertIn("rebuild_from = new_statement or newest_committed_statement()", source)
 
-    def test_the_schedule_fires_after_the_statements_latest_possible_publication(self):
+    def test_the_schedule_fires_after_the_statements_latest_possible_publication_and_retries(self):
         import re
         text = (PROJECT_ROOT / ".github" / "workflows" / "update_cycle.yml").read_text(encoding="utf-8")
-        match = re.search(r'cron:\s*"(\d+) (\d+) (\d+) \* \*"', text)
+        match = re.search(r'cron:\s*"(\d+) (\d+) (\d+)(?:-(\d+))? \* \*"', text)
         self.assertIsNotNone(match)
-        # The statement appears on the 8th business day: never later than the 13th.
-        self.assertGreaterEqual(int(match.group(3)), 14)
-        self.assertLessEqual(int(match.group(3)), 28, "every month has the day")
+        first, last = int(match.group(3)), int(match.group(4) or match.group(3))
+        # The statement appears on the 8th business day: never later than the 14th.
+        self.assertGreaterEqual(first, 15)
+        self.assertLessEqual(last, 28, "every month has the day")
+        self.assertGreater(last, first, "the later days retry a dropped event (2026-11-16 never fired)")
+        registry = json.loads((PROJECT_ROOT / "data" / "source_registry.json").read_text(encoding="utf-8"))
+        row = next(r for r in registry["sources"] if r["id"] == "monthly_treasury_statement")
+        # `expectedBy` is the period end plus the lag: always on or before the 15th, so the first firing finds it due
+        self.assertLessEqual(row["cadence"]["lagDays"], 15)
+        # the date `overdueAfter` falls on in the next month is (lag + margin) days past a month end of up to 31 days
+        self.assertGreater(row["cadence"]["lagDays"] + row["cadence"]["overdueMarginDays"] - 31, last,
+                           "a statement the retries will still fetch is never called overdue first")
+
+    def test_a_scheduled_retry_in_a_month_that_already_has_its_cycle_does_nothing(self):
+        import os
+        from unittest import mock
+        cycles = [{"startedAt": "2026-12-16T09:19:00Z", "trigger": "schedule", "mode": "hold", "clean": True},
+                  {"startedAt": "2026-12-20T10:00:00Z", "trigger": "workflow_dispatch", "mode": "hold", "clean": True}]
+        self.assertEqual(uc.scheduled_cycle_of_month(cycles, "2026-12")["startedAt"], "2026-12-16T09:19:00Z")
+        self.assertIsNone(uc.scheduled_cycle_of_month(cycles, "2027-01"), "a person's dispatch is not the schedule's cycle")
+        self.assertEqual(uc.cycle_month({"startedAt": "2026-12-16T09:19:00Z"}), "2026-12")
+        self.assertIsNone(uc.cycle_month({"startedAt": "garbage"}))
+        with mock.patch.object(uc, "load_cycles", return_value=cycles[:1]), mock.patch.object(uc, "now_iso", return_value="2026-12-17T09:20:00Z"), \
+                mock.patch.dict(os.environ, {"GITHUB_EVENT_NAME": "schedule"}), mock.patch.object(uc, "run") as ran, \
+                mock.patch.object(uc, "fetch_due") as fetched:
+            code = uc.main(["update_cycle.py", "--hold"])
+        self.assertEqual(code, 0)
+        ran.assert_not_called(); fetched.assert_not_called()
+
+    def test_the_workflow_stops_a_scheduled_retry_by_the_months_branch_and_names_the_branch_for_it(self):
+        text = (PROJECT_ROOT / ".github" / "workflows" / "update_cycle.yml").read_text(encoding="utf-8")
+        self.assertIn('git ls-remote --exit-code --heads origin "update/scheduled-$(date -u +%Y-%m)"', text)
+        self.assertIn('BRANCH="update/scheduled-$(date -u +%Y-%m)"', text)
+        self.assertGreaterEqual(text.count("steps.guard.outputs.skip != 'true'"), 6, "every step after the guard honours it")
 
     def test_the_workflow_does_not_fail_when_the_repository_forbids_opening_the_pull_request(self):
         text = (PROJECT_ROOT / ".github" / "workflows" / "update_cycle.yml").read_text(encoding="utf-8")

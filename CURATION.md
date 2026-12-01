@@ -7815,7 +7815,7 @@ edition after March 2025. FWD's newest employment edition is August 2026 (publis
 `https://data.opm.gov/api/v1/files/employment?current=true` and downloaded from
 `/api/v1/files/employment/{year}/{month}/{version}/download`; `data.opm.gov/robots.txt`
 is a 404 (nothing to obey). The next release is stated as 2026-11-04. **Held, for the
-owner:** the headcount, payroll and gate readers are stdlib-only and read the FedScope
+owner (the owner said yes on 2026-11-03; the build and what it chose to leave on FedScope are §35):** the headcount, payroll and gate readers are stdlib-only and read the FedScope
 zip's table, and this Python has no Parquet or ZSTD reader; FWD carries a per-record pay
 column (with REDACTED values) rather than a printed average, so a payroll figure would be
 a mean this repository computes; its population sentence says "pay or non-pay status";
@@ -7880,3 +7880,267 @@ alt text): the table is still headed "tables for 2025", no figure moved, and the
 overdue, correctly. A monthly refetch of that page will therefore swap the fixture every
 cycle without a figure moving. The registry's `contentCheck` could compare the table's own
 text rather than the bytes; that is a change to the job and is the owner's to ask for.
+
+## 34. Criterion 2 redefined, and the pay leads (2026-11-03)
+
+### 34.1 What the owner decided, and what this repository chose
+
+On 2026-11-03 the owner answered the last open decisions: criterion 2's wording is the
+repository's call; the GitHub "go loops" workflow must not use an AI and should "just be
+finding positions to bring to you"; FedScope's successor is adopted (§34.3).
+
+**The redefinition is a loosening and is recorded as one.** The strict criterion, "every post
+priced", cannot be reached by any build: of 4,591 posts, 1,258 (27.4%) carry a pay claim a
+committed document states, 112 are not on a federal pay schedule (the contractor-operated
+laboratories), and the other 3,221 are posts no held title-listing pay document prices (2,158
+unreached by any rule, 611 stating a multiplicity, 432 beneath replaced units, 20 listed without
+a rate). The original Decision and test are quoted in `docs/DEFINITION_OF_DONE.md`. Each of the 3,221 already carries `payNoDocument`, a record of the
+six documents read and what each prints for the title (CURATION.md §25). The criterion in
+`docs/DEFINITION_OF_DONE.md` now reads: every post is priced, carries that explained blank, or
+is put to the owner as a lead; the gap by that test is 0. The strict number, 3,221 unpriced, is
+still printed beside it and nothing here prices a post. The risk the redefinition runs, which
+the owner should weigh, is that a criterion met by recording what was read can be read as a
+criterion met by finding pay; the table row says "1,258 of 4,591 priced" for that reason.
+
+### 34.2 Pay leads, found without an AI
+
+`scripts/find_pay_leads.py` (no AI, no network, no secret) answers one question per unpriced
+post: does the committed current Plum Book export print this post's title, in an organisation
+of the post's own agency, that the reviewed matching rules did not tie to it? Of the 3,221,
+**109** are such leads (81 where exactly one organisation prints the title, 28 where several do;
+99 by the agency route and 10 by the route for an agency this graph has no node for, below). The
+rest have no title of theirs printed under their own agency, or are already tied to a printed
+row; a stamped title printed under other agencies ("Chief of Staff" appears under dozens) is not
+a lead, for the reason the current-export work gave when it refused the broad sub-organisation
+fallback. A lead is a question for a person and never a claim; nothing is published from one.
+
+**The first definition was too broad, and an adversarial review of it said so.** The first build
+reported 144. A review run over both commits of this change (five reviewers, each finding then
+checked by two skeptics) reproduced two defects: 25 of the 144 carried a listing of the current
+export already (the rules HAD tied them; the lead asked the owner a question the graph had
+answered), and 20 named only organisations the rules had already matched to some other unit,
+whose titles are that unit's. It also found 10 posts missing: the export files every Defense
+agency under "OFFICE OF THE SECRETARY OF WAR", an agency this graph has no node for, so the
+agency route never saw them, though the export prints their exact title with a rate ($228,000 for
+the Director of the Defense Finance and Accounting Service) under an organisation named for the
+post's own parent. The definition now excludes a post that carries a listing and an organisation
+tied to another unit, and adds the second route. 144 became 109.
+
+An answer is recorded in `data/curation/pay_lead_decisions.json` (kinds `not_this_post`,
+`stamp_not_a_post_of_this_agency`, `needs_a_reviewed_row`), which takes the lead out of the open
+count and publishes nothing, but only while its row names the post as it is now called (a rename
+makes the row stale and the lead stays open) and only for the two kinds that close a lead:
+`needs_a_reviewed_row`, the owner's "yes, that is the post", keeps the lead open and marked
+awaiting a row, because the decisions file supplies no figure. An unreadable or malformed file
+is an error, never an empty one. A reviewed row, where the owner names the organisation, is a
+separate step the pay modules re-check against the document. `docs/PAY_LEADS.md` is generated
+and `tests/test_pay_leads.py` compares it to a fresh render.
+
+The previous `.github/workflows/go_loops.yml` ran agent sessions with an `ANTHROPIC_API_KEY`
+secret, committed, and opened a pull request. It is deleted. `.github/workflows/pay_leads.yml`
+replaces it: it runs the script and keeps one open issue, "Pay leads awaiting the owner", with
+the count and the first leads, adding a short comment on each refresh because editing a body
+notifies nobody. **It has not yet run on GitHub**: a workflow can only be started from the default
+branch, so it is untested there until this change is merged. It needs no secret and not the "create and approve pull
+requests" repository setting, and a test asserts it contains neither a model, a secret, a push
+nor a pull-request step. `scripts/next_cycle.py` measures pay as the gap (posts with neither a
+blank nor a terminal reason: 0) and the reach (the open leads: 109); because only the owner can
+lower the reach, the loop's stop rule will ask rather than invent work.
+
+### 34.3 Federal Workforce Data, measured before it was built
+
+Measured on 2026-11-03 against data.opm.gov (`robots.txt` 404): the August 2026 employment
+edition is 2,024,832 records; the text download is a pipe-delimited stream of 1,657,827,332
+bytes with no Range support, the Parquet 57 MB in ZSTD with 64 string columns. FWD's agency and
+sub-element codes match FedScope's `AGY` and `AGYSUB`. Counts are complete; **pay is 47%
+REDACTED** (Defense and the three military departments 100%, Homeland Security 76%, Justice 66%; measured on the stream), so a payroll total from FWD
+would cover about half the records and none of Defense. The adoption therefore takes headcounts
+from FWD and leaves payroll on FedScope's March 2025 count times printed average, each with its
+own period. FWD is too large to commit verbatim and this Python has no ZSTD or Parquet reader,
+so the committed fixture is a derived aggregate (agency, sub-element, record count) with the
+stream's URL, byte count and sha256 recorded: an explicit exception to the verbatim-fixture rule,
+stated on the fixture. That build is §35.
+
+## 35. Federal Workforce Data adopted for headcounts (2026-11-03)
+
+### 35.1 What was built, and what the owner's "yes" did not decide
+
+The owner said yes to adopting FedScope's successor. §33.3 had held it for four reasons (no Parquet or
+ZSTD reader, a per-record pay column with REDACTED values, a different population sentence, a 57-76 MB
+file against the verbatim-fixture rule). §34.3 measured the pay column (47% REDACTED, Defense entirely).
+The build takes **headcounts** from FWD and leaves **payroll** on FedScope, which is a narrower adoption
+than "FWD replaces FedScope" and is this repository's choice: FWD cannot price payroll, and a payroll built
+from the other half of the pay column would describe a different population from the headcount beside it.
+
+- `data_pipeline/verification/fwd.py` and `scripts/fetch_fwd_aggregate.py`: stream the text file once
+  (`/data/blob/download/chunked/employment_202608_1.txt`; the API's `/download` address is the Parquet),
+  aggregate by (agency code, sub-element code), commit the aggregate with the stream's digest. The August
+  2026 stream was 1,657,827,332 bytes, 2,024,832 records, 514 rows, sha256 `862aeac830b170a0...`, the same on
+  two fetches a quarter of an hour apart. **The aggregate is the one fixture in the repository that is not the
+  publisher's own bytes**; it says so on its face (`derived: true`), its own digest is recomputed before it
+  is read, and the stream's cannot be recomputed offline.
+- Three documents committed verbatim: the data dictionary (`count` is the integer 1), the Data Sources page
+  (the coverage sentence and the list of what EHRI excludes) and the listing (the edition and its address).
+- `headcounts.match_fedscope` takes a `source` and a `coverage_source`; `apply_headcount_evidence` accepts
+  both sources; the exporter applies FedScope's records first and FWD's over them, so a unit FWD names
+  nothing of that name for (DAU, NTIS, BOEM, BSEE, the Wilson Center) keeps FedScope's dated count. FWD adds
+  nine small bodies.
+- `fedscope_payroll.apply_payroll_evidence` now takes FedScope's own records
+  (`data/verification/fedscope_headcount_evidence.json`) and no longer reads whichever headcount was stamped.
+  The gate's "beside a headcount for its period" relation became "beside an official headcount of either
+  source", and the payroll's own count and period are checked against the printed rows.
+- Gate: `fwd_headcount_documents` and `fwd_headcount_violations` (stdlib, its own reader, mirrors pinned by
+  `tests/test_fwd_adoption.py`).
+- Registry: `opm_fwd_employment` (monthly, next release stated 2026-11-04) and FedScope as a closed record.
+- Viewer: the panel's headcount wording follows the record's source and, for FWD, quotes the page's coverage
+  sentence and points to its exclusion list; `js/` cache version `20261103a`.
+
+### 35.2 What moved, measured
+
+186 `employeesOfficialSource` and 185 `employeesOfficial` changed; 191 nodes carry an official headcount
+(182 before; 186 FWD, 5 FedScope); 12 `cost_weight_dispute` (10 before); **no cost, no payroll and no pay
+claim moved** (0 of 5,527 `resolved_total_amount`, 181 of 181 payrolls identical). The median node's count
+is 16.6% lower than March 2025's (median ratio 0.834 over the 177 nodes carrying both; the other five carry
+FedScope's count forward), which is the workforce and the dates (FedScope's file was preliminary and, by its
+own caveat, did not reflect the 2025 reductions).
+
+### 35.3 Risks, and what would change this
+
+- The derived aggregate cannot be re-verified offline. A reviewer who doubts it re-streams the URL; the script
+  prints the stream digest to compare. If OPM re-issues an edition under the same version number with
+  different bytes, the digest will differ and the aggregate must be re-derived (FWD re-issued 187 editions as
+  new versions, published 2026-10-01 to 2026-10-04, which is why the listing's version is recorded).
+- The coverage population differs from the curated `employees` figures (civilians, uniformed members and
+  contractors mixed) as FedScope's did; the dispute rule is unchanged and no weight was recomputed.
+- FedScope is a closed record by what has not appeared, not by a statement of retirement; it reopens if an
+  edition appears.
+- The monthly job reports a new FWD edition as due and does not fetch it: 1.66 GB per cycle is not taken
+  on the runner's behalf. The next edition (September 2026 data) is stated for 2026-11-04.
+- **The identification of "Status" with "Employment" is this repository's reading.** The coverage sentence is
+  printed on OPM's Data Sources page under the "Status" dataset ("A snapshot of the federal workforce each
+  month"); the files are listed and downloaded as "Employment". No committed document says in words that they are
+  the same dataset. The reading rests on the file's own contents (one record per active civilian employee, a
+  `snapshot_yyyymm` column, codes equal to FedScope's) and on the dictionary's `count`; the panel says "status
+  file", the registry "employment", and this paragraph says which is the reading.
+
+### 35.4 What an adversarial review of §34 and §35 found, and what was done (2026-11-03)
+
+Five reviewers (the gate's soundness, the prose's honesty, the pay leads and the workflow, the aggregate and the
+fetch script, the consumers of the headcount fields) each tried to break one dimension of the two commits, and two
+skeptics tried to refute each finding. 44 findings were reported and 35 survived; none was critical, and most
+skeptics rated the high ones medium. What was changed because of them:
+
+- **The gate did not tie a headcount, a payroll or a dispute to the node it sat on.** A correct block moved to another
+  node, or copied onto an unrelated one, passed. Fixed (CLAUDE.md, the gate paragraph); FedScope-sourced headcounts,
+  which had lost their only re-read when the payroll relation was relaxed, are re-read against the committed zip;
+  the corruption tests now move whole blocks.
+- **GPO and the Tax Court were called outside the file's coverage** against the page that lists them as included.
+  Fixed with a reviewed table the page is checked against.
+- **The pay-lead definition was too broad and missed ten posts** (§34.2); the decisions file's comment and its code
+  disagreed; the workflow's notification claim was false and its present tense premature.
+- **The review queue named FWD disputes "OPM FedScope" and keyed them by period**, so each monthly edition would
+  have closed every dispute and dropped a person's resolution; the change history had no way to record a headcount
+  change at all (186 swapped silently). Fixed; the history now reads a headcount as a sourced figure with its table
+  and period. The 186-node swap of this build is recorded in this section and in the entry spanning it.
+- **The flat CSV put a March 2025 payroll beside an August 2026 headcount with no period**; it now carries the
+  headcount's table and the payroll's own count and period.
+- The aggregator now refuses a header naming a read column twice, an empty code and an unbounded line; the fetch
+  script asks robots.txt about the listing too, anchors its filename test, refuses an HTML response and is tested
+  hermetically; the fixtures README says the aggregate is derived.
+- Statements that were wrong are corrected: the original criterion-2 wording is quoted verbatim, "fourteen research
+  batches priced 11 of 627" was the thirteenth batch alone, the median was over 177 nodes and 0.834, Homeland
+  Security is 76%, the registry has 28 rows, and the generated unpriced report no longer says the blank counts as
+  unpriced under the new wording.
+
+Left as recorded decisions and not changed: the monthly job reports a new FWD edition and does not stream it
+(1.66 GB per cycle); a source a person fetches now names the command to run; FedScope's closed-record status rests
+on what has not appeared, as stated; the per-record FWD pay figures are not read.
+
+
+## 36. The fiscal-year rollover is held for a person, and the schedule retries (2026-12-01)
+
+### 36.1 What was found
+
+On 2026-11-16 the update job was due and did not run: GitHub started no scheduled event (every run of the workflow so
+far had been started by hand). Rehearsing it on that day, with the October 2026 statement (record date 2026-10-31, the
+FIRST month of fiscal year 2027) fetched through the job's own function and rebuilt exactly as the job rebuilds, showed
+three things:
+
+1. The registry gave the statement a 20-day lag, so on the 16th the statement for the month just ended was never due:
+   the job would have refreshed it every other month.
+2. Adopting the October statement passed every check. The anchor fell from $7,395.8bn (fiscal year 2026 complete) to
+   $773.0bn, the median measured cost fell to 7.9% of its figure, 15 measured lines changed sign and one lost its line
+   (the Corporation for Public Broadcasting), 121 large moves were queued as events, and the change budget printed
+   "within the change budget". The figures are fiscal-year-to-date, so the first statement of a fiscal year changes what
+   every measured cost and estimate means; nothing in the budget said so.
+3. Three suite tests failed: one for the cents of the September statement, two pinned to the calendar or to one
+   statement. One of them (`test_the_known_states_on_the_published_graph`) failed on any rebuild after 2026-11-09 with no
+   change in the data at all.
+
+### 36.2 What was built
+
+- `anchor_fiscal_year_changes`, the seventh change-budget rule (`data_pipeline/changes.py`, mirrored dated by the gate):
+  a build whose anchor statement belongs to a different fiscal year (October to December count to the next year) than the
+  previous build's HOLDS, with the two statements and the number of restarted measured costs in its detail. Large moves
+  between those statements are not also queued as 121 events: the single hold says it. Two statements in one fiscal year
+  never trip it. An entry recorded before 2026-12-01 carries six rules and is accepted.
+- A scheduled cycle held by that rule and by nothing else is `designedHold` and neither counts toward nor breaks the
+  streak (a cycle a person started is treated the same way); any other held scheduled cycle still breaks it. The record
+  names the tripped rules (`budgetRulesTripped`).
+- The statement's registry row: `lagDays 15`, `overdueMarginDays 35`, so it is due from the 16th and not overdue before
+  the 19th to the 22nd.
+- The workflow fires on the 16th to the 18th. Only one scheduled cycle per calendar month runs and is recorded: a guard
+  step skips a firing when the branch `update/scheduled-YYYY-MM` already exists on the remote (a scheduled run's branch
+  is named that), and the script itself exits 0 having written nothing when a scheduled cycle of the month is recorded.
+- `test_the_known_states_on_the_published_graph` derives the Federal Workforce Data status from the block's own dates.
+
+### 36.3 Not built, and why
+
+The decision this does NOT make is what the site should show once a new fiscal year's statement exists: today the build
+adopts the newest statement as the anchor, so after a person approves the hold the site's headline costs become one
+month of the new year. The alternative the rehearsal considered is to keep the last completed fiscal year as the cost
+basis and publish the new year's figure beside it as a year-to-date line (a per-node `treasuryYearToDate` block from a
+second pass of the exporter's own matching on the newer statement, a gate mirror and a panel line). It is a day's work
+and changes what the headline means, so it is the owner's call. If the owner takes it, three tests pinned to the basis
+statement's cents (`test_post_dollar_weights` and `test_treasury_row_aliases`, both read the figure the graph's own
+`statement_file` names) need to read it from there.
+
+Also not built: the job still fetches only the API's newest statement, not every month between. This year the September
+statement is already committed; if the job ever misses a September, the fiscal year's close would not be committed by it.
+
+### 36.4 What would change this
+
+The held cycle of 16 December will be the first test: the November statement (FY2027, two months) should hold under
+`anchor_fiscal_year_changes` and be recorded `designedHold`. If GitHub drops the 16th again, the 17th and 18th retry it.
+
+
+## 37. Thirty-four pay leads closed as "not this post" (2026-12-01)
+
+The owner gave the pay leads a deadline of one o'clock that day, so only the cases that needed no judgement about WHICH
+office a row is were taken. Reading all 109 leads against `docs/PAY_LEADS.md`, 34 are plainly a different office from the
+post's own, and `data/curation/pay_lead_decisions.json` now records each as `not_this_post` with its basis, in the
+assistant's name and not the owner's (the basis text says so, and `decidedOn` is 2026-12-01). Nothing is published from a
+decision; every post stays unpriced with its documents-checked blank.
+
+| group | posts | why it is not this post |
+|---|---|---|
+| the printed title names another unit | 6 | "DEPUTY ADMINISTRATOR, VETERINARY SERVICES" for the FNS and FSA, "DEPUTY CHIEF, NATIONAL FOREST SYSTEM" for NRCS, "DEPUTY DIRECTOR, INTERIOR BUSINESS CENTER" for BLM, NPS and USGS |
+| the row is filed under an office of a different unit and the title is generic | 14 | EERE's and EM's Deputy Assistant Secretary (the row is Nuclear Energy's), the IHS Chief Medical Officer (ASPR's), AHRQ's Deputy Director (CMMI's), the CDC's and NIH's Principal Deputy Director (CMS's and the Administration for Native Americans'), FLETC's and the Secret Service's Deputy Director (Homeland Security Situational Awareness's and Legislative Affairs'), the FBI's Deputy Director (the U.S. Attorneys' and Trustees'), Treasury's OFR Chief Data Officer (the Assistant Secretary for Management's) and the Chiefs of Staff of FinCEN, the IRS, the Mint and the OFR (the Comptroller's and the Secretary's) |
+| the row names the Tax and Trade Bureau | 1 | the OCC's Chief Counsel |
+| the Department of the Treasury's own General Counsel at EX level IV | 3 | FinCEN's, the Mint's and the OFR's General Counsel |
+| NASA's agency CFO at EX level IV | 10 | the ten field centres' CFOs |
+
+What was **not** closed, and why. 75 leads stay open. Most of the Defense agencies' ten exact-title leads (DFAS's CFO,
+Director and General Counsel; DISA's, DLA's, DTRA's and MDA's General Counsel; the DHA's Deputy Director; DTRA's
+Director; the CAAF's Clerk of the Court) and the one-row head-office Chiefs of Staff and General Counsels (OMB, ONDCP,
+OPM, SBA, SSA, NASA, NSF, FCC, FERC, DOT, DOI) look like "yes", and the Treasury's own Chief of Staff, Deputy General
+Counsel and Executive Secretary and the TTB's Chief Counsel too. A "yes" is the owner's, and it publishes a salary only
+through a reviewed-row route that does not exist yet: a sixth `plum_current` pass (a table keyed by node id with the
+export's agency, organisation and title copied exactly, re-checked against the committed export every run, mirrored in
+the gate, worded on the panel as this project's identification and never as the export's statement, and claiming no
+placement). It is a small build and it is not started. The rest are leads whose rows come from several organisations at
+different rates (the department-level Chiefs of Staff, Deputy General Counsels and Chief Counsels), which only a person who
+knows the office can settle.
+
+The criterion-2 reach test read 109 as a literal and now reads the open count from the decisions file, so the next batch of
+decisions moves it without editing a test.
