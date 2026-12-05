@@ -238,12 +238,13 @@ def treasury_rows_by_key(payload: dict) -> dict[str, list[dict]]:
     return index
 
 
-def describe_from_treasury(name: str, row: dict, period: str) -> str:
+def describe_from_treasury(name: str, row: dict) -> str:
     section = str(row.get("treasurySection") or "").strip()
     where = f" under {section}" if section else ""
-    return (f"The Monthly Treasury Statement reports outlays for {name}{where} "
-            f"({period}). This node exists because the statement names the unit; "
-            f"nothing further about it has been read.")
+    # No reporting period: the sentence is stored in the curated file and no
+    # later statement rewrites it. The cost block states the period it reads.
+    return (f"The Monthly Treasury Statement reports outlays for {name}{where}. "
+            f"This node exists because the statement names the unit.")
 
 
 def jointly_measured_names(published_path: Path) -> dict[str, tuple[str, str]]:
@@ -333,8 +334,7 @@ def describe_from_manual(name: str, manual: dict, chain: list[str], url: str) ->
     where = f" under {under}" if under else ""
     return (f"The United States Government Manual ({manual.get('edition')} edition) carries an "
             f"entry for {name}{where}. This node exists because the government's own handbook "
-            f"of itself names the unit and files it there; nothing further about it has been "
-            f"read. The entry is at {url}.")
+            f"of itself names the unit and files it there. The entry is at {url}.")
 
 
 def describe_from_account(account: dict, fiscal_year: int, url: str) -> str:
@@ -344,7 +344,30 @@ def describe_from_account(account: dict, fiscal_year: int, url: str) -> str:
             f"year {fiscal_year} prints an appropriation account titled "
             f"\"{account.get('title')}\"{printed} under the {account.get('unit')}'s total. This "
             f"node is that account, carried as a Treasury accounting line: it is not an office "
-            f"or a division, and nothing further about it has been read. The chapter is at {url}.")
+            f"or a division. The chapter is at {url}.")
+
+
+_NOTHING_FURTHER = re.compile(r"(?:;|, and) nothing further about (?:it|this unit) has been read")
+_STORED_PERIOD = re.compile(r" \((?:FYTD [^()]*|the current statement)\)(?=\. This node exists because the statement)")
+
+
+def refresh_descriptions(root: dict) -> int:
+    """Drop the two dated claims from descriptions this writer generated: that
+    nothing further has been read, and the statement period. Curated prose
+    (no ``descriptionSource``) is never touched. Returns how many changed."""
+    changed = 0
+    stack = [root]
+    while stack:
+        node = stack.pop()
+        stack.extend(c for c in (node.get("children") or []) if isinstance(c, dict))
+        if str(node.get("descriptionSource") or "") not in DESCRIPTION_SOURCE.values():
+            continue
+        old = str(node.get("desc") or "")
+        new = _STORED_PERIOD.sub("", _NOTHING_FURTHER.sub("", old))
+        if new != old:
+            node["desc"] = new
+            changed += 1
+    return changed
 
 
 def account_refusal(row: dict, parent: dict, chapter: dict) -> tuple[str, str] | tuple[None, dict]:
@@ -412,14 +435,12 @@ def official_list_entries(list_id: str) -> tuple[dict[str, list[str]], str]:
 def describe_from_list(name: str, list_id: str, printed: str, version: str) -> str:
     return (f"{name} is listed by {LIST_LABEL[list_id]} ({version}) as {printed!r}. This node "
             f"exists because that list names the unit; where it sits in this graph is the row "
-            f"author's assertion, which no list read here states, and nothing further about it "
-            f"has been read.")
+            f"author's assertion, which no list read here states.")
 
 
 def describe_from_page(name: str, url: str, matched: str) -> str:
     return (f"{name} is named on {url}, which labels it as {matched!r}. This node "
-            f"exists because that page names the unit; nothing further about it "
-            f"has been read.")
+            f"exists because that page names the unit.")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -428,12 +449,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--table", type=Path, default=DEFAULT_TABLE)
     parser.add_argument("--dry-run", action="store_true", help="decide everything, write nothing")
     parser.add_argument("--ids", nargs="*", default=[])
+    parser.add_argument("--refresh-descriptions", action="store_true", help="rewrite stored generated descriptions only; no fetch")
     parser.add_argument("--timeout", type=int, default=60)
     parser.add_argument("--sleep", type=float, default=1.0)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv[1:] if argv else None)
 
     root = load_base_graph(args.base_graph)
+    if args.refresh_descriptions:
+        changed = refresh_descriptions(root)
+        print(f"{changed} generated descriptions rewritten")
+        if changed and not args.dry_run:
+            write_json_file(args.base_graph, root)
+        return 0
     node_map, parents_of = index_tree(root)
     rows = load_table(args.table)
     if args.ids:
@@ -477,7 +505,6 @@ def main(argv: list[str] | None = None) -> int:
         from probe_treasury_rows import fetch_payload  # noqa: PLC0415 — only when a row needs it
         statement = fetch_payload(args.timeout)
     by_key = treasury_rows_by_key(statement)
-    period = str((statement.get("budgetSummary") or {}).get("label") or "the current statement")
 
     list_cache: dict[str, tuple[dict[str, list[str]], str]] = {}
     robots = RobotsPolicy(user_agent=USER_AGENT, timeout=args.timeout)
@@ -514,7 +541,7 @@ def main(argv: list[str] | None = None) -> int:
                                 "detail": f"{len(matches)} rows in the current statement carry this name"})
                 continue
             hit = matches[0]
-            node_desc = describe_from_treasury(name, hit, period)
+            node_desc = describe_from_treasury(name, hit)
             structure_detail = str(hit.get("name") or "")
             row_section = str(hit.get("treasurySection") or "")
         elif licence == LICENCE_MANUAL:

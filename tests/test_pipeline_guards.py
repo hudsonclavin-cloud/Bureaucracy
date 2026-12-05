@@ -35,7 +35,7 @@ BASE_GRAPH = {
     ],
 }
 TEST_TMP_ROOT = Path(__file__).resolve().parent / ".tmp"
-SENTINEL = "PUBLISHED-GRAPH-SENTINEL"
+SENTINEL = '{"sentinel": "PUBLISHED-GRAPH-SENTINEL"}'
 NO_DISCOVERY = {
     "wikidata_records": lambda: [],
     "official_directory_records": lambda: [],
@@ -204,6 +204,22 @@ class StageReportingTests(unittest.TestCase):
             written = json.loads((ws.path / "pipeline_stats.json").read_text(encoding="utf-8"))
             self.assertTrue(written["publication_blocked"])
             self.assertTrue(any(error.startswith("build_graph: RuntimeError") for error in written["stage_errors"]))
+        finally:
+            ws.cleanup()
+
+    def test_a_build_that_fails_part_way_puts_the_served_files_back(self) -> None:
+        ws = _Workspace()
+        try:
+            def half_written(*args, **kwargs):
+                ws.graph_output_path.write_bytes(b'{"id": "half-written"}')
+                (ws.path / "expanded_nodes.json").write_bytes(b"[]")
+                raise RuntimeError("disk full")
+
+            with mock.patch("data_pipeline.run_pipeline.build_graph", side_effect=half_written):
+                with self.assertRaises(RuntimeError):
+                    ws.run([("treasury_outlays", lambda: _acme_payload(budgetSummary={"government_total_outlay_amount": 100}))])
+            self.assertTrue(ws.graph_untouched())
+            self.assertFalse((ws.path / "expanded_nodes.json").exists(), "a file the run created is removed")
         finally:
             ws.cleanup()
 

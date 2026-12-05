@@ -108,7 +108,7 @@ class FixtureIntegrityTests(unittest.TestCase):
             copy_path.write_bytes(DEFAULT_PACKAGE.read_bytes().replace(
                 b"<AgencyName>Department of Energy</AgencyName>",
                 b"<AgencyName>Department of Widgets</AgencyName>", 1))
-            meta = json.loads((DEFAULT_PACKAGE.with_suffix(DEFAULT_PACKAGE.suffix + ".meta.json")).read_text())
+            meta = json.loads((DEFAULT_PACKAGE.with_suffix(DEFAULT_PACKAGE.suffix + ".meta.json")).read_text(encoding="utf-8"))
             (Path(tmp) / (DEFAULT_PACKAGE.name + ".meta.json")).write_text(json.dumps(meta))
             with self.assertRaises(ValueError):
                 read_manual(copy_path)

@@ -410,7 +410,7 @@ def _meta(path: Path) -> dict[str, Any]:
         raise Unreadable(f"{path.name}: sha256 on disk {digest} does not match the fetch record {meta.get('sha256')}")
     if not meta.get("final_url") or meta.get("final_url") != meta.get("url"):
         raise Unreadable(f"{path.name}: the fetch was redirected or has no final URL")
-    return {"file": str(Path(path).relative_to(PROJECT_ROOT)), "url": meta["url"], "sha256": digest,
+    return {"file": Path(path).relative_to(PROJECT_ROOT).as_posix(), "url": meta["url"], "sha256": digest,
             "fetchedAt": meta.get("fetched_at")}
 
 

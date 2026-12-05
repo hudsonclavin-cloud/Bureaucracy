@@ -249,7 +249,7 @@ def build_record(node_id: str, code: str, api_name: str, alias, dictionary: list
     if staff <= 0:
         raise Refused("staff_pay_not_positive")
     gross_total = round(sum(c[2] for c in classes), 2)
-    docs = {kind: {"url": meta.get("url"), "file": str(paths[kind].relative_to(PROJECT_ROOT)),
+    docs = {kind: {"url": meta.get("url"), "file": paths[kind].relative_to(PROJECT_ROOT).as_posix(),
                    "sha256": str(meta.get("sha256")).lower(), "fetchedAt": meta.get("fetched_at")}
             for kind, (_data, meta) in loaded.items()}
     return {

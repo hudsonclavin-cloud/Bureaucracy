@@ -46,7 +46,7 @@ FULL_ENTRIES = 6
 
 def committed_graph(ref: str = "HEAD") -> dict | None:
     try:
-        out = subprocess.run(["git", "-C", str(PROJECT_ROOT), "show", f"{ref}:output/graph.json"], check=True, capture_output=True, text=True).stdout
+        out = subprocess.run(["git", "-C", str(PROJECT_ROOT), "show", f"{ref}:output/graph.json"], check=True, capture_output=True, text=True, encoding="utf-8").stdout
     except (subprocess.CalledProcessError, OSError):
         return None
     return json.loads(out)
@@ -224,10 +224,10 @@ def main(argv: list[str] | None = None) -> int:
     history.insert(0, entry)
     history = [h if i < FULL_ENTRIES or h.get("trimmed") else trim(h) for i, h in enumerate(history)]
     args.history.parent.mkdir(parents=True, exist_ok=True)
-    args.history.write_text(json.dumps(history, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    args.history.write_bytes((json.dumps(history, indent=1, ensure_ascii=False) + "\n").encode("utf-8"))
     args.queue.parent.mkdir(parents=True, exist_ok=True)
-    args.queue.write_text(json.dumps(queue, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    args.out.write_text(render(history, queue), encoding="utf-8")
+    args.queue.write_bytes((json.dumps(queue, indent=1, ensure_ascii=False) + "\n").encode("utf-8"))
+    args.out.write_bytes(render(history, queue).encode("utf-8"))
     print(f"wrote {args.history.relative_to(PROJECT_ROOT)}, {args.queue.relative_to(PROJECT_ROOT)}, {args.out.relative_to(PROJECT_ROOT)}")
     return EXIT_HELD if entry["budget"]["held"] else 0
 

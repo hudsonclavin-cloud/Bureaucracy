@@ -106,7 +106,7 @@ class RefusalTests(unittest.TestCase):
     def test_a_statement_whose_bytes_are_not_its_fetch_record_is_refused(self):
         _rewrite(self.statement, lambda payload: None, keep_digest=True)
         meta_path = self.statement.with_name(self.statement.name + ".meta.json")
-        meta = json.loads(meta_path.read_text())
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
         meta["sha256"] = "0" * 64
         meta_path.write_text(json.dumps(meta))
         with self.assertRaises(ReconciliationError):
@@ -126,7 +126,7 @@ class RefusalTests(unittest.TestCase):
         chapters.mkdir()
         for name in ("c01.xlsx", "c01.xlsx.meta.json"):
             shutil.copy(CHAPTER_DIR / name, chapters / name)
-        meta = json.loads((chapters / "c01.xlsx.meta.json").read_text())
+        meta = json.loads((chapters / "c01.xlsx.meta.json").read_text(encoding="utf-8"))
         meta["sha256"] = "0" * 64
         (chapters / "c01.xlsx.meta.json").write_text(json.dumps(meta))
         with self.assertRaises(ReconciliationError):

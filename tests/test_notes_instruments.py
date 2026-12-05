@@ -108,7 +108,7 @@ def _doctored(fixture, transform):
     raw = page.read_text(encoding="utf-8")
     doctored = transform(raw)
     assert doctored != raw, "the transform changed nothing"
-    page.write_text(doctored, encoding="utf-8")
+    page.write_bytes(doctored.encode("utf-8"))  # the bytes hashed below, on every OS
     meta_path = tmp / (fixture + ".meta.json")
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     meta["sha256"] = hashlib.sha256(doctored.encode("utf-8")).hexdigest()

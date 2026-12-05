@@ -84,7 +84,7 @@ PUBLISHED_GRAPH = PROJECT_ROOT / "output" / "graph.json"
 def published_cost_status() -> dict[str, tuple[str | None, Any]]:
     if not PUBLISHED_GRAPH.exists():
         return {}
-    graph = json.loads(PUBLISHED_GRAPH.read_text())
+    graph = json.loads(PUBLISHED_GRAPH.read_text(encoding="utf-8"))
     status: dict[str, tuple[str | None, Any]] = {}
     stack = [graph]
     while stack:

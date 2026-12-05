@@ -49,7 +49,9 @@ function formatDate(value) {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  // The record's own calendar day: a bare date is midnight UTC, which a US
+  // time zone would otherwise print a day early.
+  return date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
 }
 
 function isHttpUrl(value) {
@@ -72,6 +74,29 @@ function hostnameOf(url) {
 function link(url, label) {
   if (!isHttpUrl(url)) return escapeHtml(label || url || "");
   return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label || hostnameOf(url))} ↗</a>`;
+}
+
+// Two stored URLs that differ only in their #anchor, a trailing slash or
+// http/https are one document. The same function as js/ui.js and js/graph.js.
+function documentKey(url) {
+  return String(url).replace(/#(?![!/]).*$/, "").replace(/^http:/i, "https:").replace(/\/+(?=\?|$)/, "");
+}
+
+// The stored URLs grouped by document, in the order first seen.
+function distinctDocuments(urls) {
+  const seen = new Map();
+  for (const url of urls) {
+    const key = documentKey(url);
+    if (!seen.has(key)) seen.set(key, []);
+    seen.get(key).push(url);
+  }
+  return [...seen.values()];
+}
+
+function sourceLink(group, node) {
+  if (group.length === 1) return link(group[0]);
+  const url = group.includes(node.placementUrl) ? node.placementUrl : documentKey(group[0]);
+  return link(url, `${hostnameOf(url)} (one page, stored ${group.length} times)`);
 }
 
 function isPost(node) {
@@ -125,6 +150,7 @@ const METHOD_TEXT = {
   name_labelled_on_parent_official_page: "Its parent's official page lists it",
   name_labelled_on_its_organisations_official_page: "Its organisation's own official page names it",
   listed_in_federal_register_agency_directory: "The Federal Register's agency directory lists it",
+  listed_in_opm_current_plum_export: "OPM's current Plum Book export lists a post of this title",
   listed_in_us_government_manual: "The United States Government Manual carries an entry for it",
   listed_in_senate_committee_list: "The Senate's official committee list carries it",
   listed_in_house_clerk_committee_list: "The House Clerk's official committee list carries it",
@@ -176,11 +202,35 @@ function noDocumentText(b) {
     covered_by_parent: `Not verified: it has no page of its own; the nomination pass${on} found its parent's page the right place to look, and that page does not label it`,
     no_public_page_known: `Not verified: the nomination pass${on} could name no official page for it`,
     not_on_a_gov_host: `Not verified: its site is not on a .gov or .mil host, which this verifier does not read (recorded${on})`,
-    host_refuses_crawler: `Not verified: ${host} refuses this crawler (probed${on}), so no page on it can be read — a fact about the host, not about the unit`,
+    // Only a "refused" probe is about the host it names. A "fetch_failed" row can
+    // carry the fallback page the verifier did read, so no host is named for it.
+    host_refuses_crawler: b.probe && b.probe.verdict === "refused"
+      ? `Not verified: ${host} refuses this crawler (probed${on}), so no page on it can be read — a fact about the host, not about the unit`
+      : `Not verified: the nomination pass${on} recorded that a page for it could not be fetched — a fact about what this crawler can read, not about the unit`,
     page_read_does_not_name_it: `Not verified: ${host} was read${on} and does not carry this graph's name for the unit as a heading or link — a question about the name, not about whether the unit exists`,
   };
   const note = b.note ? ` — the ledger's note: “${b.note}”` : "";
   return `${TEXT[String(b.kind || "")] || `Not verified: no official page could be named for it${on}`}${note}`;
+}
+
+// The card's few words, by what was recorded: the 3D badge's table
+// (js/graph.js). Several kinds name a page that was read or refused.
+const NO_DOCUMENT_BADGES = {
+  curated_count_label: "name is a count label",
+  name_too_generic: "name too generic to check",
+  editorial_grouping: "graph's own grouping, no page",
+  covered_by_parent: "parent's page does not name it",
+  no_public_page_known: "no page could be named",
+  not_on_a_gov_host: "site not on .gov or .mil",
+  page_read_does_not_name_it: "page read, name not found",
+};
+
+function noDocumentShort(block) {
+  const kind = String(block?.kind || "");
+  if (kind === "host_refuses_crawler") {
+    return block.probe && block.probe.verdict === "refused" ? "host refuses the crawler" : "page could not be fetched";
+  }
+  return NO_DOCUMENT_BADGES[kind] || "not confirmed, reason recorded";
 }
 
 // The panel's rule, not keyed on verificationStatus: that string is stamped
@@ -227,7 +277,7 @@ function describeEvidence(node) {
   }
   const noDocument = node.verificationNoDocument;
   if (!node.verificationMethod && noDocument && typeof noDocument === "object") {
-    return { status: "nodocument", short: "no page could be named", text: noDocumentText(noDocument) };
+    return { status: "nodocument", short: noDocumentShort(noDocument), text: noDocumentText(noDocument) };
   }
   if (isNeverChecked(node)) {
     const headcount = node.employeesOfficial !== undefined && node.employeesOfficial !== null;
@@ -369,6 +419,7 @@ function describePlacement(node) {
     listed_under_committee_in_senate_committee_list: "the Senate's official committee list carries it under its committee here",
     listed_under_committee_in_house_clerk_committee_list: "the House Clerk's official committee list carries it under its committee here",
     listed_under_organization_in_opm_plum_archive: "OPM's PLUM archive, the previous administration's reported positions, files a post of this title under its organisation here",
+    listed_under_organization_in_opm_current_plum_export: "OPM's current PLUM export files a post of this title under its organisation here",
   }[String(node.placementMethod || "")];
   let main;
   if (node.placementVerified === true && directoryPlacement) {
@@ -381,8 +432,12 @@ function describePlacement(node) {
     main = `${escapeHtml(sameRead ? `The same page read for its existence lists it${where}${label}` : `Its parent's official page lists it${where}${label}`)} on ${isHttpUrl(node.placementUrl) ? link(node.placementUrl) : "an official page"}${checked ? escapeHtml(` · checked ${checked}`) : ""}`;
   } else if (node.placementVerified === false) {
     main = escapeHtml(`Its parent's official page was read${checked ? ` ${checked}` : ""} and does not list it as a heading or link — no claim either way`);
-  } else if (isPost(node)) {
+  } else if (isPost(node) && node.verificationMethod === "name_labelled_on_its_organisations_official_page") {
     main = escapeHtml("Not claimed separately — the page that names a post is its organisation's own, and that one reading is shown above as evidence the post exists, not a second time as evidence of where it sits");
+  } else if (isPost(node) && node.verificationMethod) {
+    main = escapeHtml("Not claimed — the document named above is read as evidence the post exists, not as evidence of where it sits");
+  } else if (isPost(node)) {
+    main = escapeHtml("No evidence recorded for where this post sits in the hierarchy");
   } else if (node.placementCheckable === false) {
     main = escapeHtml("Could not be checked — its parent is a curated grouping with no official page of its own");
   } else {
@@ -398,11 +453,12 @@ function describePlacement(node) {
 // ---------------------------------------------------------------------------
 
 const DESCRIPTION_SOURCE_TEXT = {
-  generated_from_the_monthly_treasury_statement: "generated from the Monthly Treasury Statement, which names this unit — nothing further about it has been read",
-  generated_from_its_official_page: "generated from the official page that names this unit — nothing further about it has been read",
-  generated_from_the_treasury_combined_statement: "generated from the Treasury's Combined Statement, which prints this account — nothing further about it has been read",
+  generated_from_the_monthly_treasury_statement: "generated from the Monthly Treasury Statement, which names this unit — it records why the node exists, not what the unit does",
+  generated_from_its_official_page: "generated from the official page that names this unit — it records why the node exists, not what the unit does",
+  generated_from_the_treasury_combined_statement: "generated from the Treasury's Combined Statement, which prints this account — it records why the node exists, not what the unit does",
+  generated_from_an_official_list: "generated from an official list that names this unit — it records why the node exists, not what the unit does",
   generated_from_treasury_lines: "generated from the Monthly Treasury Statement lines it names",
-  generated_from_the_us_government_manual: "generated from the United States Government Manual, the government's own handbook, which names this unit and files it where the graph puts it — nothing further about it has been read",
+  generated_from_the_us_government_manual: "generated from the United States Government Manual, the government's own handbook, which names this unit — it records why the node exists, not what the unit does",
   generated_from_whitehouse_staff_report: "generated from the White House Office's own annual report to Congress — the title and rate are the report's, the duties are not described",
 };
 
@@ -1054,12 +1110,27 @@ function renderColumns() {
     });
   }
 
+  const scrolls = new Map([...columns.querySelectorAll(".generation-list")].map((list) => [list.dataset.parentId, list.scrollTop]));
   columns.innerHTML = generations.map((generation) => `<section class="atlas-generation">
     <header class="generation-head"><span>${generation.label}</span><span>${generation.nodes.length} entries</span></header>
-    <div class="generation-list">${generation.nodes.map((node) => card(node, generation.selectedId)).join("") || "<p>No child entities recorded.</p>"}</div>
+    <div class="generation-list" data-parent-id="${escapeHtml(generation.parent.id)}">${generation.nodes.map((node) => card(node, generation.selectedId)).join("") || "<p>No child entities recorded.</p>"}</div>
   </section>`).join("");
-  title.textContent = selectedPath.map((node) => node.name).slice(-2).join(" / ");
+  // The path is kept whole; the title names only what the columns show.
+  title.textContent = selectedPath.slice(0, state.maxGeneration + 1).map((node) => node.name).slice(-2).join(" / ");
+  keepSelectionInView(scrolls);
   requestAnimationFrame(() => { columns.scrollLeft = columns.scrollWidth; });
+}
+
+// A redraw replaces the lists, so each keeps its scroll position, and a
+// selection made by search or by link is scrolled to inside its list.
+function keepSelectionInView(scrolls) {
+  for (const list of columns.querySelectorAll(".generation-list")) {
+    list.scrollTop = scrolls.get(list.dataset.parentId) || 0;
+    const selected = list.querySelector(".entity-card.selected");
+    if (!selected) continue;
+    const offset = selected.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    if (offset < 0 || offset + selected.offsetHeight > list.clientHeight) list.scrollTop += offset - 8;
+  }
 }
 
 function supersededNotice(node) {
@@ -1106,14 +1177,14 @@ function renderDetail(node) {
   const description = describeDescription(node);
   const cost = describeCost(node);
   const pay = describePay(node);
-  const existenceSources = (node.sourceUrls || []).filter((url) => isHttpUrl(url) && !isCostSourceUrl(url));
+  const existenceSources = distinctDocuments((node.sourceUrls || []).filter((url) => isHttpUrl(url) && !isCostSourceUrl(url)));
   const hiddenChildren = (node.children || []).length - visibleChildren(node).length;
   const childrenText = `${visibleChildren(node).length.toLocaleString("en-US")} recorded${hiddenChildren ? ` (${hiddenChildren.toLocaleString("en-US")} replaced, hidden)` : ""}`;
   const row = (term, body, className = "") => `<div class="detail-row${className ? ` ${className}` : ""}"><dt>${escapeHtml(term)}</dt><dd>${body}</dd></div>`;
   const costBody = `${cost.amount ? `<strong class="detail-amount">${escapeHtml(cost.amount)}</strong> · ${escapeHtml(cost.label)}${cost.period ? ` · ${escapeHtml(cost.period)}` : ""}` : escapeHtml(cost.label)}<span class="detail-note">${escapeHtml(cost.note)}</span>`;
   const rows = [
     row("Evidence", `<span class="evidence-dot ${evidence.status}"></span>${escapeHtml(evidence.text)}`, `evidence-${evidence.status}`),
-    row("Sources", existenceSources.length ? existenceSources.map((url) => link(url)).join(" · ") : "No confirming sources recorded."),
+    row("Sources", existenceSources.length ? existenceSources.map((group) => sourceLink(group, node)).join(" · ") : "No confirming sources recorded."),
     row("Filed under", escapeHtml(route.slice(0, -1).map((item) => item.name).join(" → ") || "Root")),
     row("Placement", describePlacement(node)),
     row("Children", childrenText),
@@ -1144,10 +1215,108 @@ function renderDetail(node) {
 
 function selectNode(node) {
   if (!node) return;
-  state.path = pathTo(node).slice(0, state.maxGeneration + 1);
+  showAtlasNotice("");
+  state.path = pathTo(node);
   renderColumns();
   renderDetail(node);
-  results.innerHTML = "";
+  clearResults();
+}
+
+// The URL's #node= is the selection the two views share. js/ui.js listens for
+// the event and selects the same node in the universe. Each choice of a
+// different node is a history entry, as in the universe, so Back returns to
+// the one before it.
+function announceSelection(node) {
+  try {
+    if (hashNodeId() !== node.id) window.history.pushState(null, "", `#node=${encodeURIComponent(node.id)}`);
+  } catch (_error) {
+    // A sandboxed embed can refuse history writes; the selection still works.
+  }
+  window.dispatchEvent(new CustomEvent("bureaucracy:select", { detail: { id: node.id } }));
+}
+
+function hashNodeId() {
+  const match = /^#node=(.+)$/.exec(window.location.hash);
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch (_error) {
+    // A mangled escape: handed on as written, to be reported as not found.
+    return match[1];
+  }
+}
+
+// Why the directory cannot open a node a link or the other view names.
+function unopenedReason(node) {
+  if (!node) return "The link names a node that is not in the published graph.";
+  if (node === state.root) return "";
+  if ((state.depths.get(node.id) || 0) > MAX_GENERATION) return `“${node.name}” sits deeper than the directory's six generations, so it is not opened here.`;
+  if (pathTo(node).slice(1).some((item) => !isVisible(item))) return `“${node.name}” is a replaced unit or is filed under one; tick “also show units the government has replaced” to open it.`;
+  return "";
+}
+
+function showAtlasNotice(message) {
+  let notice = document.getElementById("atlas-link-notice");
+  if (!message) {
+    if (notice) notice.hidden = true;
+    return;
+  }
+  if (!notice) {
+    notice = document.createElement("p");
+    notice.id = "atlas-link-notice";
+    notice.setAttribute("role", "status");
+    const webgl = document.getElementById("webgl-notice");
+    if (webgl) webgl.after(notice);
+    else atlas?.prepend(notice);
+  }
+  notice.textContent = message;
+  notice.hidden = false;
+}
+
+// Switching to the Directory opens whatever the hash names, if the directory
+// can show it: within its six generations and not behind a hidden unit. Where
+// it cannot, it says so.
+function applyHashSelection() {
+  if (!state.root) return;
+  const id = hashNodeId();
+  if (id === null) return;
+  const node = state.nodes.get(id);
+  const why = unopenedReason(node);
+  showAtlasNotice(why);
+  if (why || node === state.root) return;
+  if (state.path[state.path.length - 1] === node && detail.classList.contains("open")) return;
+  selectNode(node);
+}
+
+// Back to the entry before the first selection: the top of the tree.
+function showTop() {
+  if (!state.root) return;
+  showAtlasNotice("");
+  clearResults();
+  state.path = [state.root];
+  detail.classList.remove("open");
+  renderColumns();
+}
+
+// The detail sits below the columns, past the fold on a laptop. After the
+// reader picks an entry, scroll just far enough to show its head, leaving the
+// foot of the columns above it. Focus is not moved.
+function revealDetail() {
+  if (!atlas || !detail.classList.contains("open")) return;
+  const view = atlas.getBoundingClientRect();
+  const tools = atlas.querySelector(".atlas-tools");
+  const top = view.top + (tools ? tools.offsetHeight : 0);
+  const room = view.bottom - top;
+  const box = detail.getBoundingClientRect();
+  const shown = Math.min(box.bottom, view.bottom) - Math.max(box.top, top);
+  if (box.top >= top && shown >= Math.min(box.height, room * 0.4)) return;
+  let by = box.top - (view.bottom - room * 0.55);
+  // Downward, never so far that the columns, with the card just chosen and
+  // the column it opened, pass under the sticky tools.
+  if (by > 0) by = Math.min(by, Math.max(0, columns.getBoundingClientRect().top - top));
+  if (!by) return;
+  const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  atlas.scrollBy({ top: by, behavior: still ? "auto" : "smooth" });
 }
 
 // The same definitions the 3D view's summariseGraph uses, and no others:
@@ -1184,40 +1353,177 @@ function renderCoverage() {
   ].map(([value, label]) => `<div class="coverage-stat"><strong>${Number(value).toLocaleString("en-US")}</strong><span>${escapeHtml(label)}</span></div>`).join("");
 }
 
+// The acronyms a name prints in brackets.
+function printedAcronyms(name) {
+  return [...String(name || "").matchAll(/\(([A-Z][A-Z0-9&.\-]+)\)/g)].map((match) => match[1].replace(/\./g, "").toLowerCase());
+}
+
+// The initials of a name's capitalised words ("DLA"). Made up here, not
+// printed, so it ranks below anything the name itself says.
+function initialsOf(name) {
+  return String(name || "").replace(/\([^)]*\)/g, " ").split(/[^A-Za-z0-9]+/)
+    .filter((word) => /^[A-Z]/.test(word)).map((word) => word[0]).join("").toLowerCase();
+}
+
+// Lower is better: exact name, the department named for the word, a printed
+// acronym, the start of any word, a unit's initials, anywhere in the name;
+// 99 is no match.
+function nameScore(node, printed, query, wordStart) {
+  const name = String(printed || "").toLowerCase();
+  if (name === query) return 0;
+  const bare = name.replace(/\s*\([^)]*\)/g, "").trim();
+  if (bare === query) return 1;
+  if (bare === `department of ${query}` || bare === `department of the ${query}`) return 2;
+  const oneWord = !query.includes(" ");
+  if (oneWord && printedAcronyms(printed).includes(query)) return 3;
+  if (wordStart.test(name)) return 4;
+  if (oneWord && !isPost(node) && initialsOf(printed) === query) return 5;
+  return name.includes(query) ? 6 : 99;
+}
+
+// The node's own name first; then the reviewed other name the graph publishes
+// for it ("Consumer Financial Protection Bureau"), just behind; then the type.
+function matchScore(node, query, wordStart) {
+  const alias = node.verificationAliasMatch;
+  const other = alias && alias.scope === "node" && alias.owner === node.id
+    ? nameScore(node, alias.alias, query, wordStart) + 0.5
+    : 99;
+  const score = Math.min(nameScore(node, node.name, query, wordStart), other, 99);
+  if (score < 99) return score;
+  return String(node.type || "").toLowerCase().includes(query) ? 7 : 99;
+}
+
+const normalizeQuery = (query) => String(query || "").trim().replace(/\s+/g, " ").toLowerCase();
+const wordStartPattern = (query) => new RegExp(`(^|[^a-z0-9])${query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
+
 function searchNodes(query) {
-  const normalized = query.trim().toLowerCase();
+  const normalized = normalizeQuery(query);
   if (normalized.length < 2) return [];
+  const wordStart = wordStartPattern(normalized);
+  const depthOf = (node) => state.depths.get(node.id) || 0;
   return [...state.nodes.values()]
     .filter((node) => (state.depths.get(node.id) || 0) <= MAX_GENERATION && isVisible(node))
-    .map((node) => {
-      const name = String(node.name || "").toLowerCase();
-      const type = String(node.type || "").toLowerCase();
-      const score = name === normalized ? 0 : name.startsWith(normalized) ? 1 : name.includes(normalized) ? 2 : type.includes(normalized) ? 3 : 99;
-      return { node, score };
-    })
+    .map((node) => ({ node, score: matchScore(node, normalized, wordStart) }))
     .filter((entry) => entry.score < 99)
-    .sort((a, b) => a.score - b.score || a.node.name.localeCompare(b.node.name))
+    .sort((a, b) => a.score - b.score || depthOf(a.node) - depthOf(b.node) || isPost(a.node) - isPost(b.node) || a.node.name.localeCompare(b.node.name))
     .slice(0, 10);
 }
 
-search?.addEventListener("input", () => {
-  results.innerHTML = searchNodes(search.value).map(({ node }) => {
-    const route = pathTo(node).slice(-3, -1).map((item) => item.name).join(" → ");
-    return `<button class="atlas-result" role="option" data-result-id="${escapeHtml(node.id)}"><span><strong>${escapeHtml(node.name)}</strong><small>${escapeHtml(route || "Federal government")}</small></span><small>${escapeHtml(node.type || "Entity")}${isSuperseded(node) ? " · replaced" : ""}</small></button>`;
-  }).join("");
+let activeResult = -1;
+
+function clearResults() {
+  activeResult = -1;
+  results.replaceChildren();
+  search?.setAttribute("aria-expanded", "false");
+  search?.removeAttribute("aria-activedescendant");
+}
+
+function resultButton(node, index) {
+  const element = (tag, text) => {
+    const item = document.createElement(tag);
+    if (text !== undefined) item.textContent = text;
+    return item;
+  };
+  const route = pathTo(node).slice(-3, -1).map((item) => item.name).join(" → ");
+  const button = element("button");
+  button.type = "button";
+  button.className = "atlas-result";
+  button.id = `atlas-result-${index}`;
+  button.setAttribute("role", "option");
+  button.setAttribute("aria-selected", "false");
+  button.dataset.resultId = node.id;
+  const named = element("span");
+  named.append(element("strong", node.name), element("small", route || "Federal government"));
+  button.append(named, element("small", `${node.type || "Entity"}${isSuperseded(node) ? " · replaced" : ""}`));
+  return button;
+}
+
+function runSearch() {
+  clearResults();
+  const query = normalizeQuery(search.value);
+  if (query.length < 2 || !state.root) return;
+  const found = searchNodes(query);
+  if (found.length) {
+    results.append(...found.map(({ node }, index) => resultButton(node, index)));
+    search.setAttribute("aria-expanded", "true");
+    return;
+  }
+  const empty = document.createElement("div");
+  empty.className = "atlas-result-empty";
+  empty.setAttribute("role", "status");
+  const wordStart = wordStartPattern(query);
+  const hiddenMatch = !state.showSuperseded && [...state.nodes.values()].some(
+    (node) => isSuperseded(node) && (state.depths.get(node.id) || 0) <= MAX_GENERATION && matchScore(node, query, wordStart) < 99,
+  );
+  empty.textContent = `No results for “${search.value.trim()}” within the directory's six generations.${
+    hiddenMatch ? " A replaced unit matches; tick “also show units the government has replaced” to see it." : ""
+  }`;
+  results.append(empty);
+}
+
+function setActiveResult(index) {
+  const items = [...results.querySelectorAll(".atlas-result")];
+  if (!items.length) return;
+  activeResult = (index + items.length) % items.length;
+  items.forEach((item, position) => {
+    item.classList.toggle("active", position === activeResult);
+    item.setAttribute("aria-selected", String(position === activeResult));
+  });
+  const active = items[activeResult];
+  search.setAttribute("aria-activedescendant", active.id);
+  if (active.offsetTop < results.scrollTop) results.scrollTop = active.offsetTop;
+  else if (active.offsetTop + active.offsetHeight > results.scrollTop + results.clientHeight) {
+    results.scrollTop = active.offsetTop + active.offsetHeight - results.clientHeight;
+  }
+}
+
+search?.setAttribute("role", "combobox");
+search?.setAttribute("aria-controls", "atlas-search-results");
+search?.setAttribute("aria-autocomplete", "list");
+search?.setAttribute("aria-expanded", "false");
+search?.addEventListener("input", runSearch);
+search?.addEventListener("keydown", (event) => {
+  const items = results.querySelectorAll(".atlas-result");
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    if (!items.length) {
+      runSearch();
+      return;
+    }
+    const down = event.key === "ArrowDown";
+    setActiveResult(activeResult < 0 ? (down ? 0 : items.length - 1) : activeResult + (down ? 1 : -1));
+  } else if (event.key === "Enter" && items.length) {
+    event.preventDefault();
+    items[Math.max(activeResult, 0)].click();
+  } else if (event.key === "Escape" && (results.childElementCount || search.value)) {
+    // Closes the list first, then empties the field; the page's own Escape
+    // handler only hears the key once there is nothing left here to close.
+    event.preventDefault();
+    event.stopPropagation();
+    if (results.childElementCount) clearResults();
+    else search.value = "";
+  }
 });
 
 atlas?.addEventListener("click", (event) => {
   const target = event.target.closest("[data-node-id], [data-result-id]");
   if (!target) return;
-  selectNode(state.nodes.get(target.dataset.nodeId || target.dataset.resultId));
+  const node = state.nodes.get(target.dataset.nodeId || target.dataset.resultId);
+  if (!node) return;
+  const hadFocus = target.classList.contains("entity-card") && document.activeElement === target;
+  selectNode(node);
+  announceSelection(node);
+  // The redraw replaced the card that was clicked; give focus back to its copy.
+  if (hadFocus) columns.querySelector(`.entity-card[data-node-id="${CSS.escape(node.id)}"]`)?.focus({ preventScroll: true });
+  revealDetail();
 });
 
 document.querySelectorAll("[data-atlas-depth]").forEach((button) => {
   button.addEventListener("click", () => {
     state.maxGeneration = Math.min(MAX_GENERATION, Number(button.dataset.atlasDepth));
     document.querySelectorAll("[data-atlas-depth]").forEach((item) => item.classList.toggle("active", item === button));
-    state.path = state.path.slice(0, state.maxGeneration + 1);
+    // The reader's drill path is kept whole; only the columns shown change, so
+    // going back to a deeper setting brings it all back.
     renderColumns();
   });
 });
@@ -1227,10 +1533,16 @@ supersededToggle?.addEventListener("change", () => {
   // A selection inside a subtree that is now hidden would leave the columns
   // showing a path the reader cannot reach; fall back to the last visible
   // ancestor.
-  while (state.path.length > 1 && !isVisible(state.path[state.path.length - 1])) state.path.pop();
+  const hidden = state.path.findIndex((item, index) => index > 0 && !isVisible(item));
+  if (hidden > 0) state.path = state.path.slice(0, hidden);
   renderColumns();
   const selected = state.path[state.path.length - 1];
   if (selected && selected !== state.root && detail.classList.contains("open")) renderDetail(selected);
+  // An open results list, or "tick the box" under it, answers the old setting.
+  if (search?.value) runSearch();
+  // So does a notice saying a linked node is behind the box.
+  const notice = document.getElementById("atlas-link-notice");
+  if (notice && !notice.hidden) applyHashSelection();
 });
 
 function setView(view) {
@@ -1241,10 +1553,26 @@ function setView(view) {
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
   });
-  if (isAtlas) search?.focus({ preventScroll: true });
+  if (isAtlas) {
+    search?.focus({ preventScroll: true });
+    openDirectory();
+  } else {
+    // The panels are laid out again by now; js/ui.js settles the camera.
+    window.dispatchEvent(new CustomEvent("bureaucracy:universe"));
+  }
 }
 
 document.querySelectorAll(".view-switch").forEach((button) => button.addEventListener("click", () => setView(button.dataset.view)));
+
+// Back and Forward move the shared selection; the Directory follows while shown.
+const followHashInDirectory = () => {
+  if (!document.body.classList.contains("atlas-mode") || !state.root) return;
+  const hash = window.location.hash;
+  if (!hash || hash === "#" || hashNodeId() === state.root.id) showTop();
+  else applyHashSelection();
+};
+window.addEventListener("popstate", followHashInDirectory);
+window.addEventListener("hashchange", followHashInDirectory);
 
 async function initAtlas() {
   // The pruned viewer copy only: it carries no review-queue candidates, so
@@ -1258,10 +1586,32 @@ async function initAtlas() {
   state.path = [state.root];
   renderCoverage();
   renderColumns();
+  // Whatever was typed while the data was on its way is searched now.
+  if (search?.value) runSearch();
   window.__atlas_loaded__ = true;
 }
 
-initAtlas().catch((error) => {
-  console.error(error);
-  if (columns) columns.innerHTML = '<p class="atlas-error">The directory could not be loaded. Switch to the 3D universe or reload the page.</p>';
-});
+let atlasLoad = null;
+
+// The directory's copy of the graph (about 11 MB) is read only when the
+// Directory is first shown. It is the URL the universe loader fetches, with
+// default caching, so the browser may answer from its HTTP cache.
+function ensureAtlasLoaded() {
+  if (!atlasLoad) {
+    if (columns) columns.innerHTML = '<p class="atlas-loading">Loading the directory…</p>';
+    atlasLoad = initAtlas().catch((error) => {
+      console.error(error);
+      atlasLoad = null; // the next switch to the Directory tries again
+      if (columns) columns.innerHTML = '<p class="atlas-error">The directory could not be loaded. Switch to the 3D universe or reload the page.</p>';
+    });
+  }
+  return atlasLoad;
+}
+
+function openDirectory() {
+  ensureAtlasLoaded().then(() => {
+    if (document.body.classList.contains("atlas-mode")) applyHashSelection();
+  });
+}
+
+if (document.body.classList.contains("atlas-mode")) openDirectory();

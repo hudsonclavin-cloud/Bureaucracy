@@ -242,7 +242,7 @@ def build(out_dir: Path) -> dict:
         "'no agency uses this title; the real post is X'.",
         "",
     ]
-    (out_dir / "README.md").write_text("\n".join(readme), encoding="utf-8")
+    (out_dir / "README.md").write_bytes("\n".join(readme).encode("utf-8"))
     return counts
 
 

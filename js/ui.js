@@ -1,5 +1,5 @@
-import { createGovernmentGraph } from "./graph.js?v=20261022f";
-import { loadMergedGraphData } from "./graphLoader.js?v=20261022f";
+import { createGovernmentGraph } from "./graph.js?v=20261205h";
+import { loadMergedGraphData } from "./graphLoader.js?v=20261205h";
 
 const shouldBootUi = (() => {
   if (typeof window === "undefined") {
@@ -76,6 +76,19 @@ const state = {
   tracedNodeId: null,
   revealFrame: 0,
   loadFailed: false,
+  // The panel is a view of the selection: closing it keeps the selection, so
+  // a re-render must not reopen it. A selection the reader makes does.
+  panelClosed: false,
+  // The node the panel last showed, so a new one starts at the top.
+  panelNodeId: null,
+  // Boot selections and selections that come out of the history itself never
+  // write a history entry.
+  booting: true,
+  historyNavigation: false,
+  // The depth limit in force was set by "Expand to depth N", not chosen.
+  autoDepth: false,
+  // A selection was made while the Directory covered the universe.
+  settleOnShow: false,
 };
 
 // Per-viewer convenience only — never a source of truth. A reload used to
@@ -107,20 +120,115 @@ function writeStoredPrefs(patch) {
 
 // The node id lives in the URL hash, not localStorage, because it is the
 // one piece of state worth sharing with someone else, not just recalling for
-// the same viewer later.
-function setNodeHash(id) {
+// the same viewer later. Each selection of a different node is a history
+// entry, so Back returns to the previous node instead of leaving the site.
+function pushNodeHash(id) {
+  if (getNodeIdFromHash() === id) return;
   try {
-    const target = id ? `#node=${encodeURIComponent(id)}` : " ";
-    window.history.replaceState(null, "", id ? target : window.location.pathname + window.location.search);
+    window.history.pushState(null, "", `#node=${encodeURIComponent(id)}`);
   } catch (error) {
     // A sandboxed iframe or an unusual embed can refuse history writes;
     // the selection still works, it just will not survive a reload.
   }
 }
 
+// Drops (or corrects) a hash that names nothing, without adding an entry.
+function replaceNodeHash(id) {
+  try {
+    const target = id ? `#node=${encodeURIComponent(id)}` : window.location.pathname + window.location.search;
+    window.history.replaceState(null, "", target);
+  } catch (error) {
+    // As above.
+  }
+}
+
 function getNodeIdFromHash() {
   const match = /^#node=(.+)$/.exec(window.location.hash);
-  return match ? decodeURIComponent(match[1]) : null;
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch (error) {
+    // A mangled escape: handed on as written, so it is reported as a node
+    // this graph lacks rather than stopping the page.
+    return match[1];
+  }
+}
+
+function showLinkNotice(message) {
+  const notice = document.getElementById("link-notice");
+  if (!notice) return;
+  notice.textContent = message;
+  notice.hidden = !message;
+}
+
+// Narrow screens: the panel covers the whole picture there.
+function isNarrowScreen() {
+  return Boolean(window.matchMedia && window.matchMedia("(max-width: 900px)").matches);
+}
+
+// The side controls sit beside an open panel, so they move with it.
+function setInfoPanelOpen(open) {
+  dom.infoPanel.classList.toggle("open", open);
+  dom.depthCtrl.classList.toggle("panel-open", open);
+  // Fixed bottom-right, the key sat inside the open panel, which spans the
+  // viewport's height at 1400x900; it shifts left with the depth control.
+  if (dom.legend) dom.legend.classList.toggle("panel-open", open);
+  document.getElementById("view-switcher")?.classList.toggle("panel-open", open);
+  dom.statsPanel.classList.toggle("panel-closed", !open);
+}
+
+function closeInfoPanel() {
+  state.panelClosed = true;
+  if (dom.infoPanel.contains(document.activeElement)) document.activeElement.blur();
+  setInfoPanelOpen(false);
+}
+
+function isDialogOpen() {
+  return Boolean(document.querySelector("#reading-guide.open, #change-history.open, #download.open"));
+}
+
+// A field the reader types into. A focused checkbox is an input and takes no
+// text, so it does not hold on to "/" or Escape.
+function isTextEntryTarget(target) {
+  if (!isTypingTarget(target)) return false;
+  return !(target.tagName === "INPUT" && /^(checkbox|radio|button|range)$/.test(target.type));
+}
+
+// The controls index.html carries around the picture: the panel's close
+// button, the narrow-screen rail and the provenance line's More button.
+function bindShellControls() {
+  document.getElementById("info-close")?.addEventListener("click", closeInfoPanel);
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    if (!dom.infoPanel.classList.contains("open")) return;
+    // A dialog, the search list or a field being typed in takes Escape first,
+    // and the Directory view has no panel of this kind on screen.
+    if (isDialogOpen() || isTextEntryTarget(event.target)) return;
+    if (dom.searchResults.style.display === "block") return;
+    if (document.body.classList.contains("atlas-mode")) return;
+    event.preventDefault();
+    closeInfoPanel();
+  });
+
+  const railButton = document.getElementById("btn-rail-toggle");
+  const rail = document.getElementById("left-stack");
+  if (railButton && rail) {
+    railButton.addEventListener("click", () => {
+      const open = rail.classList.toggle("rail-open");
+      railButton.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
+
+  const moreButton = document.getElementById("btn-provenance-more");
+  const provenance = document.getElementById("data-provenance");
+  if (moreButton && provenance) {
+    moreButton.addEventListener("click", () => {
+      const expanded = provenance.classList.toggle("expanded");
+      moreButton.textContent = expanded ? "Less" : "More";
+      moreButton.setAttribute("aria-expanded", expanded ? "true" : "false");
+    });
+  }
 }
 
 function setText(element, value) {
@@ -182,14 +290,26 @@ function updateStats(stats) {
       ? `${stats.totalNodeCount.toLocaleString()} published nodes · ${candidateCount.toLocaleString()} unreviewed candidates`
       : `${stats.totalNodeCount.toLocaleString()} total nodes`,
   );
-  setText(
-    dom.statsLoaded,
-    `${stats.visibleNodeCount.toLocaleString()} currently loaded | ${stats.lodLabel || "Universe View"} | ${(stats.densityHiddenNodeCount || 0).toLocaleString()} density-hidden`,
-  );
+  // Kept short: the top bar clips whatever does not fit. The title panel's
+  // counter already says how many are loaded and drawn, so this slot shows
+  // only the ones the crowding limit holds back, when there are any — not
+  // every node that is loaded and undrawn, which "hidden" read as.
+  const hidden = Number(stats.densityHiddenNodeCount || 0);
+  setText(dom.statsLoaded, hidden > 0 ? `${hidden.toLocaleString()} crowded out` : "");
+  dom.statsLoaded.title = "Held back by the crowding limit alone; depth, zoom and the toggles leave others undrawn too";
+  dom.statsLoaded.style.display = hidden > 0 ? "" : "none";
+  // "2+" where something exempt from the zoom's limit is drawn deeper. A
+  // zoom tier's limit can run past the data ("to depth 20" over a tree 8
+  // deep), so what is reported stops at the data's own depth.
+  const limited = Number.isFinite(stats.maxVisibleDepth);
+  const reported = limited && stats.maxDataDepth > 0 ? Math.min(stats.maxVisibleDepth, stats.maxDataDepth) : stats.maxVisibleDepth;
   setText(
     dom.statsDepth,
-    `LOD ${stats.lodLevel ?? "?"}: ${stats.lodLabel || "Unknown"} | depth ${Number.isFinite(stats.maxVisibleDepth) ? stats.maxVisibleDepth : "All"} | queue ${stats.pendingExpansions ?? 0}`,
+    limited ? `to depth ${reported}${stats.drawnDeeper ? "+" : ""}` : "all depths",
   );
+  dom.statsDepth.title = limited && stats.drawnDeeper
+    ? "The selection, its sub-units or an expanded subtree are drawn past this depth"
+    : "";
   updateDepthButtonAvailability(stats.maxDataDepth);
 }
 
@@ -242,7 +362,7 @@ function updateDepthButtonAvailability(maxDataDepth) {
 function summariseGraph(root) {
   const count = {
     nodes: 0, measured: 0, capped: 0, receipts: 0, sourced: 0,
-    placed: 0, orgEdges: 0, unreachable: 0, posts: 0, paidPosts: 0,
+    placed: 0, placedByPage: 0, orgEdges: 0, unreachable: 0, posts: 0, paidPosts: 0,
     allocated: 0, noFigure: 0, postsWithoutFigure: 0,
     orgs: 0, orgsSourced: 0, orgsUnread: 0, orgsHostRefuses: 0, orgsNoDocument: 0,
     sourcedFigure: 0, sourcedFigureFileA: 0, sourcedFigureCombined: 0, sourcedFigureOmb: 0, sourcedFigureAudited: 0, sourcedFigureDisbursed: 0,
@@ -279,7 +399,7 @@ function summariseGraph(root) {
     const isPost = /position/i.test(String(node.type || ""));
     if (isPost) {
       count.posts += 1;
-      if (String(node.cost_validation || "") === "post_is_not_a_budget_unit") count.postsWithoutFigure += 1;
+      if (status === "unavailable" || !status) count.postsWithoutFigure += 1;
       // Every pay field, the same list the panel's headline reads: the two
       // the Code supplies (a schedule level, a rate set by reference) were
       // missing here until 2026-10-05, so the card under-counted the posts
@@ -322,7 +442,10 @@ function summariseGraph(root) {
           count.orgsNoDocument += 1;
         }
       }
-      if (node.placementVerified === true) count.placed += 1;
+      if (node.placementVerified === true) {
+        count.placed += 1;
+        if (node.placementMethod === "name_labelled_on_parent_official_page") count.placedByPage += 1;
+      }
       if (node.placementCheckable === false) count.unreachable += 1;
     }
     for (const child of node.children || []) stack.push(child);
@@ -345,8 +468,8 @@ function describeProvenance(count) {
     // another kind, headed as what it is.
     `${count.sourcedFigure.toLocaleString()} organisations without a measured cost headed instead by a sourced figure of another kind (${count.sourcedFigureFileA.toLocaleString()} File A gross outlays, ${count.sourcedFigureCombined.toLocaleString()} the Treasury's Combined Statement for a completed year, ${count.sourcedFigureOmb.toLocaleString()} OMB completed-year outlays, ${count.sourcedFigureAudited.toLocaleString()} audited net cost, ${count.sourcedFigureDisbursed.toLocaleString()} a chamber's payout for the unit's own account)`,
     `${count.sourced.toLocaleString()} of ${count.nodes.toLocaleString()} nodes carry a source`,
-    `${count.placed.toLocaleString()} of ${count.orgEdges.toLocaleString()} organisation placements evidenced by the parent's official page (${count.unreachable.toLocaleString()} unreachable: parent has no page)`,
-    "the descriptions carry no citation",
+    `${count.placed.toLocaleString()} of ${count.orgEdges.toLocaleString()} organisation placements evidenced, ${count.placedByPage.toLocaleString()} by the parent's official page and ${(count.placed - count.placedByPage).toLocaleString()} by an official government list (${count.unreachable.toLocaleString()} unreachable: parent has no page)`,
+    "the curated descriptions carry no citation",
   ].join(" · ");
 }
 
@@ -389,8 +512,9 @@ function readingGuidePoints(count) {
       "A job is not a budget",
       `The Department of Defense spends money; the Secretary of Defense has no budget of their own. `
       + `So no position is given a share of an agency's outlays — that share is not a quantity that `
-      + `exists, and it is why ${count.postsWithoutFigure.toLocaleString()} of the `
-      + `${count.posts.toLocaleString()} posts show nothing under cost. `
+      + `exists, and it is why ${count.postsWithoutFigure === count.posts
+        ? `none of the ${count.posts.toLocaleString()} posts shows anything under cost`
+        : `${count.postsWithoutFigure.toLocaleString()} of the ${count.posts.toLocaleString()} posts show nothing under cost`}. `
       + `${count.paidPosts.toLocaleString()} show a salary instead — a rate, or a base-pay range — as the figure `
       + `at the top of their panel, and only where an official document states one. A salary is not a budget `
       + `either, and it is headed as pay, never as cost.`,
@@ -404,9 +528,9 @@ function readingGuidePoints(count) {
       + `that was skipped. Of the ${count.orgs.toLocaleString()} organisations, ${count.orgsSourced.toLocaleString()} `
       + `carry a source and ${count.orgsUnread.toLocaleString()} have a page queued that could not be read`
       + `${count.orgsHostRefuses ? ` — for ${count.orgsHostRefuses.toLocaleString()} of them because the host refuses this crawler outright, which is a fact about the host and not about the unit` : ""}`
-      + `${count.orgsNoDocument ? `, and ${count.orgsNoDocument.toLocaleString()} carry a recorded reason no page could be named for them: the name is this graph's own count label or grouping, the site is not on a .gov host, or the host refuses every crawler` : ""}; `
-      + `each panel says which. The written descriptions carry no citation at all, and are labelled that way `
-      + `wherever they appear.`,
+      + `${count.orgsNoDocument ? `, and ${count.orgsNoDocument.toLocaleString()} carry a recorded reason no page confirms them, such as that the name is this graph's own count label or grouping, a page was read and does not carry it, the site is not on a .gov host, or a page could not be fetched` : ""}; `
+      + `each panel says which. The curated descriptions carry no citation at all, and are labelled that way `
+      + `wherever they appear; a generated description names the document it came from.`,
     ],
     [
       "Reading a panel",
@@ -421,12 +545,13 @@ function readingGuidePoints(count) {
       + `changing the data. Structure is the branch-hue drawing. Money colours and sizes by measured `
       + `figure — a post never takes a size, and an estimate takes a colour only when you tick the `
       + `estimates box. Evidence colours by verification status. Pay colours the posts by the kind of `
-      + `pay claim behind them, and a unit goes dark because a unit has no salary. Whole lays every `
-      + `node out as one sphere you can turn — the Constitution at the centre, posts on the surface, `
+      + `pay claim behind them, and a unit is drawn grey because a unit has no salary. Whole lays out every `
+      + `node except units the government has replaced and what is filed beneath them (tick the box to `
+      + `include them) as one sphere you can turn — the Constitution at the centre, posts on the surface, `
       + `each branch and the Executive's two sectors a patch of their own, and the crust in relief, the `
       + `branch with the most nodes standing farthest out; a patch's size and height are how deeply `
       + `this graph is curated, not how big the government is, which is why each is captioned with its `
-      + `counts and its measured figure.`,
+      + `counts, and its measured figure where a record states one.`,
     ],
   ];
 }
@@ -464,13 +589,21 @@ function setReadingGuideOpen(open) {
   wrap.classList.toggle("open", open);
   wrap.setAttribute("aria-hidden", open ? "false" : "true");
   if (open) {
-    const close = document.getElementById("btn-reading-guide-close");
-    if (close) close.focus();
+    focusDialogAtTop("btn-reading-guide-close", "reading-guide-card");
   } else {
     writeStoredPrefs({ readingGuideDismissed: true });
     const opener = document.getElementById("btn-reading-guide");
     if (opener) opener.focus();
   }
+}
+
+// The close button sits at the foot of its card, and a plain focus() scrolled
+// the card down to it, so a dialog opened at its last lines.
+function focusDialogAtTop(buttonId, cardId) {
+  const button = document.getElementById(buttonId);
+  if (button) button.focus({ preventScroll: true });
+  const card = document.getElementById(cardId);
+  if (card) card.scrollTop = 0;
 }
 
 function bindReadingGuide(count) {
@@ -614,7 +747,10 @@ function ensureOriginUi() {
   originList.style.borderRadius = "10px";
   originWrap.appendChild(originList);
 
-  dom.childrenList.insertAdjacentElement("afterend", originWrap);
+  // Under the buttons that open it. Below the sub-unit list it landed off the
+  // screen, so pressing Trace Origin appeared to do nothing.
+  originWrap.style.marginBottom = "12px";
+  (document.getElementById("info-actions") || actionRow).insertAdjacentElement("afterend", originWrap);
 
   dom.btnTraceOrigin = traceButton;
   dom.originWrap = originWrap;
@@ -814,13 +950,19 @@ function ensureVerificationLegend() {
     ["Unverified", "#8e7d62"],
     ["Candidate", "#9b8bbd"],
   ];
+  // In the same grid as the branch rows, so a dot sits in the same place
+  // relative to its words in both keys.
+  const grid = document.createElement("div");
+  grid.className = "leg-items";
+  grid.dataset.verificationLegend = "true";
   items.forEach(([labelText, color]) => {
     const row = document.createElement("div");
     row.className = "leg-item";
     row.dataset.verificationLegend = "true";
     row.innerHTML = `<span>${labelText}</span><div class="leg-dot" style="background:${color}"></div>`;
-    dom.legend.appendChild(row);
+    grid.appendChild(row);
   });
+  dom.legend.appendChild(grid);
 }
 
 // --- Lenses. A lens is a question the picture answers (graph.js LENSES):
@@ -836,12 +978,12 @@ const LENS_LEGENDS = {
   structure: null,
   money: {
     label: "Money",
-    note: "Larger = more measured money (fourth root of the figure, so not to scale). Estimates take a colour only when the estimates box is ticked.",
+    note: "Size is the figure's magnitude (fourth root, not to scale), negative figures included. Estimates take a colour and a size only with the estimates box ticked. A negative measured figure is the Treasury's own net: receipts exceed outlays.",
     items: [
       ["Measured — a Treasury line names it", "#EDD27E"],
-      ["The statement's own receipts line (negative)", "#8AA0B0"],
+      ["A statement accounting line, or a negative net", "#8AA0B0"],
       ["Estimate, shown because you asked", "#8C7A44"],
-      ["No figure — every post, and the estimates withheld", "#2E3542"],
+      ["No figure — every post, and the estimates withheld", "#5E636E"],
     ],
   },
   evidence: {
@@ -849,10 +991,10 @@ const LENS_LEGENDS = {
     note: "Colour is the verification status. A bright edge means the parent's own page or an official list places the child; a dark edge means nothing checked it.",
     items: [
       ["Verified — two official documents", "#4FBF8C"],
-      ["Partial — one document", "#E0A83C"],
+      ["Partial — not enough for verified", "#E0A83C"],
       ["Checked, not found", "#E06A4F"],
-      ["Host refuses the crawler", "#9A86CF"],
-      ["No page could be named — reason recorded", "#B7A9DC"],
+      ["Page could not be read", "#9A86CF"],
+      ["No page confirms it — reason recorded", "#B7A9DC"],
       ["No source recorded", "#6E7079"],
       ["Treasury accounting line", "#8AA0B0"],
     ],
@@ -862,18 +1004,18 @@ const LENS_LEGENDS = {
   whole: {
     label: "Branch",
     items: null,
-    note: "Every node this graph carries, laid out as one sphere: the Constitution at the centre, units inside, posts on the surface, each branch and the Executive's two sectors a patch of their own, the crust in relief so the branch with the most nodes stands farthest out. Drag to turn it; it turns itself when left alone. A patch's size and height are this graph's depth of curation, not the government's size — the caption over each patch carries its measured figure, which is.",
+    note: "Every node except units the government has replaced and what is filed beneath them (tick the box to include them), laid out as one sphere: the Constitution at the centre, units inside, posts on the surface, each branch and the Executive's two sectors a patch of their own, the crust in relief so the branch with the most nodes stands farthest out. Drag to turn it; it turns itself when left alone. A patch's size and height are this graph's depth of curation, not the government's size; the caption over a patch carries its measured figure where a record states one.",
   },
   pay: {
     label: "Pay claim",
-    note: "Posts only — a unit has no salary and is drawn dark. The badge under a post gives the figure with the claim it is; never a cost.",
+    note: "Posts only — a unit has no salary and is drawn grey. The badge under a post gives the figure with the claim it is; never a cost.",
     items: [
       ["Stated for the office (statute, Schedule)", "#EDD27E"],
       ["Stated for one incumbency (Plum, roster)", "#D4B25A"],
       ["A range, not a rate", "#A8893F"],
       ["Not on a federal pay schedule", "#7A8A99"],
-      ["No document names the title", "#5A5E66"],
-      ["Unit — no salary", "#2E3542"],
+      ["No pay figure — the badge says why", "#9A6F7C"],
+      ["Unit — no salary", "#5E636E"],
     ],
   },
 };
@@ -886,16 +1028,15 @@ function ensureLensLegend() {
   grid.className = "leg-items";
   grid.id = "legend-lens-items";
   grid.dataset.lensLegend = "true";
-  grid.hidden = true;
+  setShown(grid, false);
   dom.legend.appendChild(grid);
-  const note = document.createElement("p");
-  note.id = "legend-lens-note";
-  note.dataset.lensLegend = "true";
-  note.hidden = true;
-  note.style.margin = "0";
-  note.style.font = "12px/1.4 var(--sans)";
-  note.style.color = "var(--text-3)";
-  dom.legend.appendChild(note);
+}
+
+// The key's rows are laid out by an author `display` rule, which beats the
+// `hidden` attribute's own style, so both are set.
+function setShown(element, shown) {
+  element.hidden = !shown;
+  element.style.display = shown ? "" : "none";
 }
 
 function applyLens(name, { persist = true } = {}) {
@@ -916,39 +1057,22 @@ function applyLens(name, { persist = true } = {}) {
   if (dom.legend) {
     ensureLensLegend();
     const label = document.getElementById("legend-label");
-    const branchItems = dom.legend.querySelector(".leg-items:not([data-lens-legend])");
+    const branchItems = dom.legend.querySelector(".leg-items:not([data-lens-legend]):not([data-verification-legend])");
     const lensItems = document.getElementById("legend-lens-items");
-    const lensNote = document.getElementById("legend-lens-note");
     const verificationRows = dom.legend.querySelectorAll("[data-verification-legend='true']");
-    if (legend && !legend.items) {
-      if (label) label.textContent = legend.label;
-      if (branchItems) branchItems.hidden = false;
-      verificationRows.forEach((row) => { row.hidden = true; });
-      if (lensItems) lensItems.hidden = true;
-      if (lensNote) {
-        lensNote.textContent = legend.note;
-        lensNote.hidden = false;
-      }
-    } else if (legend) {
-      if (label) label.textContent = legend.label;
-      if (branchItems) branchItems.hidden = true;
-      verificationRows.forEach((row) => { row.hidden = true; });
-      if (lensItems) {
+    // The lens's note is under the lens buttons (#lens-note); the key does
+    // not print it a second time.
+    const ownKey = Boolean(legend && legend.items);
+    if (label) label.textContent = legend ? legend.label : "Branch";
+    if (branchItems) setShown(branchItems, !ownKey);
+    verificationRows.forEach((row) => setShown(row, !legend));
+    if (lensItems) {
+      if (ownKey) {
         lensItems.innerHTML = legend.items
           .map(([text, color]) => `<div class="leg-item"><span>${text}</span><div class="leg-dot" style="background:${color}"></div></div>`)
           .join("");
-        lensItems.hidden = false;
       }
-      if (lensNote) {
-        lensNote.textContent = legend.note;
-        lensNote.hidden = false;
-      }
-    } else {
-      if (label) label.textContent = "Branch";
-      if (branchItems) branchItems.hidden = false;
-      verificationRows.forEach((row) => { row.hidden = false; });
-      if (lensItems) lensItems.hidden = true;
-      if (lensNote) lensNote.hidden = true;
+      setShown(lensItems, ownKey);
     }
   }
   if (persist) {
@@ -960,6 +1084,8 @@ function applyLens(name, { persist = true } = {}) {
   // Whole asks for everything: load the rest of the tree (a no-op when it
   // is already loaded) and, when that finishes, frame all of it.
   if (lens === "whole" && state.graph && typeof state.graph.frameWhole === "function" && dom.btnExpandAll) {
+    // A limit left by "Expand to depth N" would draw a few dozen nodes of it.
+    releaseAutoDepth();
     expandProgressively(Infinity);
   }
 }
@@ -1151,7 +1277,7 @@ function renderHeadcountProvenance(data) {
     // statement nets off, and year-to-date rather than a period the Treasury
     // line reports. The figure is the API's own, for the name it prints.
     const fetched = fileA.retrievedAt
-      ? new Date(fileA.retrievedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+      ? new Date(fileA.retrievedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" })
       : null;
     const where = fileA.level === "bureau"
       ? `bureau "${fileA.bureauId}" of toptier ${fileA.toptierCode}`
@@ -1177,7 +1303,7 @@ function renderHeadcountProvenance(data) {
   }
   if (!hasHeadcount) return;
   const on = source.checkedAt
-    ? new Date(source.checkedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+    ? new Date(source.checkedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" })
     : null;
   add(`OPM's FedScope employment file lists ${data.employeesOfficial.toLocaleString()} for "${source.listedName}"`);
   if (source.level === "subagency" && source.agencyCode) add(` (a sub-agency of ${source.agencyCode})`);
@@ -1282,7 +1408,7 @@ function renderPositionListing(data) {
   line.replaceChildren();
   const add = (text) => line.appendChild(document.createTextNode(text));
   const on = listing.checkedAt
-    ? new Date(listing.checkedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+    ? new Date(listing.checkedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" })
     : null;
   add(`OPM's PLUM archive — ${listing.edition}${on ? `, fetched ${on}` : ""} — lists "${listing.listedTitle}"`);
   if (listing.listedOrganization) add(` under ${listing.listedOrganization}`);
@@ -1580,7 +1706,7 @@ function renderStatutoryPay(data) {
   const add = (text) => line.appendChild(document.createTextNode(text));
   const printed = pay.rateText || `$${pay.amount.toLocaleString()}`;
   const on = pay.checkedAt
-    ? new Date(pay.checkedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+    ? new Date(pay.checkedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" })
     : null;
   const seat = pay.memberSeat && typeof pay.memberSeat === "object" ? pay.memberSeat : null;
   if (seat) {
@@ -1925,7 +2051,7 @@ function renderReportedPay(data) {
   const add = (text) => line.appendChild(document.createTextNode(text));
   const printed = pay.rateText || `$${pay.amount.toLocaleString()}`;
   const on = pay.checkedAt
-    ? new Date(pay.checkedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+    ? new Date(pay.checkedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" })
     : null;
   // The claim is deliberately about the person the roster lists, not about
   // the post: the report is person-level by statute, and two people can hold
@@ -1964,7 +2090,7 @@ function currentPayOf(node) {
 
 function formatFetchDate(stamp) {
   return stamp
-    ? new Date(stamp).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+    ? new Date(stamp).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" })
     : null;
 }
 
@@ -2090,8 +2216,11 @@ function renderDescriptionProvenance(data, isClusteredView) {
   }
   if (!line) return;
   if (data.isCandidate) {
+    const origin = data.discoveryMethod === "federal_register_listing_scan"
+      ? "from the notice that surfaced this candidate"
+      : "written by the discovery crawler";
     line.textContent = data.desc
-      ? `DESCRIPTION: from the notice that surfaced this candidate (${data.discoveryMethod || "automated discovery"}) — not yet reviewed`
+      ? `DESCRIPTION: ${origin} (${data.discoveryMethod || "automated discovery"}) — not yet reviewed`
       : "";
     return;
   }
@@ -2099,16 +2228,22 @@ function renderDescriptionProvenance(data, isClusteredView) {
     line.textContent = "";
     return;
   }
+  // These labels speak of the sentence, not of the unit: other evidence about
+  // the unit is often read and shown further down the same panel.
   if (String(data.descriptionSource || "") === "generated_from_the_monthly_treasury_statement") {
-    line.textContent = "DESCRIPTION: generated from the Monthly Treasury Statement, which names this unit — nothing further about it has been read";
+    line.textContent = "DESCRIPTION: generated from the Monthly Treasury Statement, which names this unit — it records why the node exists, not what the unit does";
     return;
   }
   if (String(data.descriptionSource || "") === "generated_from_the_treasury_combined_statement") {
-    line.textContent = "DESCRIPTION: generated from the Treasury's Combined Statement, which prints this account — nothing further about it has been read";
+    line.textContent = "DESCRIPTION: generated from the Treasury's Combined Statement, which prints this account — it records why the node exists, not what the unit does";
     return;
   }
   if (String(data.descriptionSource || "") === "generated_from_its_official_page") {
-    line.textContent = "DESCRIPTION: generated from the official page that names this unit — nothing further about it has been read";
+    line.textContent = "DESCRIPTION: generated from the official page that names this unit — it records why the node exists, not what the unit does";
+    return;
+  }
+  if (String(data.descriptionSource || "") === "generated_from_an_official_list") {
+    line.textContent = "DESCRIPTION: generated from an official list that names this unit — it records why the node exists, not what the unit does";
     return;
   }
   if (String(data.descriptionSource || "") === "generated_from_treasury_lines") {
@@ -2118,8 +2253,8 @@ function renderDescriptionProvenance(data, isClusteredView) {
   if (String(data.descriptionSource || "") === "generated_from_the_us_government_manual") {
     // A sourced description, not curated prose. The Manual is the government's
     // own handbook of itself and it states both the unit's name and where it
-    // files it; nothing else about the unit has been read.
-    line.textContent = "DESCRIPTION: generated from the United States Government Manual, the government's own handbook, which names this unit and files it where the graph puts it — nothing further about it has been read";
+    // files it; the sentence says no more than that.
+    line.textContent = "DESCRIPTION: generated from the United States Government Manual, the government's own handbook, which names this unit — it records why the node exists, not what the unit does";
     return;
   }
   if (String(data.descriptionSource || "") === "generated_from_whitehouse_staff_report") {
@@ -2197,22 +2332,32 @@ function renderSupersededNotice(data) {
   const host = dom.infoPanel && dom.infoPanel.querySelector("#info-superseded");
   const existing = host || document.createElement("div");
   existing.id = "info-superseded";
-  if (!data || String(data.lifecycle || "") !== "superseded") {
+  const own = isReplacedUnit(data);
+  const above = (data && data.__replacedAbove) || null;
+  if (!own && !above) {
     existing.textContent = "";
     existing.style.display = "none";
     return;
   }
-  const source = data.supersededSource || {};
-  const replacements = Array.isArray(data.supersededBy) ? data.supersededBy : [];
+  const replacedUnit = own ? data : above;
+  const source = replacedUnit.supersededSource || {};
+  const replacements = Array.isArray(replacedUnit.supersededBy) ? replacedUnit.supersededBy : [];
   const by = replacements.length
     ? ` Its work is carried by ${replacements.length} unit${replacements.length === 1 ? "" : "s"} now in the graph.`
     : " No successor unit is recorded.";
   const quote = String(source.quote || "");
-  existing.textContent =
-    `REPLACED — the government no longer has this unit as drawn (as of ${String(data.supersededOn || "an unstated date")}).` +
-    by +
-    (quote ? ` ${hostnameOf(source.url)} says: "${quote}"` : "") +
-    " It is kept, with its sources, as a record of what the government used to be.";
+  const said = quote ? ` ${hostnameOf(source.url)} says: "${quote}"` : "";
+  const asOf = String(replacedUnit.supersededOn || "an unstated date");
+  // What is filed under a replaced unit carries no mark of its own, and
+  // nothing records whether it continues elsewhere, so neither is claimed.
+  existing.textContent = own
+    ? `REPLACED — the government no longer has this unit as drawn (as of ${asOf}).` +
+      by +
+      said +
+      " It is kept, with its sources, as a record of what the government used to be."
+    : `BENEATH A REPLACED UNIT — this is filed under ${replacedUnit.name}, which the government no longer has as drawn (as of ${asOf}).` +
+      said +
+      " Whether this continues elsewhere is not recorded here, so nothing on this panel says it is current.";
   existing.style.display = "block";
   existing.style.fontSize = "12px";
   existing.style.lineHeight = "1.5";
@@ -2254,7 +2399,7 @@ function renderPlacementLine(data, isRoot = false) {
   }
   const isPosition = /position/i.test(String(data.type || ""));
   const checked = data.placementVerifiedAt
-    ? new Date(data.placementVerifiedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+    ? new Date(data.placementVerifiedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" })
     : null;
   dom.verificationPlacement.replaceChildren();
   const add = (text) => dom.verificationPlacement.appendChild(document.createTextNode(text));
@@ -2282,6 +2427,7 @@ function renderPlacementLine(data, isRoot = false) {
     listed_under_parent_in_federal_register_agency_directory: "the Federal Register's agency directory files it under its parent here",
     listed_under_parent_in_us_government_manual: "the United States Government Manual files it under its parent here",
     listed_under_organization_in_opm_plum_archive: "OPM's PLUM archive, the previous administration's reported positions, files a post of this title under its organisation here",
+    listed_under_organization_in_opm_current_plum_export: "OPM's current PLUM export files a post of this title under its organisation here",
     listed_under_committee_in_senate_committee_list: "the Senate's official committee list carries it under its committee here",
     listed_under_committee_in_house_clerk_committee_list: "the House Clerk's official committee list carries it under its committee here",
   }[String(data.placementMethod || "")];
@@ -2326,7 +2472,7 @@ function renderPlacementLine(data, isRoot = false) {
     if (checked) add(` · checked ${checked}`);
   } else if (data.placementVerified === false) {
     add(`Placement: its parent's official page was read${checked ? ` ${checked}` : ""} and does not list it as a heading or link — no claim either way`);
-  } else if (isPosition) {
+  } else if (isPosition && data.verificationMethod === "name_labelled_on_its_organisations_official_page") {
     // Positions ARE checked against a page now — their organisation's — but
     // that read is published above as the post's existence and is never
     // repeated here as separate evidence for the edge. Saying "not checked"
@@ -2335,6 +2481,13 @@ function renderPlacementLine(data, isRoot = false) {
       "Placement: not claimed separately — the page that names a post is its organisation's own,"
       + " and that one reading is shown above as evidence the post exists, not a second time as evidence of where it sits",
     );
+  } else if (isPosition && data.verificationMethod) {
+    // Confirmed by a list or an entry, not a page: no reading of a page to
+    // point back at.
+    add("Placement: not claimed — the document named above is read as evidence the post exists, not as evidence of where it sits");
+  } else if (isPosition) {
+    // Nothing recorded names the post, so nothing is "shown above".
+    add("Placement: no evidence recorded for where this post sits in the hierarchy");
   } else if (data.placementCheckable === false) {
     add("Placement: could not be checked — its parent is a curated grouping with no official page of its own");
   } else {
@@ -2354,7 +2507,7 @@ function describeUnreadPage(data) {
   if (data.verificationMethod || !u || typeof u !== "object") {
     return null;
   }
-  const when = u.checkedAt ? new Date(u.checkedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "";
+  const when = u.checkedAt ? new Date(u.checkedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }) : "";
   const on = when ? ` on ${when}` : "";
   const host = u.host || hostnameOf(u.url) || "its queued page";
   const UNREAD_TEXT = {
@@ -2381,7 +2534,11 @@ const NO_DOCUMENT_TEXT = {
   covered_by_parent: (b, on, host) => `Not verified: it has no page of its own; the nomination pass${on} found its parent's page the right place to look, and that page does not label it`,
   no_public_page_known: (b, on, host) => `Not verified: the nomination pass${on} could name no official page for it`,
   not_on_a_gov_host: (b, on, host) => `Not verified: its site is not on a .gov or .mil host, which this verifier does not read (recorded${on})`,
-  host_refuses_crawler: (b, on, host) => `Not verified: ${host} refuses this crawler (probed${on}), so no page on it can be read — a fact about the host, not about the unit`,
+  // Only a "refused" probe is about the host it names. A "fetch_failed" row can
+  // carry the fallback page the verifier did read, so no host is named for it.
+  host_refuses_crawler: (b, on, host) => b.probe && b.probe.verdict === "refused"
+    ? `Not verified: ${host} refuses this crawler (probed${on}), so no page on it can be read — a fact about the host, not about the unit`
+    : `Not verified: the nomination pass${on} recorded that a page for it could not be fetched — a fact about what this crawler can read, not about the unit`,
   page_read_does_not_name_it: (b, on, host) => `Not verified: ${host} was read${on} and does not carry this graph's name for the unit as a heading or link — a question about the name, not about whether the unit exists`,
 };
 
@@ -2390,7 +2547,7 @@ function describeNoDocument(data) {
   if (data.verificationMethod || !b || typeof b !== "object") {
     return null;
   }
-  const when = b.recordedAt ? new Date(b.recordedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "";
+  const when = b.recordedAt ? new Date(b.recordedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }) : "";
   const on = when ? ` on ${when}` : "";
   const host = (b.probe && hostnameOf(b.probe.url)) || "the host";
   const render = NO_DOCUMENT_TEXT[String(b.kind || "")];
@@ -2399,6 +2556,54 @@ function describeNoDocument(data) {
   }
   const note = b.note ? ` — the ledger's note: “${b.note}”` : "";
   return `${render(b, on, host)}${note}`;
+}
+
+// A candidate's number is the discovery crawler's own ranking score, not the
+// 0.4/0.3/0.1 source scale, and nothing has checked its name: the Federal
+// Register pattern cuts names short and picks up private bodies.
+function candidateWarning(method) {
+  if (method === "federal_register_listing_scan") {
+    return "Not checked: a pattern match cut this name out of a Federal Register notice. It may be incomplete, or name a private body rather than a government unit.";
+  }
+  const from = method === "official_directory_leadership_scan"
+    ? "read this name from an agency web page"
+    : method === "wikidata_government_entity_scan"
+      ? "took this name from Wikidata"
+      : "proposed this name";
+  return `Not checked: an automated scan ${from}. It may be incomplete, or not a government unit.`;
+}
+
+// The breakdown of the score is printed only where it adds up to the stored
+// score, and never for a node with no document to break down. A published
+// score can be held below the arithmetic (a match that rests on a recorded
+// alternative name stays "partial"). Both the build and this line count a
+// page once however many addresses it is stored under.
+function confidenceLine(data, confidence, documents) {
+  const counted = `${documents} official document${documents === 1 ? "" : "s"}`;
+  const line = `Verification: ${Math.round(confidence * 100)}% — ${counted}`;
+  const officialSite = Array.isArray(data.sourceTypes) && data.sourceTypes.includes("official_site");
+  if (!documents) return line;
+  const sum = Math.min(1, 0.4 + (officialSite ? 0.3 : 0) + Math.min(0.3, (documents - 1) * 0.1));
+  if (Math.abs(sum - confidence) >= 0.005) return line;
+  return `${line} (${confidence.toFixed(2)}: 0.4 for the first, +0.3 for an official site, +0.1 each further one)`;
+}
+
+// Two stored URLs that differ only in their #anchor, a trailing slash or
+// http/https are one document. The same function as js/graph.js and
+// js/atlas.js.
+function documentKey(url) {
+  return String(url).replace(/#(?![!/]).*$/, "").replace(/^http:/i, "https:").replace(/\/+(?=\?|$)/, "");
+}
+
+// The stored URLs grouped by document, in the order first seen.
+function distinctDocuments(urls) {
+  const seen = new Map();
+  for (const url of urls) {
+    const key = documentKey(url);
+    if (!seen.has(key)) seen.set(key, []);
+    seen.get(key).push(url);
+  }
+  return [...seen.values()];
 }
 
 function renderVerificationPanel(data, isRoot = false) {
@@ -2413,6 +2618,7 @@ function renderVerificationPanel(data, isRoot = false) {
   const sourceTypes = Array.isArray(data.sourceTypes) ? data.sourceTypes : [];
   // A generated:// placeholder is not a source; it must not be counted or listed.
   const linkableSources = sourceUrls.filter((url) => isHttpUrl(url));
+  const documents = distinctDocuments(linkableSources);
   const badge = getVerificationBadgeConfig(data);
 
   setText(dom.verificationBadge, badge.label);
@@ -2454,17 +2660,17 @@ function renderVerificationPanel(data, isRoot = false) {
     // +0.1 for each further one. "Sources: 1" said the count and left the
     // reader to guess what turned it into 0.70. A derived pay figure prints
     // the same scale in its own block, so the two are comparable.
-    const documents = linkableSources.length;
     setText(
       dom.verificationConfidence,
-      `Verification: ${Math.round(confidence * 100)}% — ${documents} official document${documents === 1 ? "" : "s"}`
-      + ` (${confidence.toFixed(2)}: 0.4 for the first, +0.3 for an official site, +0.1 each further one)`,
+      data.isCandidate
+        ? candidateWarning(data.discoveryMethod)
+        : confidenceLine(data, confidence, documents.length),
     );
     // What kind of check this was, not just when. "Its own official page
     // names it" and "its parent's page lists it" are different claims, and a
     // failed check is a third; the panel must not collapse them into a date.
     const checkedOn = data.lastVerified
-      ? new Date(data.lastVerified).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+      ? new Date(data.lastVerified).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" })
       : null;
     const METHOD_TEXT = {
       name_labelled_on_own_official_page: "Its own official page names it",
@@ -2480,6 +2686,7 @@ function renderVerificationPanel(data, isRoot = false) {
       // and names the edition. The title is quoted where the archive gives
       // one, for the reason a post's page label is.
       listed_in_opm_plum_archive: "OPM's PLUM archive, the previous administration's reported positions, lists a post of this title under its organisation",
+      listed_in_opm_current_plum_export: "OPM's current Plum Book export lists a post of this title",
       listed_in_us_government_manual: "The United States Government Manual carries an entry for it",
       listed_in_senate_committee_list: "The Senate's official committee list carries it",
       listed_in_house_clerk_committee_list: "The House Clerk's official committee list carries it",
@@ -2540,6 +2747,8 @@ function renderVerificationPanel(data, isRoot = false) {
       // to this post rather than another — showing the badge without them
       // would ask the reader to take the match on trust.
       const plumListing = data.positionListing && typeof data.positionListing === "object" ? data.positionListing : null;
+      const currentListing =
+        data.positionCurrentListing && typeof data.positionCurrentListing === "object" ? data.positionCurrentListing : null;
       const quoted =
         !folded
         && String(data.verificationMethod || "") === "name_labelled_on_its_organisations_official_page"
@@ -2547,7 +2756,9 @@ function renderVerificationPanel(data, isRoot = false) {
           ? ` as "${data.verificationMatchedText}"`
           : String(data.verificationMethod || "") === "listed_in_opm_plum_archive" && plumListing && plumListing.listedTitle
             ? ` as "${plumListing.listedTitle}"${plumListing.listedOrganization ? ` under "${plumListing.listedOrganization}"` : ""}`
-            : "";
+            : String(data.verificationMethod || "") === "listed_in_opm_current_plum_export" && currentListing && currentListing.listedTitle
+              ? ` as "${currentListing.listedTitle}"${currentListing.organization ? ` under "${currentListing.organization}"` : ""}`
+              : "";
       checkLine = how ? `${how}${where}${folded}${quoted} · checked ${checkedOn}` : `Last checked: ${checkedOn}`;
     }
     // A directory listing beside a page claim: a second, weaker claim, said
@@ -2664,7 +2875,7 @@ function renderVerificationPanel(data, isRoot = false) {
     const readNotNamed = data.pageReadNotNamed;
     if (readNotNamed && typeof readNotNamed === "object" && readNotNamed.url) {
       const on = readNotNamed.checkedAt
-        ? new Date(readNotNamed.checkedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+        ? new Date(readNotNamed.checkedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" })
         : null;
       checkLine += ` · its own page (${hostnameOf(readNotNamed.url)}) was read${on ? ` ${on}` : ""} and does not name it`;
     }
@@ -2688,13 +2899,16 @@ function renderVerificationPanel(data, isRoot = false) {
     return;
   }
 
-  for (const url of linkableSources) {
+  // One row per document: a page stored under several anchors is listed once,
+  // linked at the anchor this node was placed from where it has one.
+  for (const group of documents) {
+    const url = group.length === 1 ? group[0] : group.includes(data.placementUrl) ? data.placementUrl : documentKey(group[0]);
     const parsed = new URL(url);
     const link = document.createElement("a");
     link.href = url;
     link.target = "_blank";
     link.rel = "noreferrer noopener";
-    link.textContent = `• ${parsed.hostname}`;
+    link.textContent = group.length === 1 ? `• ${parsed.hostname}` : `• ${parsed.hostname} (one page, stored ${group.length} times)`;
     link.style.color = "var(--text-2)";
     dom.verificationSources.appendChild(link);
   }
@@ -2998,6 +3212,77 @@ function exactMoney(value) {
   const amount = toFiniteAmount(value);
   return amount === null ? "amount not stated" : `${amount < 0 ? "-" : ""}$${Math.round(Math.abs(amount)).toLocaleString("en-US")}`;
 }
+// The record names rules, fields, methods and sources by their internal ids.
+// A reader gets words; an id with no entry here is spelled out, never hidden.
+// A rule's label names what was checked, never the passing result: the same
+// label prints after "TRIPPED", where an asserted pass would be false.
+const CHANGE_RULE_LABELS = {
+  node_count_drops: "Node count",
+  anchor_lost: "Government-wide total",
+  anchor_period_goes_backwards: "Statement date order",
+  measured_cost_moved_without_a_new_statement: "Measured costs against the statement",
+  pay_claims_withdrawn_above_5_percent: "Pay claims withdrawn (limit 5%)",
+  rebuilt_without_a_statement: "Treasury statement reading",
+};
+const CHANGE_FIELD_LABELS = {
+  positionStatutoryPay: "statutory rate of pay",
+  positionSchedulePay: "Executive Schedule rate",
+  positionPayRate: "rate for the level a PLUM listing reports",
+  positionGradePay: "base pay range",
+  positionCurrentPay: "rate in OPM's current Plum Book export",
+  positionReportedPay: "salary in the White House staff report",
+  positionDerivedPay: "pay derived from a statute",
+  positionTierPay: "pay range for a tier",
+  positionTierReferencePay: "pay set by reference to an Executive Schedule level",
+  positionMilitaryPay: "military basic pay",
+  usaspendingOutlays: "USAspending gross outlays",
+  ombBudget: "OMB budget figures",
+  auditedNetCost: "Treasury audited net cost",
+  committeeDisbursements: "chamber disbursements",
+  combinedStatementOutlays: "Treasury Combined Statement outlays",
+  spendingByKind: "obligations by object class",
+  payrollOfficial: "OPM FedScope civilian pay",
+  verificationMethod: "existence check",
+  placementMethod: "placement check",
+};
+const CHANGE_STATUS_LABELS = {
+  official: "measured",
+  root_total: "measured",
+  allocated: "an estimate",
+  scaled_official: "an estimate",
+  unavailable: "no figure",
+};
+
+function spellOutId(id) {
+  return String(id || "")
+    .replace(/_/g, " ")
+    .replace(/\bopm\b/g, "OPM")
+    .replace(/\bus\b/g, "U.S.")
+    .replace(/\bplum\b/g, "PLUM")
+    .replace(/\bfederal register\b/g, "Federal Register")
+    .replace(/\bhouse clerk\b/g, "House Clerk")
+    .replace(/\bsenate\b/g, "Senate")
+    .replace(/\bgovernment manual\b/g, "Government Manual");
+}
+
+function changeFieldLabel(field) {
+  return CHANGE_FIELD_LABELS[field] || spellOutId(field);
+}
+
+function changeStatusLabel(status) {
+  return CHANGE_STATUS_LABELS[status] || spellOutId(status);
+}
+
+function changeSourceLabel(id) {
+  const entry = graphSourceRegistry?.sources.find((source) => source.id === id);
+  return entry?.label || spellOutId(id);
+}
+
+// A pay record's figure is a list: one rate, or a range's two bounds.
+function changePayFigure(value) {
+  return Array.isArray(value) ? value.map(exactMoney).join(" – ") : exactMoney(value);
+}
+
 function changeList(items, format, limit = 15) {
   const list = document.createElement("ul");
   list.className = "ch-list";
@@ -3008,7 +3293,7 @@ function changeList(items, format, limit = 15) {
   }
   if (items.length > limit) {
     const li = document.createElement("li");
-    li.textContent = `… and ${items.length - limit} more, in output/change_history.json`;
+    li.textContent = `… and ${items.length - limit} more, in the full record (see Download)`;
     list.appendChild(li);
   }
   return list;
@@ -3022,7 +3307,7 @@ function renderChangeHistory(index) {
   const entry = graphChangeHistory[index] || null;
   if (!entry) {
     sub.textContent = "No build has recorded what it changed yet";
-    body.textContent = "The record each build writes of what it changed (output/change_history.json) is not available, so nothing can be said here about what moved since the last update.";
+    body.textContent = "The record each build writes of what it changed is not available, so nothing can be said here about what moved since the last update.";
     if (foot) foot.textContent = "";
     return;
   }
@@ -3062,29 +3347,29 @@ function renderChangeHistory(index) {
     body.appendChild(block);
   };
   if (entry.budget && Array.isArray(entry.budget.rules)) {
-    section("The budget, rule by rule", entry.budget.rules, (r) => `${r.tripped ? "TRIPPED" : "ok"} — ${r.rule}: ${r.detail}`, 10);
+    section("The budget, rule by rule", entry.budget.rules, (r) => `${r.tripped ? "TRIPPED" : "ok"} — ${CHANGE_RULE_LABELS[r.rule] || spellOutId(r.rule)}: ${r.detail}`, 10);
   }
   if (!entry.trimmed) {
     const m = entry.measuredCosts || {};
     section("Measured costs that moved", m.moved || [], (x) => `${x.name}: ${exactMoney(x.before)} → ${exactMoney(x.after)}${x.percent === null || x.percent === undefined ? "" : ` (${x.percent}%)`}`);
-    section("Units that gained a measured figure", m.gained || [], (x) => `${x.name}: ${exactMoney(x.after)} (was ${x.before_status})`);
-    section("Units that lost a measured figure", m.lost || [], (x) => `${x.name}: was ${exactMoney(x.before)} (now ${x.after_status})`);
+    section("Units that gained a measured figure", m.gained || [], (x) => `${x.name}: ${exactMoney(x.after)} (was ${changeStatusLabel(x.before_status)})`);
+    section("Units that lost a measured figure", m.lost || [], (x) => `${x.name}: was ${exactMoney(x.before)} (now ${changeStatusLabel(x.after_status)})`);
     const n = entry.nodes || {};
     section("Nodes added", n.added || [], (x) => `${x.name} (${x.type})`);
     section("Nodes removed", n.removed || [], (x) => `${x.name} (${x.type})`);
     section("Units newly marked as replaced", n.newlySuperseded || [], (x) => `${x.name}${x.supersededOn ? `, as of ${x.supersededOn}` : ""}`);
     section("Nodes renamed", n.renamed || [], (x) => `${x.before} → ${x.after}`);
     const p = entry.pay || {};
-    section("Pay claims added", p.added || [], (x) => `${x.name}: ${x.field}`);
-    section("Pay claims withdrawn, and why", p.withdrawn || [], (x) => `${x.name}: ${x.field} — ${x.why}`);
-    section("Pay figures that changed", p.moved || [], (x) => `${x.name}: ${x.field} ${JSON.stringify(x.before)} → ${JSON.stringify(x.after)}`);
+    section("Pay claims added", p.added || [], (x) => `${x.name}: ${changeFieldLabel(x.field)}`);
+    section("Pay claims withdrawn, and why", p.withdrawn || [], (x) => `${x.name}: ${changeFieldLabel(x.field)} — ${x.why}`);
+    section("Pay figures that changed", p.moved || [], (x) => `${x.name}: ${changeFieldLabel(x.field)} ${changePayFigure(x.before)} → ${changePayFigure(x.after)}`);
     const e = entry.evidence || {};
-    section("Evidence withdrawn, and why", e.withdrawn || [], (x) => `${x.name}: ${x.field} ${x.method} — ${x.why}`);
-    section("Evidence added", e.added || [], (x) => `${x.name}: ${x.field} ${x.method}`);
-    section("Sources whose copy changed", (entry.sources || {}).changed || [], (x) => `${x.id}: ${x.before || "—"} → ${x.after} (${x.status})`, 30);
+    section("Evidence withdrawn, and why", e.withdrawn || [], (x) => `${x.name}: ${changeFieldLabel(x.field)}, ${spellOutId(x.method)} — ${x.why}`);
+    section("Evidence added", e.added || [], (x) => `${x.name}: ${changeFieldLabel(x.field)}, ${spellOutId(x.method)}`);
+    section("Sources whose copy changed", (entry.sources || {}).changed || [], (x) => `${changeSourceLabel(x.id)}: ${x.before || "—"} → ${x.after} (${spellOutId(x.status)})`, 30);
   }
   if (foot) {
-    foot.textContent = `The full record is output/change_history.json; the review queue (data/audit/review_queue.json) holds ${typeof entry.reviewQueueOpen === "number" ? entry.reviewQueueOpen : "its"} open items, and is the one thing a person is asked to look at between builds.`;
+    foot.textContent = `The full record is in the Download card (change_history.json). The review queue holds ${typeof entry.reviewQueueOpen === "number" ? entry.reviewQueueOpen : "its"} open items, and is the one thing a person is asked to look at between builds.`;
   }
 }
 function setChangeHistoryOpen(open) {
@@ -3092,8 +3377,8 @@ function setChangeHistoryOpen(open) {
   if (!wrap) return;
   wrap.classList.toggle("open", open);
   wrap.setAttribute("aria-hidden", open ? "false" : "true");
-  const target = document.getElementById(open ? "btn-change-history-close" : "btn-change-history");
-  if (target) target.focus();
+  if (open) focusDialogAtTop("btn-change-history-close", "change-history-card");
+  else document.getElementById("btn-change-history")?.focus();
 }
 function bindChangeHistory() {
   const wrap = document.getElementById("change-history");
@@ -3118,25 +3403,25 @@ function buildChangeLines(node) {
   const lines = [];
   const byId = (items) => (Array.isArray(items) ? items.filter((x) => x.id === node.id) : []);
   for (const x of byId((entry.measuredCosts || {}).moved)) lines.push(`measured cost ${exactMoney(x.before)} → ${exactMoney(x.after)} (statement ${entry.anchor.before.recordDate} → ${entry.anchor.after.recordDate})`);
-  for (const x of byId((entry.measuredCosts || {}).gained)) lines.push(`gained a measured figure, ${exactMoney(x.after)}; it was ${x.before_status}`);
-  for (const x of byId((entry.measuredCosts || {}).lost)) lines.push(`lost its measured figure of ${exactMoney(x.before)}; it is now ${x.after_status}`);
+  for (const x of byId((entry.measuredCosts || {}).gained)) lines.push(`gained a measured figure, ${exactMoney(x.after)}; it was ${changeStatusLabel(x.before_status)}`);
+  for (const x of byId((entry.measuredCosts || {}).lost)) lines.push(`lost its measured figure of ${exactMoney(x.before)}; it is now ${changeStatusLabel(x.after_status)}`);
   for (const x of byId((entry.nodes || {}).added)) lines.push("added in this build");
   for (const x of byId((entry.nodes || {}).newlySuperseded)) lines.push(`marked as replaced${x.supersededOn ? ` as of ${x.supersededOn}` : ""}`);
   for (const x of byId((entry.nodes || {}).renamed)) lines.push(`renamed from "${x.before}"`);
   for (const x of byId((entry.nodes || {}).reparented)) lines.push(`moved from under ${x.before} to under ${x.after}`);
-  for (const x of byId((entry.pay || {}).added)) lines.push(`pay claim added: ${x.field}`);
-  for (const x of byId((entry.pay || {}).withdrawn)) lines.push(`pay claim withdrawn: ${x.field} — ${x.why}`);
-  for (const x of byId((entry.pay || {}).moved)) lines.push(`pay figure changed: ${x.field} ${JSON.stringify(x.before)} → ${JSON.stringify(x.after)}`);
-  for (const x of byId((entry.evidence || {}).added)) lines.push(`evidence added: ${x.field} ${x.method}`);
-  for (const x of byId((entry.evidence || {}).withdrawn)) lines.push(`evidence withdrawn: ${x.field} ${x.method} — ${x.why}`);
-  for (const x of byId((entry.evidence || {}).changed)) lines.push(`${x.field} changed: ${x.before} → ${x.after}`);
+  for (const x of byId((entry.pay || {}).added)) lines.push(`pay claim added: ${changeFieldLabel(x.field)}`);
+  for (const x of byId((entry.pay || {}).withdrawn)) lines.push(`pay claim withdrawn: ${changeFieldLabel(x.field)} — ${x.why}`);
+  for (const x of byId((entry.pay || {}).moved)) lines.push(`pay figure changed: ${changeFieldLabel(x.field)} ${changePayFigure(x.before)} → ${changePayFigure(x.after)}`);
+  for (const x of byId((entry.evidence || {}).added)) lines.push(`evidence added: ${changeFieldLabel(x.field)}, ${spellOutId(x.method)}`);
+  for (const x of byId((entry.evidence || {}).withdrawn)) lines.push(`evidence withdrawn: ${changeFieldLabel(x.field)}, ${spellOutId(x.method)} — ${x.why}`);
+  for (const x of byId((entry.evidence || {}).changed)) lines.push(`${changeFieldLabel(x.field)} changed: ${spellOutId(x.before)} → ${spellOutId(x.after)}`);
   const sourced = entry.sourcedFigures || {};
   for (const field of ["usaspendingOutlays", "ombBudget", "auditedNetCost", "committeeDisbursements", "combinedStatementOutlays", "spendingByKind", "payrollOfficial"]) {
     const changes = sourced[field];
     if (!changes) continue;
-    for (const x of byId(changes.added)) lines.push(`${field} added`);
-    for (const x of byId(changes.withdrawn)) lines.push(`${field} withdrawn — ${x.why}`);
-    for (const x of byId(changes.moved)) lines.push(`${field} ${exactMoney(x.before)} → ${exactMoney(x.after)}`);
+    for (const x of byId(changes.added)) lines.push(`${changeFieldLabel(field)} added`);
+    for (const x of byId(changes.withdrawn)) lines.push(`${changeFieldLabel(field)} withdrawn — ${x.why}`);
+    for (const x of byId(changes.moved)) lines.push(`${changeFieldLabel(field)} ${exactMoney(x.before)} → ${exactMoney(x.after)}`);
   }
   if (!lines.length) return null;
   const host = document.createElement("div");
@@ -3214,9 +3499,12 @@ function setDownloadOpen(open) {
   if (!wrap) return;
   wrap.classList.toggle("open", open);
   wrap.setAttribute("aria-hidden", open ? "false" : "true");
-  if (open) renderDownloads();
-  const target = document.getElementById(open ? "btn-download-close" : "btn-download");
-  if (target) target.focus();
+  if (open) {
+    renderDownloads();
+    focusDialogAtTop("btn-download-close", "download-card");
+  } else {
+    document.getElementById("btn-download")?.focus();
+  }
 }
 function bindDownloads() {
   const wrap = document.getElementById("download");
@@ -4563,6 +4851,30 @@ function buildCostBlock(node) {
 // of them could not be reached from the panel at all. The list scrolls.
 const CHILD_LIST_PREVIEW = 8;
 
+// What a sourced figure of another kind is, in the few words a list row has.
+// Unlabelled, in the pay grey, a unit's gross outlays or a committee's payout
+// read as a cost or a salary.
+const SOURCED_ROW_KINDS = {
+  // "To date" alone read as current: the file's own last day is named.
+  fileA: ["amount", (block) => `${blockFiscalYear(block.fiscalYear)} gross outlays ${block.periodAsOf ? `to ${block.periodAsOf}` : "to a date not recorded"}`],
+  combined: ["amount", (block) => `${blockFiscalYear(block.fiscalYear)} net outlays`],
+  omb: ["outlays", (block) => `${blockFiscalYear(block.fiscalYear)} OMB outlays`],
+  audited: ["netCostUsd", (block) => `${blockFiscalYear(block.fiscalYear)} audited net cost`],
+  disbursed: ["amount", (block) => `paid out ${rowMonths(block.period)}`],
+};
+
+// "Apr–Jun 2026" from the period's own ISO dates. No Date object: a time zone
+// must not move a month.
+function rowMonths(period) {
+  const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const parts = [period?.start, period?.end].map((iso) => /^(\d{4})-(\d{2})-\d{2}$/.exec(String(iso || "")));
+  if (parts.some((part) => !part)) return "over a period not recorded";
+  const [[, fromYear, fromMonth], [, toYear, toMonth]] = parts;
+  const from = names[Number(fromMonth) - 1];
+  const to = names[Number(toMonth) - 1];
+  return fromYear === toYear ? `${from}–${to} ${toYear}` : `${from} ${fromYear}–${to} ${toYear}`;
+}
+
 // A short figure for a list row: the same honest rule the panel's headline
 // follows (formatCostAmount: a measured line in full, an estimate only when
 // the reader asked for estimates, a salary where a post has one, nothing
@@ -4570,6 +4882,24 @@ const CHILD_LIST_PREVIEW = 8;
 function rowFigure(child) {
   const text = formatCostAmount(child);
   if (!text) return null;
+  const compactDollars = (amount) => formatApproximateCost(amount)
+    .replace(" trillion", "T").replace(" billion", "B").replace(" million", "M").replace(" thousand", "K");
+  // A range is two bounds and no rate: shown as one figure it read as the
+  // salary, and it was the minimum.
+  const standIn = costStandInOf(child);
+  if (standIn && (standIn.kind === "range" || standIn.kind === "tier")) {
+    return { text: `${compactDollars(standIn.block.minimum)} – ${compactDollars(standIn.block.maximum)} range`, kind: "pay" };
+  }
+  if (standIn && standIn.sourced && SOURCED_ROW_KINDS[standIn.kind]) {
+    const [field, describe] = SOURCED_ROW_KINDS[standIn.kind];
+    const heading = standInHeading(standIn);
+    return {
+      text: compactDollars(standIn.block[field]),
+      kind: "sourced",
+      note: describe(standIn.block),
+      title: `${heading.label} — ${heading.period}`,
+    };
+  }
   const approx = text.startsWith("≈");
   // An estimate is printed in words ("≈ $1.27 billion"), so the magnitude
   // word is part of the figure: read without it, $1.27 billion was $1.
@@ -4578,11 +4908,28 @@ function rowFigure(child) {
   const magnitude = { trillion: 1e12, billion: 1e9, million: 1e6, thousand: 1e3 }[money[2] || ""] || 1;
   const amount = Number(money[1].replace(/[$,]/g, "")) * magnitude;
   if (!Number.isFinite(amount)) return { text, kind: "pay" };
-  const compact = formatApproximateCost(amount)
-    .replace(" trillion", "T").replace(" billion", "B").replace(" million", "M").replace(" thousand", "K");
+  const compact = compactDollars(amount);
   if (approx) return { text: `${compact} ~`, kind: "estimate" };
-  if (costStandInOf(child)) return { text: compact, kind: "pay" };
+  if (standIn) return { text: compact, kind: "pay" };
   return { text: compact, kind: "measured" };
+}
+
+function isReplacedUnit(data) {
+  return String(data?.lifecycle || "") === "superseded";
+}
+
+// Replaced itself, or filed under a unit that is (graph.js marks the latter).
+function isReplacedOrBeneath(data) {
+  return isReplacedUnit(data) || Boolean(data?.__replacedAbove);
+}
+
+// The sub-units a list or a count may name: replaced ones, and what sits
+// beneath one, only when asked for, as the 3D scene draws them.
+function listedChildren(parent, children) {
+  const listed = dom.toggleSuperseded?.checked ? children : children.filter((child) => !isReplacedOrBeneath(child));
+  const hidden = children.length - listed.length;
+  const why = isReplacedOrBeneath(parent) ? "beneath a replaced unit" : "replaced";
+  return { listed, note: hidden ? ` (${hidden.toLocaleString()} ${why}, hidden)` : "" };
 }
 
 function renderChildrenList(nodeObj, children, showAll) {
@@ -4595,14 +4942,15 @@ function renderChildrenList(nodeObj, children, showAll) {
   // Offices and agencies first, then posts, each group in the curated order:
   // a department lists its sixteen officers before its five bureaus, so the
   // eight-row preview used to show only posts and never the units with money.
-  const units = children.filter((child) => !isPostType(child));
-  const posts = children.filter((child) => isPostType(child));
+  const { listed, note: hiddenNote } = listedChildren(nodeObj.data, children);
+  const units = listed.filter((child) => !isPostType(child));
+  const posts = listed.filter((child) => isPostType(child));
   const ordered = [...units, ...posts];
   setText(
     dom.childrenLabel,
-    units.length && posts.length
+    (units.length && posts.length
       ? `Sub-units — ${units.length.toLocaleString()} ${units.length === 1 ? "unit" : "units"}, ${posts.length.toLocaleString()} ${posts.length === 1 ? "post" : "posts"}`
-      : posts.length ? `Positions — ${posts.length.toLocaleString()}` : "Sub-units",
+      : posts.length ? `Positions — ${posts.length.toLocaleString()}` : listed.length ? "Sub-units" : "Sub-units — none shown") + hiddenNote,
   );
   const fragment = document.createDocumentFragment();
   const shown = showAll ? ordered : ordered.slice(0, CHILD_LIST_PREVIEW);
@@ -4626,7 +4974,9 @@ function renderChildrenList(nodeObj, children, showAll) {
 
     const label = document.createElement("span");
     label.className = "child-name";
-    label.textContent = child.name;
+    label.textContent = isReplacedUnit(child)
+      ? `${child.name} · replaced`
+      : child.__replacedAbove ? `${child.name} · under a replaced unit` : child.name;
     item.appendChild(label);
 
     const figure = rowFigure(child);
@@ -4634,9 +4984,16 @@ function renderChildrenList(nodeObj, children, showAll) {
       const amount = document.createElement("span");
       amount.className = `child-figure is-${figure.kind}`;
       amount.textContent = figure.text;
+      if (figure.note) {
+        const note = document.createElement("span");
+        note.className = "child-figure-kind";
+        note.textContent = figure.note;
+        amount.append(" ", note);
+        amount.title = figure.title;
+      }
       item.appendChild(amount);
     }
-    const grandchildren = (child.children || []).length;
+    const grandchildren = listedChildren(child, child.children || []).listed.length;
     if (grandchildren > 0) {
       const count = document.createElement("span");
       count.className = "child-count";
@@ -4751,7 +5108,9 @@ function renderInfoPanel(nodeObj) {
     );
   }
   if (data.isCandidate) {
-    setText(dom.infoType, `${data.type || "Candidate"} Candidate`);
+    // Not "Office Candidate": the type is the scan's guess about a name that
+    // may not be a government body at all.
+    setText(dom.infoType, `Unreviewed candidate record — type guessed${data.type ? `: ${data.type}` : ""}`);
   }
 
   const statsFragment = document.createDocumentFragment();
@@ -4835,13 +5194,14 @@ function renderInfoPanel(nodeObj) {
     statRows.push(["BUDGET NOTE (hand-compiled)", data.budget]);
   }
   if ((data.children || []).length > 0) {
+    const { listed, note } = listedChildren(data, data.children);
     // A name that states a count is a claim about how many there are. Where
     // the graph carries fewer, the row says so: "Individual Senator Offices
     // (100)" carries eighteen, and a reader who expands it would otherwise
     // have nothing telling them the other eighty-two are absent.
     statRows.push([
       data.childrenIncomplete ? `SUB-UNITS (of the ${data.statedChildCount} its name states)` : "SUB-UNITS",
-      String(data.children.length),
+      `${listed.length}${note}`,
     ]);
   }
   // A position node whose name stands for several posts is drawn as one.
@@ -4882,16 +5242,25 @@ function renderInfoPanel(nodeObj) {
 
   const children = data.children || [];
   renderChildrenList(nodeObj, children, false);
+  const shownCount = listedChildren(data, children).listed.length;
 
-  if (children.length > 0 && !nodeObj.expanded) {
+  if (children.length > 0 && shownCount === 0) {
+    // Not "No Sub-nodes": there are some, and the box that shows them is named.
+    // Expanded or not, there is nothing to expand or collapse on screen.
+    dom.btnExpand.disabled = true;
+    dom.btnExpand.style.display = "block";
+    setText(dom.btnExpand, "Sub-nodes hidden — see replaced units");
+    dom.btnExpandAll.style.display = "none";
+    dom.btnCollapse.style.display = "none";
+  } else if (children.length > 0 && !nodeObj.expanded) {
     dom.btnExpand.disabled = false;
     dom.btnExpand.style.display = "block";
-    setText(dom.btnExpand, `Expand — ${children.length} nodes`);
+    setText(dom.btnExpand, `Expand — ${shownCount} nodes`);
     dom.btnExpandAll.disabled = false;
     dom.btnExpandAll.style.display = "block";
     setText(dom.btnExpandAll, "Expand All Below");
     if (isClusteredView) {
-      setText(dom.btnExpand, `Open Cluster - ${children.length} nodes`);
+      setText(dom.btnExpand, `Open Cluster - ${shownCount} nodes`);
       setText(dom.btnExpandAll, "Open Full Branch");
     }
     dom.btnCollapse.style.display = "none";
@@ -4914,19 +5283,20 @@ function renderInfoPanel(nodeObj) {
     dom.btnCollapse.style.display = "none";
   }
 
-  dom.infoPanel.classList.add("open");
-  dom.depthCtrl.classList.add("panel-open");
-  // Fixed bottom-right, the key sat inside the open panel, which spans the
-  // viewport's height at 1400x900; it shifts left with the depth control.
-  if (dom.legend) dom.legend.classList.add("panel-open");
-  document.getElementById("view-switcher")?.classList.add("panel-open");
-  dom.statsPanel.classList.remove("panel-closed");
+  setInfoPanelOpen(!state.panelClosed);
   setText(dom.btnFlyMode, state.graph?.isFlyMode() ? "Disable Fly Mode" : "Enable Fly Mode");
   if (dom.btnTraceOrigin) {
     renderOriginTrace(nodeObj);
   }
   renderVerificationPanel(data, !nodeObj.isCluster && !data.isCandidate && nodeObj === state.graph.getRootNode());
   renderBreadcrumb(nodeObj);
+  // A different node starts at the top; a re-render of the same one keeps
+  // the reader's place.
+  if (state.panelNodeId !== data.id) {
+    state.panelNodeId = data.id;
+    dom.infoPanel.scrollTop = 0;
+    dom.childrenList.scrollTop = 0;
+  }
 }
 
 function updateTooltip(payload) {
@@ -4946,10 +5316,163 @@ function closeSearch() {
   dom.searchResults.replaceChildren();
 }
 
+// --- Search ranking: the exact name; then an acronym the name declares in
+// brackets, or its initials; then a word in the name starting with the query;
+// then the query anywhere in the name; then the type or the path. Ties go to
+// the published graph over candidates, then to the node nearer the root.
+const SEARCH_LIMIT = 12;
+
+function foldSearchText(value) {
+  return String(value || "").toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
+}
+
+// Both ways initials are written: "EPA" skips "of", "DoD" keeps it.
+function initialsOf(words, skipped) {
+  return words.filter((word) => !skipped.includes(word.toLowerCase())).map((word) => word[0]).join("").toLowerCase();
+}
+
+function prepareSearchIndex(items) {
+  return items.map((item, order) => {
+    const name = String(item.name || "");
+    const unbracketed = name.replace(/\s*\([^()]*\)/g, "");
+    const acronyms = [];
+    for (const group of name.matchAll(/\(([^()]*)\)/g)) {
+      for (const part of group[1].split(/[\/,]/)) {
+        const token = part.trim();
+        if (/^[A-Za-z0-9&.-]{2,10}$/.test(token) && (token.match(/[A-Z]/g) || []).length >= 2) {
+          acronyms.push(token.toLowerCase());
+        }
+      }
+    }
+    const words = unbracketed.split(/[^A-Za-z0-9&]+/).filter(Boolean);
+    return {
+      item,
+      order,
+      name: foldSearchText(name),
+      bare: foldSearchText(unbracketed).replace(/^the /, ""),
+      acronyms,
+      // A post's title is not abbreviated this way.
+      initials: /position/i.test(item.type)
+        ? []
+        : [initialsOf(words, ["of", "the", "and", "for", "&"]), initialsOf(words, ["the", "and", "&"])],
+      type: foldSearchText(item.type),
+      path: foldSearchText(item.pathStr),
+      depth: item.pathStr ? item.pathStr.split(" › ").length : 0,
+    };
+  });
+}
+
+function startsAWord(text, query) {
+  for (let at = text.indexOf(query); at !== -1; at = text.indexOf(query, at + 1)) {
+    if (at === 0 || !/[a-z0-9]/.test(text[at - 1])) return true;
+  }
+  return false;
+}
+
+function searchTier(entry, query) {
+  if (entry.name === query || entry.bare === query.replace(/^the /, "")) return 0;
+  if (entry.acronyms.includes(query)) return 1;
+  if (/^[a-z]{3,6}$/.test(query) && entry.initials.includes(query)) return 2;
+  if (startsAWord(entry.name, query)) return 3;
+  if (entry.name.includes(query)) return 4;
+  if (entry.type.includes(query) || entry.path.includes(query)) return 5;
+  return -1;
+}
+
+function searchNodes(query, showCandidates, showReplaced) {
+  const hits = [];
+  for (const entry of state.searchIndex) {
+    if (entry.item.isCandidate && !showCandidates) continue;
+    if (entry.item.replaced && !showReplaced) continue;
+    const tier = searchTier(entry, query);
+    if (tier >= 0) hits.push({ tier, entry });
+  }
+  hits.sort((a, b) =>
+    a.tier - b.tier ||
+    Number(Boolean(a.entry.item.isCandidate)) - Number(Boolean(b.entry.item.isCandidate)) ||
+    a.entry.depth - b.entry.depth ||
+    a.entry.order - b.entry.order);
+  return hits.slice(0, SEARCH_LIMIT).map((hit) => hit.entry.item);
+}
+
+function runSearch() {
+  const query = foldSearchText(dom.searchInput.value);
+  if (query.length < 2) {
+    closeSearch();
+    return;
+  }
+  renderSearchResults(searchNodes(query, Boolean(dom.toggleCandidates?.checked), Boolean(dom.toggleSuperseded?.checked)));
+}
+
+// Moves the highlighted result up or down, wrapping. Focus follows it when
+// it is already on a row, and stays in the box otherwise.
+function moveSearchHighlight(step) {
+  const rows = [...dom.searchResults.querySelectorAll(".sr-item")];
+  if (!rows.length) return;
+  const current = rows.findIndex((row) => row.classList.contains("active"));
+  const next = current === -1
+    ? (step > 0 ? 0 : rows.length - 1)
+    : (current + step + rows.length) % rows.length;
+  rows.forEach((row, index) => row.classList.toggle("active", index === next));
+  rows[next].scrollIntoView({ block: "nearest" });
+  if (document.activeElement !== dom.searchInput) rows[next].focus();
+}
+
+// "/" reaches the box; the arrows, Enter and Escape work the list.
+function bindSearchKeys() {
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
+    if (isTextEntryTarget(event.target) || isDialogOpen()) return;
+    // The Directory hides this search and has its own.
+    const field = document.body.classList.contains("atlas-mode") ? document.getElementById("atlas-search") : dom.searchInput;
+    if (!field) return;
+    event.preventDefault();
+    field.focus();
+    field.select();
+  });
+
+  const wrap = document.getElementById("search-wrap");
+  if (!wrap) return;
+  wrap.addEventListener("keydown", (event) => {
+    if (event.isComposing) return;
+    const open = dom.searchResults.style.display === "block";
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!open) {
+        runSearch();
+        return;
+      }
+      moveSearchHighlight(event.key === "ArrowDown" ? 1 : -1);
+    } else if (event.key === "Enter" && event.target === dom.searchInput && open) {
+      // A focused row handles its own Enter (makeInteractiveRow).
+      const row = dom.searchResults.querySelector(".sr-item.active") || dom.searchResults.querySelector(".sr-item");
+      if (!row) return;
+      event.preventDefault();
+      dom.searchInput.blur();
+      row.click();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      if (open) {
+        closeSearch();
+        dom.searchInput.focus();
+      } else if (dom.searchInput.value) {
+        dom.searchInput.value = "";
+      } else {
+        dom.searchInput.blur();
+      }
+    }
+  });
+}
+
 function renderSearchResults(matches) {
   dom.searchResults.replaceChildren();
   if (matches.length === 0) {
-    closeSearch();
+    const empty = document.createElement("div");
+    empty.className = "sr-empty";
+    empty.setAttribute("role", "status");
+    empty.textContent = "No matches";
+    dom.searchResults.appendChild(empty);
+    dom.searchResults.style.display = "block";
     return;
   }
 
@@ -4973,7 +5496,10 @@ function renderSearchResults(matches) {
     const type = document.createElement("span");
     type.className = "sr-type";
     const status = getVerificationBadgeConfig(match).label;
-    type.textContent = `${match.type} — ${status}`;
+    const replaced = match.replaced === "unit" ? " · replaced" : match.replaced ? " · under a replaced unit" : "";
+    // A candidate's type is the crawler's guess, never a recorded kind.
+    const kind = match.isCandidate ? `${match.type} (guessed)` : match.type;
+    type.textContent = `${kind} — ${status}${replaced}`;
     type.style.color = match.color || "#666";
     type.style.borderColor = `${match.color || "#666"}40`;
     row.appendChild(type);
@@ -5032,9 +5558,26 @@ function ensureDepthFilterCovers(depth) {
   const active = document.querySelector(".depth-btn.active");
   const current = active && active.dataset.depth !== "all" ? Number(active.dataset.depth) : Infinity;
   if (Number.isFinite(current) && current < depth) {
+    // A limit nobody chose is lifted without writing a choice over theirs.
+    if (state.autoDepth) {
+      releaseAutoDepth();
+      return;
+    }
     const all = document.querySelector('.depth-btn[data-depth="all"]');
     if (all) all.click();
   }
+}
+
+// "Expand to depth N" limits the picture for itself. Asking for something
+// deeper (Expand, Expand All Below, Whole, a deeper node) lifts that limit,
+// which otherwise loaded the nodes and drew none of them. A limit the reader
+// chose with a depth button stands, and nothing here is remembered.
+function releaseAutoDepth() {
+  if (!state.autoDepth) return;
+  state.autoDepth = false;
+  document.querySelectorAll(".depth-btn").forEach((item) => item.classList.toggle("active", item.dataset.depth === "all"));
+  state.graph.setDepthFilter(Infinity);
+  updateStats(state.graph.getStats());
 }
 
 // Select the node and fly the camera to it, close enough that its LOD tier
@@ -5046,6 +5589,9 @@ function selectAndFocus(nodeObj) {
   ensureDepthFilterCovers(nodeObj.depth);
   state.graph.setSelectedNode(nodeObj);
   state.graph.focusNode(nodeObj);
+  // Nobody is watching the flight while the Directory covers the picture;
+  // it is settled when the universe is shown again.
+  if (document.body.classList.contains("atlas-mode")) state.settleOnShow = true;
 }
 
 function revealAndSelect(id) {
@@ -5055,9 +5601,30 @@ function revealAndSelect(id) {
     // graph.js contract: a falsy return is deterministic failure (unknown id or
     // unbuildable ancestor) - never retry it.
     console.warn(`Node "${id}" could not be revealed.`);
-    return;
+    return false;
   }
   selectAndFocus(revealed);
+  return true;
+}
+
+// Select what the URL or the directory already names: its history entry
+// exists, so none is written.
+function selectWithoutHistory(id) {
+  state.historyNavigation = true;
+  try {
+    return revealAndSelect(id);
+  } finally {
+    state.historyNavigation = false;
+  }
+}
+
+function describeUnopenedLink(id) {
+  const entry = state.searchIndex.find((candidate) => candidate.item.id === id);
+  if (entry?.item.isCandidate) {
+    return `This link names an unreviewed candidate record (“${id}”), which is not in the published graph.`;
+  }
+  if (entry) return `This link names “${id}”, which could not be opened here.`;
+  return `This link names “${id}”, which is not a node in the published graph.`;
 }
 
 function stopProgressiveExpansion() {
@@ -5111,11 +5678,29 @@ function waitForExpansionDrain(onDone) {
   onDone();
 }
 
+// "Expand to depth N" also limits the picture to that depth, or the zoom's
+// own limit left most of what it loaded undrawn, then pulls back to hold it.
+// Not remembered: only the depth buttons set the stored preference.
+function showExpandedDepth(depth) {
+  // Whole asked for everything; a limit would take most of it off screen.
+  if (state.graph.getLens && state.graph.getLens() === "whole") {
+    state.graph.frameWhole();
+    return;
+  }
+  const button = document.querySelector(`.depth-btn[data-depth="${depth}"]`);
+  document.querySelectorAll(".depth-btn").forEach((item) => item.classList.toggle("active", item === button));
+  state.graph.setDepthFilter(depth);
+  state.autoDepth = true;
+  updateStats(state.graph.getStats());
+  state.graph.frameSubtreeOf(state.graph.getRootNode());
+}
+
 // `scopeObj` confines the expansion to one node's subtree — what "Expand All
 // Below" promises. Without it the frontier was every loaded node, and the
 // button on the Department of the Interior opened all 5,402. The depth
-// buttons pass no scope, because they are about the whole graph.
-function expandProgressively(targetDepth, scopeObj = null) {
+// buttons pass no scope, because they are about the whole graph, and pass
+// `showDepth` so the finished picture is limited and framed to it.
+function expandProgressively(targetDepth, scopeObj = null, { showDepth = false, onDone = null } = {}) {
   state.expandCancelled = false;
   dom.btnExpandAll.disabled = true;
   setText(dom.btnExpandAll, "Expanding…");
@@ -5144,12 +5729,13 @@ function expandProgressively(targetDepth, scopeObj = null) {
       setText(dom.btnExpandAll, "Expand All Below");
       hideLoader();
       renderInfoPanel(state.graph.getSelectedNode());
-      // Only when the expansion was scoped to a node: a depth button expands
-      // the whole tree and has no brood to frame.
+      if (onDone) onDone();
       if (scopeObj) {
         // The whole expanded subtree, not the first generation alone: the
         // deeper shells were landing outside a frame fitted to the brood.
         state.graph.frameSubtreeOf(scopeObj);
+      } else if (showDepth) {
+        showExpandedDepth(targetDepth);
       } else if (state.graph.getLens && state.graph.getLens() === "whole") {
         state.graph.frameWhole();
       }
@@ -5203,6 +5789,11 @@ function bindControls() {
       closeSearch();
       state.graph.setShowSupersededNodes(dom.toggleSuperseded.checked);
       updateStats(state.graph.getStats());
+      // The open panel's sub-unit list and counts follow the box.
+      const selected = state.graph.getSelectedNode();
+      if (selected) {
+        renderInfoPanel(selected);
+      }
       writeStoredPrefs({ showSuperseded: dom.toggleSuperseded.checked });
     });
   }
@@ -5252,13 +5843,23 @@ function bindControls() {
     }
 
     renderInfoPanel(selected);
+    // The panel may be scrolled well down; show the list that was asked for.
+    if (dom.originWrap.style.display !== "none") dom.originWrap.scrollIntoView({ block: "nearest" });
   });
+
+  // On a phone the panel is the whole screen, so what a button did to the
+  // picture was out of sight behind it. The selection is kept.
+  const uncoverPicture = () => {
+    if (isNarrowScreen()) closeInfoPanel();
+  };
 
   dom.btnExpand.addEventListener("click", () => {
     const selected = state.graph.getSelectedNode();
     if (!selected) {
       return;
     }
+    releaseAutoDepth();
+    uncoverPicture();
     showLoader("Loading branch…");
     state.graph.expandNode(selected, true);
     const settle = () => {
@@ -5285,12 +5886,15 @@ function bindControls() {
     }
     // A cluster stands for its source node's hidden descendants; "below" it
     // means below that node.
-    expandProgressively(Infinity, selected.isCluster ? selected.sourceNode || null : selected);
+    releaseAutoDepth();
+    // The panel stays while the expansion runs: Cancel Expand is in it.
+    expandProgressively(Infinity, selected.isCluster ? selected.sourceNode || null : selected, { onDone: uncoverPicture });
   });
 
   dom.btnCancelExpand.addEventListener("click", stopProgressiveExpansion);
 
   dom.btnFocus.addEventListener("click", () => {
+    uncoverPicture();
     state.graph.focusSelectedNode();
   });
 
@@ -5313,6 +5917,7 @@ function bindControls() {
       document.querySelectorAll(".depth-btn").forEach((item) => item.classList.remove("active"));
       button.classList.add("active");
       const depth = button.dataset.depth === "all" ? Infinity : Number(button.dataset.depth);
+      state.autoDepth = false;
       state.graph.setDepthFilter(depth);
       updateStats(state.graph.getStats());
       writeStoredPrefs({ depthFilter: button.dataset.depth });
@@ -5323,35 +5928,12 @@ function bindControls() {
     button.addEventListener("click", () => {
       document.querySelectorAll(".depth-expand-btn").forEach((item) => item.classList.remove("active"));
       button.classList.add("active");
-      expandProgressively(Number(button.dataset.target));
+      expandProgressively(Number(button.dataset.target), null, { showDepth: true });
     });
   });
 
-  dom.searchInput.addEventListener("input", () => {
-    const query = dom.searchInput.value.trim().toLowerCase();
-    if (query.length < 2) {
-      closeSearch();
-      return;
-    }
-    const matches = [];
-    const showCandidates = Boolean(dom.toggleCandidates?.checked);
-    for (const item of state.searchIndex) {
-      if (item.isCandidate && !showCandidates) {
-        continue;
-      }
-      if (
-        item.name.toLowerCase().includes(query) ||
-        item.type.toLowerCase().includes(query) ||
-        item.pathStr.toLowerCase().includes(query)
-      ) {
-        matches.push(item);
-      }
-      if (matches.length === 12) {
-        break;
-      }
-    }
-    renderSearchResults(matches);
-  });
+  dom.searchInput.addEventListener("input", runSearch);
+  bindSearchKeys();
 
   document.addEventListener("click", (event) => {
     if (!event.target.closest("#search-wrap")) {
@@ -5420,26 +6002,88 @@ function restorePersistedState(requestedNodeId) {
   }
   updateStats(state.graph.getStats());
 
-  // The id is the one the URL carried when the page opened, not what the
-  // hash says now: loadData selects the root, onSelect writes the root's id
-  // into the hash, and reading the hash at this point returned the root
-  // every time — a link to any other node landed on the Constitution.
-  if (requestedNodeId) {
-    revealAndSelect(requestedNodeId);
+  // Boot never writes the hash, so it still holds what the page was opened
+  // with — or what the reader typed while it was loading.
+  const target = getNodeIdFromHash() || requestedNodeId;
+  state.booting = false;
+  if (target && !revealAndSelect(target)) {
+    showLinkNotice(`${describeUnopenedLink(target)} Showing the top of the tree instead.`);
+    replaceNodeHash(null);
   }
 }
 
-// Editing the hash by hand, or the browser's back button restoring an
-// earlier one, is the same request as arriving with it. replaceState does
-// not fire this, so the selection's own hash writes never loop back in.
+function isSelected(id) {
+  const selected = state.graph.getSelectedNode();
+  return Boolean(selected && !selected.isCluster && selected.data?.id === id);
+}
+
+// Back, Forward, a hand-edited hash and a card picked in the Directory view
+// are all requests for a node whose history entry already exists. None of
+// them writes another; replaceState and pushState fire neither event, so the
+// selection's own writes never loop back in.
 function bindHashNavigation() {
-  window.addEventListener("hashchange", () => {
-    const id = getNodeIdFromHash();
-    if (!id || !state.graph) return;
-    const selected = state.graph.getSelectedNode();
-    if (selected && !selected.isCluster && selected.data?.id === id) return;
-    revealAndSelect(id);
+  const followHash = () => {
+    if (!state.graph) return;
+    const hash = window.location.hash;
+    let id = getNodeIdFromHash();
+    if (!id) {
+      // An empty hash is the entry before the first selection: the top of
+      // the tree. Any other fragment is not this page's selection.
+      if (hash && hash !== "#") return;
+      id = state.graph.getRootNode()?.data?.id;
+    }
+    if (!id || isSelected(id)) return;
+    if (!selectWithoutHistory(id)) {
+      showLinkNotice(`${describeUnopenedLink(id)} The selection is unchanged.`);
+      const selected = state.graph.getSelectedNode();
+      replaceNodeHash(selected && !selected.isCluster ? selected.data?.id : null);
+      return;
+    }
+    // As on first load, a narrow screen shows the picture for the root.
+    if (!hash && isNarrowScreen()) closeInfoPanel();
+  };
+  window.addEventListener("popstate", followHash);
+  window.addEventListener("hashchange", followHash);
+  window.addEventListener("bureaucracy:select", (event) => {
+    const id = event.detail?.id;
+    if (!state.graph || !id || isSelected(id)) return;
+    selectWithoutHistory(id);
   });
+  // js/atlas.js says when the universe is on screen again.
+  window.addEventListener("bureaucracy:universe", () => {
+    if (!state.graph || !state.settleOnShow) return;
+    state.settleOnShow = false;
+    state.graph.settleSelection?.();
+    updateStats(state.graph.getStats());
+  });
+}
+
+// Without WebGL there is no universe to draw. The Directory needs none of it
+// (js/atlas.js reads the graph itself), so show that rather than leave it
+// behind the loading screen with a message about the connection.
+function hasWebGL() {
+  const probe = document.createElement("canvas");
+  const context = probe.getContext("webgl2") || probe.getContext("webgl");
+  context?.getExtension("WEBGL_lose_context")?.loseContext();
+  return Boolean(context);
+}
+
+const NO_WEBGL_MESSAGE =
+  "The 3D view needs WebGL, which this browser is not providing. The Directory below reads the same published graph, to six generations.";
+
+function showDirectoryOnly() {
+  dom.loading?.remove();
+  document.querySelector('.view-switch[data-view="atlas"]')?.click();
+  const universe = document.querySelector('.view-switch[data-view="universe"]');
+  if (universe) {
+    universe.disabled = true;
+    universe.title = NO_WEBGL_MESSAGE;
+  }
+  const notice = document.createElement("p");
+  notice.id = "webgl-notice";
+  notice.setAttribute("role", "status");
+  notice.textContent = NO_WEBGL_MESSAGE;
+  document.getElementById("atlas")?.prepend(notice);
 }
 
 async function initGraphApp() {
@@ -5456,17 +6100,29 @@ async function initGraphApp() {
   window.__bureaucracy_loaded_node_ids__ = () => state.graph?.getLoadedNodeIds?.() || [];
   window.__bureaucracy_camera__ = () => { const st = state.graph?.getStats?.() || {}; return { zoom: st.zoom, targetZoom: st.targetZoom, lodLabel: st.lodLabel, drawn: st.drawnNodeCount }; };
   window.__bureaucracy_pending_expansions__ = () => Number(state.graph?.getStats?.().pendingExpansions || 0);
+  // On a narrow screen the root's panel would cover the picture the page
+  // opened to show; a link to a node still opens its panel.
+  state.panelClosed = isNarrowScreen();
+  safeUiCall("bindShellControls", bindShellControls);
+  if (!hasWebGL()) {
+    showDirectoryOnly();
+    return;
+  }
   state.graph = createGovernmentGraph({
     canvas: dom.canvas,
     onSelect: (nodeObj) => {
       cancelRevealLoop();
+      if (!state.booting) {
+        state.panelClosed = false;
+        showLinkNotice("");
+      }
       safeUiCall("renderInfoPanel", renderInfoPanel, nodeObj);
       // A cluster's id is a stand-in for "whatever the LOD collapsed right
       // now", not a fixed target — reloading later with the LOD in a
       // different state would not resolve it to the same thing, so only a
       // real node's selection is written into the shareable URL.
-      if (!nodeObj?.isCluster && nodeObj?.data?.id) {
-        setNodeHash(nodeObj.data.id);
+      if (!state.booting && !state.historyNavigation && !nodeObj?.isCluster && nodeObj?.data?.id) {
+        pushNodeHash(nodeObj.data.id);
       }
     },
     onHover: (payload) => safeUiCall("updateTooltip", updateTooltip, payload),
@@ -5509,9 +6165,13 @@ async function initGraphApp() {
   safeUiCall("bindChangeHistory", bindChangeHistory);
   safeUiCall("bindDownloads", bindDownloads);
   state.graph.loadData(data);
-  state.searchIndex = state.graph.getSearchIndex();
+  state.searchIndex = prepareSearchIndex(state.graph.getSearchIndex());
   safeInitUI();
   safeUiCall("restorePersistedState", restorePersistedState, requestedNodeId);
+  // loadData selected the root before initUI had built the verification and
+  // origin blocks, so that first render left them empty.
+  safeUiCall("renderInfoPanel", renderInfoPanel, state.graph.getSelectedNode());
+  state.booting = false;
   safeUiCall("bindHashNavigation", bindHashNavigation);
   hideLoadingOverlay();
 }

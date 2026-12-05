@@ -67,8 +67,12 @@ jobs:
           set -o pipefail
           EXTRA=""
           if [ "${{ inputs.offline }}" = "true" ]; then EXTRA="--offline"; fi
-          python scripts/update_cycle.py --hold $EXTRA 2>&1 | tee cycle.log
-          echo "exit=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+          # the step runs under bash -e: a held cycle (exit 3) would end it
+          # before the code was recorded, so take it from the pipeline first
+          code=0
+          python scripts/update_cycle.py --hold $EXTRA 2>&1 | tee cycle.log || code=$?
+          echo "exit=$code" >> "$GITHUB_OUTPUT"
+          exit "$code"
 
       - name: Upload the report and the log
         if: always()
@@ -91,7 +95,9 @@ jobs:
           git config user.email "update-cycle@users.noreply.github.com"
           BRANCH="update/$(date -u +%Y-%m-%d)-${{ github.run_id }}"
           git checkout -b "$BRANCH"
-          git add -A tests/fixtures data data/audit docs output/graph.json output/graph.min.json output/candidate_nodes.json output/change_history.json output/update_cycle_report.json output/pipeline_stats.json 2>/dev/null || true
+          # every tracked file under output/ must be listed (tests/test_update_cycle.py):
+          # a new graph beside last cycle's CSV fails the publish gate
+          git add -A tests/fixtures data data/audit docs output/graph.json output/graph.min.json output/nodes.csv output/expanded_nodes.json output/expanded_edges.json output/candidate_nodes.json output/change_history.json output/update_cycle_report.json output/pipeline_stats.json 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "nothing changed this cycle; no pull request"
             exit 0

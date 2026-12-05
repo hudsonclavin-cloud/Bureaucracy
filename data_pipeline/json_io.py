@@ -31,6 +31,7 @@ def write_json_file(path: str | Path, payload: Any, *, compact: bool = False) ->
         prefix=f".{output_path.name}.",
         suffix=".tmp",
         delete=False,
+        newline="\n",
     ) as handle:
         temp_path = Path(handle.name)
         json.dump(

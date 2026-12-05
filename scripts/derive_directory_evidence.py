@@ -106,11 +106,11 @@ def main(argv: list[str] | None = None) -> int:
             "else. checkedAt is the directory's fetch time. Regenerate by re-running the script; never edit by hand."
         ),
         "sources": [
-            {"kind": "federal_register_agency_directory", "file": str(args.federal_register.relative_to(PROJECT_ROOT)) if args.federal_register.is_relative_to(PROJECT_ROOT) else str(args.federal_register),
+            {"kind": "federal_register_agency_directory", "file": args.federal_register.relative_to(PROJECT_ROOT).as_posix() if args.federal_register.is_relative_to(PROJECT_ROOT) else str(args.federal_register),
              "url": directory.get("url") or FR_DIRECTORY_URL, "fetched_at": directory.get("fetched_at")},
-            {"kind": "senate_committee_list", "dir": str(args.senate_dir.relative_to(PROJECT_ROOT)) if args.senate_dir.is_relative_to(PROJECT_ROOT) else str(args.senate_dir),
+            {"kind": "senate_committee_list", "dir": args.senate_dir.relative_to(PROJECT_ROOT).as_posix() if args.senate_dir.is_relative_to(PROJECT_ROOT) else str(args.senate_dir),
              "files": len(senate), "fetched_at": max((c.get("fetched_at") or "" for c in senate), default=None)},
-            {"kind": "house_clerk_committee_list", "file": str(args.house_xlsx.relative_to(PROJECT_ROOT)) if args.house_xlsx.is_relative_to(PROJECT_ROOT) else str(args.house_xlsx),
+            {"kind": "house_clerk_committee_list", "file": args.house_xlsx.relative_to(PROJECT_ROOT).as_posix() if args.house_xlsx.is_relative_to(PROJECT_ROOT) else str(args.house_xlsx),
              "url": house[0].get("url") if house else None, "fetched_at": house[0].get("fetched_at") if house else None},
         ],
         "report": {k: v for k, v in report.items() if k not in ("unmatched_entries",)} | {"unmatched_sample": report["unmatched_entries"][:60]},

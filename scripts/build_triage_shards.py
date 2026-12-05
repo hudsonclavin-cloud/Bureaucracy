@@ -21,17 +21,17 @@ from data_pipeline.exporter.treasury_sections import SectionTree
 from data_pipeline.verification import omb_budget
 R = Path(__file__).resolve().parents[1]; S = Path(sys.argv[1]); N = int(sys.argv[2])
 MEASUREMENT = Path(sys.argv[3]) if len(sys.argv) > 3 else R / "data/audit/host_measurement_2026-09-20.json"
-g = json.load(open(R/"output/graph.json")); root = g.get("tree") or g.get("root") or g
-base = json.load(open(R/"data/federal_gov_complete_1.json")); broot = base.get("tree") or base.get("root") or base
-ev = json.load(open(R/"data/verification/evidence.json"))["nodes"]
-sites = json.load(open(R/"data/verification/official_sites.json"))
-prov = json.load(open(R/"data/verification/official_sites_provenance.json"))
-dirv = json.load(open(R/"data/verification/directory_evidence.json")); dirv = dirv.get("nodes") or dirv
-meas = {r["host"]: r for r in json.load(open(MEASUREMENT))}
+g = json.load(open(R/"output/graph.json", encoding="utf-8")); root = g.get("tree") or g.get("root") or g
+base = json.load(open(R/"data/federal_gov_complete_1.json", encoding="utf-8")); broot = base.get("tree") or base.get("root") or base
+ev = json.load(open(R/"data/verification/evidence.json", encoding="utf-8"))["nodes"]
+sites = json.load(open(R/"data/verification/official_sites.json", encoding="utf-8"))
+prov = json.load(open(R/"data/verification/official_sites_provenance.json", encoding="utf-8"))
+dirv = json.load(open(R/"data/verification/directory_evidence.json", encoding="utf-8")); dirv = dirv.get("nodes") or dirv
+meas = {r["host"]: r for r in json.load(open(MEASUREMENT, encoding="utf-8"))}
 DEAD = sorted(h for h, r in meas.items() if r.get("page_status") != 200)
 # unapplied Treasury money lines, computed here rather than read from a file
-_rows = json.load(open(R/"tests/fixtures/mts_table5_latest.json"))["rows"]
-_g = json.load(open(R/"output/graph.json")); _root = _g.get("tree") or _g.get("root") or _g
+_rows = json.load(open(R/"tests/fixtures/mts_table5_latest.json", encoding="utf-8"))["rows"]
+_g = json.load(open(R/"output/graph.json", encoding="utf-8")); _root = _g.get("tree") or _g.get("root") or _g
 _applied = set()
 def _walk_applied(n):
     if n.get("treasury_classification_id"): _applied.add(str(n["treasury_classification_id"]))
@@ -44,7 +44,7 @@ for r in _rows:
     d = r["classification_desc"]; amt = r["current_fytd_net_outly_amt"]; cid = str(r["classification_id"])
     if amt in (None, "null") or d.endswith(":") or d.startswith("Total") or cid in _comp or cid in _applied: continue
     un.append({"classification_id": cid, "desc": d, "fytd_net": float(amt), "parent_id": str(r.get("parent_id"))})
-rows = json.load(open(R/"tests/fixtures/mts_table5_latest.json"))["rows"]
+rows = json.load(open(R/"tests/fixtures/mts_table5_latest.json", encoding="utf-8"))["rows"]
 byid = {str(r["classification_id"]): r for r in rows}
 def section_of(cid):
     seen = set(); cur = byid.get(cid); top = None
@@ -56,7 +56,7 @@ def section_of(cid):
 def ledger(kind):
     best = {}
     for f in glob.glob(str(R/f"data/audit/nominations/{kind}-*.jsonl")):
-        for ln in open(f):
+        for ln in open(f, encoding="utf-8"):
             try: r = json.loads(ln)
             except Exception: continue
             if r.get("kind") != kind: continue
@@ -154,7 +154,7 @@ header = {"generatedFrom": "output/graph.json + data/verification/* + host_measu
           "runbook": "docs/EVIDENCE_TRIAGE_RUNBOOK.md"}
 for k in range(N):
     shard = out[k::N]
-    json.dump({"shard": f"{k+1}/{N}", **header, "nodes": shard}, open(S/"shards"/f"shard-{k+1:02d}.json","w"), indent=1)
+    json.dump({"shard": f"{k+1}/{N}", **header, "nodes": shard}, open(S/"shards"/f"shard-{k+1:02d}.json","w", encoding="utf-8", newline="\n"), indent=1)
 print(f"{len(out)} organisations -> {N} shards; sizes {[len(out[k::N]) for k in range(N)]}")
 print("walled hosts:", len(DEAD), "| omb leads present on", sum(1 for r in out if r['ombNameLeads']), "| treasury candidates on", sum(1 for r in out if r['treasuryLineCandidates']))
 print("unverified in scope:", sum(1 for r in out if not r['verification'].get('verificationMethod')))

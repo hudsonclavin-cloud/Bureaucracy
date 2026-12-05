@@ -80,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
         "_note": (
             f"Derived by scripts/derive_usaspending_evidence.py from USAspending's own agency and bureau lists, "
             f"committed verbatim under tests/fixtures/usaspending/ with their digests, for the organisations the "
-            f"phase-2 crosswalk ({args.crosswalk.relative_to(PROJECT_ROOT) if args.crosswalk.is_relative_to(PROJECT_ROOT) else args.crosswalk}) "
+            f"phase-2 crosswalk ({args.crosswalk.relative_to(PROJECT_ROOT).as_posix() if args.crosswalk.is_relative_to(PROJECT_ROOT) else args.crosswalk}) "
             f"names by a key the API prints for the same canonical name. Each record is File A {BASIS} -- "
             f"gross, fiscal-year-to-date as of the fetch, and a different measure from the Monthly Treasury "
             f"Statement's net line the graph publishes as a node's cost; the exporter stamps it beside that "

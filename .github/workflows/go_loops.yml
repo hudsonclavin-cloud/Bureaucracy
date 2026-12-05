@@ -92,7 +92,7 @@ jobs:
           git config user.email "go-loops@users.noreply.github.com"
           BRANCH="go/$(date -u +%Y-%m-%d)-${{ github.run_id }}"
           git checkout -b "$BRANCH"
-          git add -A data docs output/graph.json output/graph.min.json output/candidate_nodes.json output/change_history.json output/pipeline_stats.json tests/fixtures 2>/dev/null || true
+          git add -A data docs output/graph.json output/graph.min.json output/nodes.csv output/expanded_nodes.json output/expanded_edges.json output/candidate_nodes.json output/change_history.json output/pipeline_stats.json tests/fixtures 2>/dev/null || true
           if git diff --cached --quiet; then echo "nothing changed; no pull request"; exit 0; fi
           git commit -q -m "go loops: ${{ inputs.loops }} requested" -m "Review data/audit/cycle_log.jsonl and the gate/suite output in the run log before merging."
           git push -u origin "$BRANCH"
