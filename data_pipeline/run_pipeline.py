@@ -38,7 +38,10 @@ from data_pipeline.exporter.build_graph import (
     build_graph,
     parse_cost_amount,
 )
-from data_pipeline.json_io import write_json_file
+from data_pipeline.json_io import load_json_file, write_json_file
+from data_pipeline.portable_paths import portable_values
+from scripts.export_flat_csv import render as render_flat_csv
+from scripts.repair_review_queue import load_published_names, repair as repair_review_queue
 
 
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "output"
@@ -94,6 +97,30 @@ def _count_published_nodes(graph_output_path: str | Path) -> int | None:
     except (OSError, ValueError):
         return None
     return count_tree_nodes(graph) if isinstance(graph, dict) and graph.get("id") else None
+
+
+def repo_path(path: str | Path) -> str:
+    """``output/<name>`` for the committed outputs; any other destination unchanged."""
+    resolved = Path(path).resolve()
+    if resolved.is_relative_to(DEFAULT_OUTPUT_DIR.resolve()):
+        return resolved.relative_to(PROJECT_ROOT).as_posix()
+    return str(path)
+
+
+def run_release_gate(graph_path: Path) -> int:
+    """The publish gate over a built graph; 0 means it may be served."""
+    from scripts.validate_published_graph import main as gate_main
+
+    return gate_main(["validate_published_graph.py", str(graph_path)])
+
+
+def _restore_files(snapshot: dict[Path, bytes | None]) -> None:
+    """Put every served file back as it was; one that did not exist is removed."""
+    for path, body in snapshot.items():
+        if body is None:
+            path.unlink(missing_ok=True)
+        else:
+            path.write_bytes(body)
 
 
 def safe_stage(stage_name: str, fn: Callable[[], Any]) -> tuple[Any, str | None]:
@@ -172,6 +199,43 @@ def _name_direct_fetchers(
     return named
 
 
+def _queue_source(record: dict[str, Any]) -> str | None:
+    """The discovery input a queued candidate came from."""
+    method = str(record.get("discoveryMethod") or "")
+    if method.startswith("wikidata"):
+        return "wikidata_records"
+    return {
+        "official_directory_leadership_scan": "official_directory_records",
+        "federal_register_listing_scan": "federal_register_records",
+    }.get(method)
+
+
+def carry_unanswered_candidates(
+    queue: list[dict[str, Any]],
+    previous: list[Any],
+    *,
+    stage_results: dict[str, str],
+    published_ids: set[str],
+) -> list[dict[str, Any]]:
+    """Keep the queued records of every source that did not answer in full.
+
+    The crawlers swallow their errors and return nothing, so "empty" cannot be
+    told from an outage: only a source that returned data replaces its records.
+    """
+    kept = list(queue)
+    present = {str(record.get("id") or "") for record in kept} | published_ids
+    for record in previous:
+        if not isinstance(record, dict):
+            continue
+        source = _queue_source(record)
+        record_id = str(record.get("id") or "")
+        if source is None or stage_results.get(source) == "data" or record_id in present:
+            continue
+        kept.append(record)
+        present.add(record_id)
+    return kept
+
+
 def _compact_validation(validation: dict[str, Any]) -> dict[str, Any]:
     """Stats keep the audit summary only. The per-node audit is 13 MB for the
     current graph and made pipeline_stats.json uncommittable, so the tracked
@@ -213,7 +277,13 @@ def _previous_run_summary(stats_output_path: str | Path) -> dict[str, Any] | Non
 
 
 def _write_stats(stats_output_path: str | Path, stats: dict[str, Any]) -> None:
-    write_json_file(stats_output_path, stats)
+    published = dict(stats)
+    # The file is committed and served, and an exception names the file it
+    # failed on by its full path, the home directory included.
+    for key in ("stage_errors", "stage_warnings"):
+        if key in published:
+            published[key] = portable_values(published[key])
+    write_json_file(stats_output_path, published)
 
 
 def run_pipeline(
@@ -229,7 +299,12 @@ def run_pipeline(
     audit_report_output_path: str | Path | None = None,
     direct_payload_fetchers: list[NamedDirectFetcher | DirectFetcher] | None = None,
     discovery_fetchers: dict[str, Callable[[], list[dict[str, Any]]]] | None = None,
+    release_gate: Callable[[Path], int] | None = None,
 ) -> dict[str, Any]:
+    # A run that writes the served graph is held to the publish gate, whoever
+    # called it. A build into a scratch directory is not a publication.
+    if release_gate is None and Path(graph_output_path).resolve() == DEFAULT_GRAPH_OUTPUT.resolve():
+        release_gate = run_release_gate
     # The federal fiscal year, not the calendar year: FY N starts 1 October N-1.
     fiscal_year = getenv_int("PIPELINE_FISCAL_YEAR", federal_fiscal_year(datetime.now(tz=timezone.utc)))
     # Lobbying filings are calendar-year; default to the current calendar year.
@@ -388,11 +463,11 @@ def run_pipeline(
         )
 
     outputs = {
-        "graph": str(graph_output_path),
-        "expanded_nodes": str(nodes_output_path),
-        "expanded_edges": str(edges_output_path),
-        "candidate_nodes": str(candidate_output_path),
-        "audit_report": str(audit_path),
+        "graph": repo_path(graph_output_path),
+        "expanded_nodes": repo_path(nodes_output_path),
+        "expanded_edges": repo_path(edges_output_path),
+        "candidate_nodes": repo_path(candidate_output_path),
+        "audit_report": repo_path(audit_path),
     }
 
     def blocked_stats() -> dict[str, Any]:
@@ -448,6 +523,20 @@ def run_pipeline(
     if promoted_nodes:
         payloads.append({"nodes": promoted_nodes, "edges": []})
 
+    # What the site serves now, put back if the gate refuses what replaces it.
+    served_graph = Path(graph_output_path)
+    snapshot = {
+        path: path.read_bytes() if path.is_file() else None
+        for path in (
+            served_graph,
+            served_graph.with_name("graph.min.json"),
+            served_graph.with_name("nodes.csv"),
+            Path(nodes_output_path),
+            Path(edges_output_path),
+            Path(candidate_output_path),
+        )
+    }
+
     try:
         build_result = build_graph(
             payloads,
@@ -459,27 +548,67 @@ def run_pipeline(
             enforce_export_gate=enforce_export_gate,
         )
     except Exception as error:  # noqa: BLE001
-        # Leave a stats file that says what happened rather than the previous
-        # run's, and do not touch the review queue: a candidate list next to a
-        # graph it does not correspond to is a partial write the site would fetch.
+        # Put back whatever the build wrote before it failed, leave a stats file
+        # that says what happened rather than the previous run's, and do not
+        # write the review queue: a candidate list next to a graph it does not
+        # correspond to is a partial write the site would fetch.
+        _restore_files(snapshot)
         stats = blocked_stats()
         stats["stage_errors"].append(f"build_graph: {error.__class__.__name__}: {error}")
         stats["stage_results"]["build_graph"] = "error"
         _write_stats(stats_path, stats)
         raise
 
-    # The review queue is a file the site fetches; write it only once the graph
-    # it accompanies exists, and without the records this run already promoted
-    # or merged into it.
-    published_ids: set[str] = set()
-    stack = [build_result.graph]
-    while stack:
-        node = stack.pop()
-        published_ids.add(str(node.get("id") or ""))
-        stack.extend(child for child in node.get("children", []) if isinstance(child, dict))
-    review_queue = pending_review_queue(candidates, promotion_stats, published_ids=published_ids)
-    candidate_path = write_review_queue(review_queue, output_path=candidate_output_path)
-    write_json_file(audit_path, build_result.validation.get("audit_report", {}))
+    # From here the served files are being replaced: anything that fails, the
+    # publish gate included, puts them back.
+    try:
+        # The review queue is a file the site fetches; write it only once the graph
+        # it accompanies exists, and without the records this run already promoted
+        # or merged into it.
+        published_ids: set[str] = set()
+        stack = [build_result.graph]
+        while stack:
+            node = stack.pop()
+            published_ids.add(str(node.get("id") or ""))
+            stack.extend(child for child in node.get("children", []) if isinstance(child, dict))
+        review_queue = pending_review_queue(candidates, promotion_stats, published_ids=published_ids)
+        # A source that did not answer keeps what it had queued; the repair below
+        # then holds the carried records to the same rule as the new ones.
+        previous_queue = load_json_file(candidate_output_path, default_factory=list)
+        if isinstance(previous_queue, list):
+            review_queue = carry_unanswered_candidates(
+                review_queue, previous_queue, stage_results=stage_results, published_ids=published_ids
+            )
+        # The release gate refuses a queue that repeats a published node.
+        published_names, ids_by_name = load_published_names(Path(build_result.graph_path))
+        review_queue, _ = repair_review_queue(review_queue, published_names=published_names, ids_by_name=ids_by_name)
+        candidate_path = write_review_queue(review_queue, output_path=candidate_output_path)
+        write_json_file(audit_path, build_result.validation.get("audit_report", {}))
+        # The flat CSV is offered beside the graph and the gate holds the two together.
+        published_graph = json.loads(Path(build_result.graph_path).read_text(encoding="utf-8"))
+        Path(build_result.graph_path).with_name("nodes.csv").write_bytes(render_flat_csv(published_graph).encode("utf-8"))
+
+        gate_code = release_gate(build_result.graph_path) if release_gate is not None else 0
+    except BaseException as error:
+        _restore_files(snapshot)
+        stats = blocked_stats()
+        stats["stage_errors"].append(
+            f"after_build: {error.__class__.__name__}: {error}; the served files were restored"
+        )
+        stats["stage_results"]["after_build"] = "error"
+        _write_stats(stats_path, stats)
+        raise
+    if gate_code != 0:
+        _restore_files(snapshot)
+        stats = blocked_stats()
+        stats["stage_errors"].append(
+            f"release_gate: the publish gate refused the build (exit {gate_code}); the served files were restored. "
+            "A build that changes the statement or the published counts is published through scripts/update_cycle.py, "
+            "which records the change first."
+        )
+        stats["stage_results"]["release_gate"] = "error"
+        _write_stats(stats_path, stats)
+        return stats
 
     nodes_after = count_tree_nodes(build_result.graph)
     stats = {
@@ -507,11 +636,11 @@ def run_pipeline(
         "all_fetch_stages_failed": False,
         "publication_blocked": False,
         "outputs": {
-            "graph": str(build_result.graph_path),
-            "expanded_nodes": str(build_result.nodes_path),
-            "expanded_edges": str(build_result.edges_path),
-            "candidate_nodes": str(candidate_path),
-            "audit_report": str(audit_path),
+            "graph": repo_path(build_result.graph_path),
+            "expanded_nodes": repo_path(build_result.nodes_path),
+            "expanded_edges": repo_path(build_result.edges_path),
+            "candidate_nodes": repo_path(candidate_path),
+            "audit_report": repo_path(audit_path),
         },
     }
 

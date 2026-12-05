@@ -1,0 +1,13 @@
+# Evidence in this repository is checked byte for byte: the publish gate and the
+# test suite compare SHA-256 digests of the documents under tests/fixtures/
+# against the digests recorded when each was fetched. Git for Windows ships with
+# core.autocrlf=true, which rewrites LF to CRLF on checkout and breaks every one
+# of those digests (the gate fails and several hundred tests fail on a clean
+# clone). These rules make the checkout the same on every platform.
+
+# Text is stored and checked out with LF, whatever core.autocrlf says.
+* text=auto eol=lf
+
+# Fetched documents are evidence: never converted in either direction. Some were
+# served with CRLF or mixed line endings and are committed exactly as served.
+tests/fixtures/** -text

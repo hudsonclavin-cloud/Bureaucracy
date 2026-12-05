@@ -4,9 +4,13 @@ import json
 import shutil
 import unittest
 import uuid
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
+from unittest import mock
 
-from data_pipeline.exporter.build_graph import build_graph
+from data_pipeline.exporter import build_graph as exporter
+from data_pipeline.exporter.build_graph import UnreadablePublishedGraph, build_graph
 
 
 BASE_GRAPH = {
@@ -343,6 +347,66 @@ class BuildGraphTests(unittest.TestCase):
         office = next(node for node in result.nodes if node["id"] == "office-ghost")
         self.assertTrue(office["attachToRoot"])
         self.assertNotIn("parentId", office)
+
+
+class PreviousPublicationTests(unittest.TestCase):
+    """A previous graph that is there and cannot be read stops the build; one
+    that is not there does not."""
+
+    def setUp(self) -> None:
+        self.tmp = TEST_TMP_ROOT / f"build-graph-previous-{uuid.uuid4().hex}"
+        self.tmp.mkdir(parents=True, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        (self.tmp / "base.json").write_bytes(json.dumps(BASE_GRAPH).encode("utf-8"))
+        self.graph_path = self.tmp / "graph.json"
+
+    def _build(self):
+        return build_graph(
+            [],
+            base_graph_path=self.tmp / "base.json",
+            graph_output_path=self.graph_path,
+            nodes_output_path=self.tmp / "nodes.json",
+            edges_output_path=self.tmp / "edges.json",
+            validity_report_output_path=self.tmp / "node_validity_report.json",
+            enforce_export_gate=False,
+        )
+
+    def test_a_graph_that_cannot_be_parsed_is_refused_and_nothing_is_written(self) -> None:
+        good = json.dumps(BASE_GRAPH).encode("utf-8")
+        broken = {
+            "truncated": good[: len(good) // 2],
+            "conflict markers": b"\n".join([b"<<<<<<< HEAD", good, b"=======", good, b">>>>>>> other"]),
+            "empty": b"",
+            "not UTF-8": b'{"id": "' + bytes([0xFF]) + b'"}',
+            "not an object": b"[]",
+        }
+        for name, body in broken.items():
+            with self.subTest(name):
+                self.graph_path.write_bytes(body)
+                with self.assertRaises(UnreadablePublishedGraph) as caught:
+                    self._build()
+                self.assertIn("graph.json exists but cannot be read", str(caught.exception))
+                self.assertEqual(self.graph_path.read_bytes(), body)
+                self.assertEqual(sorted(p.name for p in self.tmp.iterdir()), ["base.json", "graph.json"])
+
+    def test_a_missing_graph_and_a_readable_one_both_build(self) -> None:
+        self.assertEqual(self._build().graph["id"], "root")
+        self.assertEqual(self._build().graph["id"], "root", "the graph just written is read back")
+
+    def test_the_command_line_says_why_and_exits_nonzero(self) -> None:
+        said = StringIO()
+        with mock.patch.object(exporter, "build_graph", side_effect=UnreadablePublishedGraph("graph.json is broken")):
+            with redirect_stderr(said):
+                self.assertEqual(exporter.main(), 1)
+        self.assertEqual(said.getvalue().strip(), "refused: graph.json is broken")
+
+    def test_the_offline_regeneration_refuses_it_too(self) -> None:
+        from scripts.regenerate_published_graph import load_anchor
+
+        self.graph_path.write_bytes(b'{"id": ')
+        with self.assertRaises(SystemExit) as caught:
+            load_anchor(self.graph_path)
+        self.assertIn("cannot be read as a graph", str(caught.exception))
 
 
 if __name__ == "__main__":

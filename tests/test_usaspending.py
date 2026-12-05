@@ -19,6 +19,7 @@ import unittest
 import uuid
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
@@ -251,6 +252,52 @@ class NameAliasTests(unittest.TestCase):
             self.assertEqual(report["refused"], {"awaiting_review_api_entity_is_broader": 1}, node_id)
             self.assertNotIn(node_id, usaspending.USASPENDING_NAME_ALIASES,
                              "a bureau broader than the node must never be aliased into it")
+
+
+class PeriodStaysInsideItsFiscalYearTests(unittest.TestCase):
+    """A FY2026 list re-read after 2026-09-30 is still a FY2026 figure: the
+    record, the module and the gate may not say it runs to the day it was read."""
+
+    KEY = {"system": "usaspending_file_ab", "key": "014/bureau-of-land-management",
+           "confidence": "likely", "metric": "gross_outlays"}
+
+    def setUp(self) -> None:
+        self.root = load_base_graph(BASE_GRAPH)
+        self.node_map, _ = index_tree(self.root)
+        self.dictionary = usaspending.load_dictionary()
+
+    def _record(self, retrieved_at):
+        resolved = dict(usaspending.resolve_identifier(self.KEY), retrievedAt=retrieved_at)
+        self.assertEqual(resolved["fiscalYear"], 2026)
+        with mock.patch.object(usaspending, "resolve_identifier", return_value=resolved):
+            records, report = usaspending.build_records(self.node_map, {"exec-dept-doi-blm": self.KEY},
+                                                        dictionary=self.dictionary)
+        self.assertEqual(report["applied"], 1, report["refused"])
+        return records["exec-dept-doi-blm"]
+
+    def test_a_list_read_during_its_year_runs_to_the_day_it_was_read(self) -> None:
+        self.assertEqual(self._record("2026-09-17T16:18:49Z")["periodAsOf"], "2026-09-17")
+        self.assertEqual(self._record("2026-09-30T23:00:00Z")["periodAsOf"], "2026-09-30")
+
+    def test_a_list_read_after_its_year_closed_runs_to_the_years_end(self) -> None:
+        record = self._record("2026-12-01T09:00:00Z")
+        self.assertEqual(record["periodAsOf"], "2026-09-30")
+        self.assertEqual(record["retrievedAt"], "2026-12-01T09:00:00Z", "when it was read is still said")
+
+    def test_the_gate_refuses_a_period_outside_its_fiscal_year_and_passes_one_inside(self) -> None:
+        records, _ = usaspending.build_records(self.node_map, {"exec-dept-doi-blm": self.KEY}, dictionary=self.dictionary)
+        usaspending.apply_usaspending_evidence(self.root, records, index_tree=index_tree)
+        node = index_tree(self.root)[0]["exec-dept-doi-blm"]
+        later = date(2026, 12, 5)
+
+        def problems(as_of):
+            block = dict(node["usaspendingOutlays"], periodAsOf=as_of)
+            return usaspending_violations(node, block, later, _label)
+
+        for inside in ("2025-10-01", "2026-09-17", "2026-09-30"):
+            self.assertFalse(any("fiscal year" in p or "periodAsOf" in p for p in problems(inside)), problems(inside))
+        for outside in ("2025-09-30", "2026-10-01", "2026-12-05"):
+            self.assertTrue(any("outside that fiscal year" in p for p in problems(outside)), outside)
 
 
 class ApplyToTheTreeTests(unittest.TestCase):

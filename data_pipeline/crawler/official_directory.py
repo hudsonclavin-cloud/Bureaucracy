@@ -144,8 +144,9 @@ def crawl(
     sources: list[dict[str, str]] | None = None,
     max_records_per_source: int = 150,
     timeout: int = 30,
-) -> list[dict[str, Any]]:
+) -> list[dict[str, Any]] | dict[str, Any]:
     records: list[dict[str, Any]] = []
+    failed: list[str] = []
     for source in sources or list(DEFAULT_DIRECTORY_SOURCES):
         directory_url = str(source.get("directoryUrl") or source.get("url") or "").strip()
         agency_name = str(source.get("agencyName") or source.get("agency") or "").strip()
@@ -155,6 +156,7 @@ def crawl(
             html = request_text(directory_url, timeout=timeout)
         except (OSError, ValueError, TimeoutError, HTTPException) as error:
             print(f"warning: official directory fetch failed for {directory_url}: {error}", file=sys.stderr)
+            failed.append(f"{directory_url}: {error}")
             continue
         records.extend(
             extract_directory_records(
@@ -164,4 +166,4 @@ def crawl(
                 max_records=max_records_per_source,
             )
         )
-    return records
+    return {"records": records, "partial": failed} if failed else records

@@ -165,14 +165,27 @@ def carries_crawler_provenance(node: dict[str, Any]) -> bool:
     return bool(node.get("sourceUrls")) or node.get("rollup_total_amount") is not None or bool(node.get("budget_source"))
 
 
+class UnreadablePublishedGraph(ValueError):
+    """The previous graph is on disk and cannot be read back."""
+
+
 def load_existing_graph_payload(graph_path: str | Path) -> dict[str, Any]:
     path = Path(graph_path)
     if not path.exists():
         return {"nodes": [], "edges": []}
 
-    payload = load_json_file(path, default_factory=dict)
-    if not isinstance(payload, dict):
-        return {"nodes": [], "edges": []}
+    # A file that is there and cannot be parsed (truncated, conflict-marked) is
+    # not an empty one: it carries the Treasury anchor and the costs, and a
+    # build that skipped it would overwrite it with a graph that has neither.
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError("its top level is not an object")
+    except (OSError, ValueError) as error:
+        raise UnreadablePublishedGraph(
+            f"{path} exists but cannot be read as a graph ({error}). The graph was not rebuilt. "
+            "Restore the file from version control, or move it aside to build without the previous publication."
+        ) from error
 
     nodes: list[dict[str, Any]] = []
     for node, parent in walk_tree(payload):
@@ -1801,7 +1814,7 @@ def apply_treasury_outlay_rows(
             continue
         stats["stale_rollups_cleared"] += 1
         for field_name in (
-            "rollup_total_amount", "treasury_row_name", "budget_source",
+            "rollup_total_amount", "treasury_row_name", "budget_source", "treasury_section", "treasury_classification_id",
             *TREASURY_ROW_FIELDS, *TREASURY_HEADER_SUM_FIELDS, *TREASURY_COUNTED_IN_HEADER_SUM_FIELDS,
         ):
             node.pop(field_name, None)
@@ -3068,8 +3081,16 @@ def build_graph(
         # tree into expanded_nodes.json (5 MB the site then merged into itself).
         # A base node that gained crawler provenance is kept: that evidence
         # lives nowhere else.
+        # Its description is the curated one, not last publication's copy of it:
+        # merge_node keeps the LONGER of the two, so a sentence shortened in the
+        # curated file would otherwise never arrive.
+        curated_desc = {
+            node_id: node["desc"]
+            for node_id, node in index_tree(load_base_graph(base_graph_path))[0].items()
+            if node.get("desc")
+        }
         existing_graph_payload["nodes"] = [
-            node
+            {**node, "desc": curated_desc[str(node.get("id"))]} if str(node.get("id") or "") in curated_desc else node
             for node in existing_graph_payload["nodes"]
             if str(node.get("id") or "") not in existing_ids or carries_crawler_provenance(node)
         ]
@@ -3865,6 +3886,17 @@ def build_graph(
         node["proofSourceCount"] = deepcopy(graph_node.get("proofSourceCount"))
         node["existsProven"] = deepcopy(graph_node.get("existsProven"))
         node["parentProven"] = deepcopy(graph_node.get("parentProven"))
+    # The run record describes what is published. These were first counted before
+    # the evidence passes and the alias cap, so count them again here.
+    published_statuses: dict[str, int] = {}
+    for published_node, _ in walk_tree(graph):
+        status = str(published_node.get("verificationStatus") or "unverified")
+        published_statuses[status] = published_statuses.get(status, 0) + 1
+    validity_report["summary"]["verification_status_counts"] = published_statuses
+    validation["verified_node_count"] = published_statuses.get("verified", 0)
+    validation["average_confidence_score"] = round(
+        sum(float(node.get("confidenceScore") or 0.0) for node in export_nodes) / max(len(export_nodes), 1), 2
+    )
     validation.update(validity_report["summary"])
     validation["graph_summary"] = deepcopy(validity_report["summary"])
     validation["audit_report"] = deepcopy(audit_report)
@@ -3912,14 +3944,19 @@ def build_graph(
     )
 
 
-def main() -> None:
-    result = build_graph(payloads=[])
+def main() -> int:
+    try:
+        result = build_graph(payloads=[])
+    except UnreadablePublishedGraph as error:
+        print(f"refused: {error}", file=sys.stderr)
+        return 1
     print(format_pipeline_summary(result.validation["pipeline_summary"]))
     print(f"Wrote graph to {result.graph_path}")
     print(f"Wrote {len(result.nodes)} nodes to {result.nodes_path}")
     print(f"Wrote {len(result.edges)} edges to {result.edges_path}")
     print(json.dumps(result.validation, indent=2))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

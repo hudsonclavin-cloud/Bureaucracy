@@ -86,8 +86,12 @@ body.atlas-mode #topbar, body.atlas-mode #atlas, body.atlas-mode #reading-guide,
   font-family: var(--sans);
 }
 .atlas-result:hover, .atlas-result:focus { background: var(--ink-3); outline: 0; }
+.atlas-result.active { background: var(--ink-3); box-shadow: inset 0 0 0 1px rgba(212, 178, 90, 0.55); }
 .atlas-result strong { font: 500 14px/1.3 var(--sans); }
 .atlas-result small { display: block; margin-top: 3px; color: var(--text-3); font: 12px/1.4 var(--sans); }
+.atlas-result-empty { padding: 11px 12px; color: var(--text-2); font: 13px/1.5 var(--sans); }
+.atlas-loading, .atlas-error { padding: 12px; color: var(--text-2); font: 13px/1.6 var(--sans); }
+#webgl-notice, #atlas-link-notice { margin: 12px clamp(20px, 4vw, 48px) 0; color: var(--signal); font: 14px/1.5 var(--sans); }
 
 /* ---------- Columns ---------- */
 .atlas-stage { padding: 24px clamp(20px, 4vw, 48px) 32px; }
@@ -109,11 +113,14 @@ body.atlas-mode #topbar, body.atlas-mode #atlas, body.atlas-mode #reading-guide,
   border-bottom: 1px solid var(--line); color: var(--text-2);
   font: 500 11px/1.4 var(--mono); letter-spacing: 0.12em; text-transform: uppercase;
 }
-.generation-list { display: flex; flex-direction: column; gap: 3px; max-height: 560px; overflow-y: auto; padding-top: 8px; }
+/* Short enough on a laptop that the head of the detail below still shows. */
+.generation-list { display: flex; flex-direction: column; gap: 3px; max-height: clamp(220px, calc(100vh - 360px), 560px); overflow-y: auto; padding-top: 8px; }
 .generation-list::-webkit-scrollbar { width: 4px; }
 .generation-list::-webkit-scrollbar-thumb { background: rgba(212, 178, 90, 0.2); border-radius: 2px; }
 .entity-card {
-  position: relative; width: 100%; min-height: 44px; padding: 9px 36px 9px 10px; cursor: pointer; text-align: left;
+  /* In the scrolling column a card must keep its own height, never shrink. */
+  flex-shrink: 0;
+  position: relative; width: 100%; min-height: 44px; padding: 9px 48px 9px 10px; cursor: pointer; text-align: left;
   border: 1px solid transparent; border-radius: var(--r-s); color: var(--text); background: transparent;
   font-family: var(--sans); transition: all 0.15s;
 }
@@ -183,6 +190,11 @@ body.atlas-mode #topbar, body.atlas-mode #atlas, body.atlas-mode #reading-guide,
   .atlas-stage-head { align-items: start; flex-direction: column; }
   .atlas-columns { grid-auto-columns: minmax(82vw, 1fr); }
   #atlas-detail { grid-template-columns: 1fr; padding: 20px; }
+}
+
+/* Under 16px, iOS zooms the page when the field takes focus. */
+@media (max-width: 900px) {
+  #atlas-search { font-size: 16px; }
 }
 
 /* The Directory has a search of its own; the universe's search and live

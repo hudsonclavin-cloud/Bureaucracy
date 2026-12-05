@@ -143,7 +143,7 @@ class ParserTestCase(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp, True)
         html_path = tmp / "table.html"
         html_path.write_text(PAGE, encoding="utf-8")
-        meta = json.loads((PROJECT_ROOT / "tests/fixtures/congress/senate_salaries_since_1789.html.meta.json").read_text())
+        meta = json.loads((PROJECT_ROOT / "tests/fixtures/congress/senate_salaries_since_1789.html.meta.json").read_text(encoding="utf-8"))
         meta_path = tmp / "table.html.meta.json"
         meta_path.write_text(json.dumps(meta), encoding="utf-8")
         with self.assertRaises(Unreadable):

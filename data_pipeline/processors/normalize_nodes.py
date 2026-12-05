@@ -250,6 +250,19 @@ def is_official_source_url(url: Any) -> bool:
     return bool(text and classify_source_url(text) == "official_site")
 
 
+def document_key(url: str) -> str:
+    """The document a URL names, for counting sources.
+
+    Two stored URLs that differ only in their #anchor, a trailing slash or
+    http/https are one document. A "#/" or "#!" fragment is a route of its own
+    and is kept. The same rule as js/ui.js, js/atlas.js, js/graph.js and the
+    publish gate.
+    """
+    key = re.sub(r"#(?![!/]).*$", "", url, count=1)
+    key = re.sub(r"^http:", "https:", key, count=1, flags=re.IGNORECASE)
+    return re.sub(r"/+(?=\?|$)", "", key, count=1)
+
+
 def verify_node_sources(node: dict[str, Any]) -> dict[str, Any]:
     source_urls = normalize_string_list(node.get("sourceUrls"))
     if not source_urls and node.get("source"):
@@ -279,7 +292,9 @@ def verify_node_sources(node: dict[str, Any]) -> dict[str, Any]:
         confidence += 0.3
     if "wikidata" in source_types:
         confidence += 0.2
-    additional_sources = max(0, source_count - 1)
+    # One page stored under two spellings is one document, so only distinct
+    # documents raise the score; sourceUrls itself keeps every URL read.
+    additional_sources = max(0, len({document_key(url) for url in source_urls}) - 1)
     confidence += min(0.3, additional_sources * 0.1)
 
     confidence = round(max(0.0, min(confidence, 1.0)), 2)

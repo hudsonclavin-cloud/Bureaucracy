@@ -177,6 +177,17 @@ class DiffTests(unittest.TestCase):
         self.assertEqual([x["id"] for x in entry["sourcedFigures"]["usaspendingOutlays"]["added"]], ["dept"])
         self.assertEqual(sorted(entry["touched"]), ["dept", "exec", "leg", "new", "sec"])
 
+    def test_a_methods_link_is_the_page_it_read_never_a_node_id(self):
+        base = small_graph()
+        after = copy.deepcopy(base)
+        after["children"][2].update({"verificationMethod": "name_labelled_on_parent_official_page", "verificationSiteFrom": "exec",
+                                     "sourceUrls": ["https://api.fiscaldata.treasury.gov/x"], "evidenceUrls": ["https://www.uscourts.gov/about"],
+                                     "placementMethod": "name_labelled_on_parent_official_page", "placementUrl": "https://www.uscourts.gov/parent"})
+        added = {x["field"]: x["url"] for x in ch.diff_graphs(base, after, built_at="2026-10-22T00:00:00Z")["evidence"]["added"]}
+        self.assertEqual(added, {"verificationMethod": "https://www.uscourts.gov/about", "placementMethod": "https://www.uscourts.gov/parent"})
+        withdrawn = ch.diff_graphs(after, base, built_at="2026-10-22T00:00:00Z")["evidence"]["withdrawn"]
+        self.assertEqual({x["field"]: x["url"] for x in withdrawn}, added)
+
     def test_the_queue_holds_the_graphs_disagreements_and_merges_without_deleting(self):
         base = small_graph()
         entry = ch.diff_graphs(base, copy.deepcopy(base), built_at="2026-10-22T00:00:00Z")

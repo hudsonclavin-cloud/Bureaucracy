@@ -84,7 +84,12 @@
           "minBytes": 2000,
           "mustContain": [
             "results"
-          ]
+          ],
+          "perFixture": {
+            "usaspending/data_dictionary_crosswalk.xlsx": [
+              "xl/workbook.xml"
+            ]
+          }
         }
       },
       "graphFields": [
@@ -722,7 +727,8 @@
           ],
           "minBytes": 5000,
           "mustContain": [
-            "U.S.C."
+            "U.S.C.",
+            "documentid"
           ]
         }
       },
@@ -816,7 +822,12 @@
           "minBytes": 1000,
           "mustContain": [
             "committee_name"
-          ]
+          ],
+          "perFixture": {
+            "directories/senate/senate_committees_page.html": [
+              "committee_memberships_"
+            ]
+          }
         }
       },
       "graphFields": [
@@ -902,7 +913,7 @@
         "federal_register/signatures"
       ],
       "fetch": {
-        "kind": "refetch_each_fixture_url",
+        "kind": "new_census_by_hand",
         "url": "https://www.federalregister.gov/api/v1/documents.json",
         "contentCheck": {
           "contentType": "text",
@@ -1093,7 +1104,16 @@
           "minBytes": 5000,
           "mustContain": [
             "National Lab"
-          ]
+          ],
+          "perFixture": {
+            "doe/netl_operating_model.html": [
+              "Government-Owned, Government-Operated"
+            ],
+            "doe/dear_48_cfr_970_govinfo2025.xml": [
+              "970.0371-7",
+              "970.3102-370"
+            ]
+          }
         }
       },
       "graphFields": [
@@ -1136,7 +1156,15 @@
             "Under Maintenance",
             "Request Access"
           ],
-          "minBytes": 400
+          "minBytes": 400,
+          "perFixture": {
+            "cia/about_organization.html": [
+              "Central Intelligence Agency"
+            ],
+            "epa/region_1_new_england.html": [
+              "New England"
+            ]
+          }
         }
       },
       "graphFields": [

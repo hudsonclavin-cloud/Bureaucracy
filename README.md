@@ -13,10 +13,10 @@ Live site: https://hudsonclavin-cloud.github.io/Bureaucracy/
 The measured figures in the published graph are the root's cost — the U.S.
 Treasury's fiscal-year-to-date net outlays from the Monthly Treasury
 Statement (FiscalData) — and the per-agency lines of that statement applied
-to the units they name: 103 of the statement's 644 lines as of 2026-09-03,
-and 130 nodes carrying a line of the 2026-08-31 statement now, covering the
-cabinet departments, the major independent agencies and the bureaus and
-offices beneath them. Beside them sit 29 receipts lines the exporter carries
+to the units they name. On the statement of 2026-09-30 that is 143 nodes (133
+carrying one printed line, 10 the sum of the lines the statement prints beneath
+a unit's header), covering the cabinet departments, the major independent
+agencies and the bureaus and offices beneath them. Beside them sit 29 receipts lines the exporter carries
 explicitly: 28 under the units whose totals they net, and one for the
 government-wide offsetting receipts beside the three branches. Every other cost is the total
 apportioned downward through the tree, with a Treasury line beneath a unit
@@ -46,8 +46,8 @@ date and finds the node's name on it **as a label of its own** — a heading,
 a link, a list item whose text is the name, not the name buried in a
 sentence. The outcome is recorded in `data/verification/evidence.json` with
 the URL, the moment, and the page text that matched, and the exporter stamps
-it onto the node at build time. That route gives 553 of the 944 verification
-methods on the published graph; the other 391 come from official documents
+it onto the node at build time. That route gives 568 of the 1,054 verification
+methods on the published graph; the other 486 come from official documents
 read whole — the Federal Register's agency directory, the Senate's and the
 House Clerk's committee lists, OPM's PLUM archive and current export, and
 the U.S. Government Manual — each under a method of its own, which
@@ -69,11 +69,34 @@ there is something to check, not a claim.
 
 ## Commands
 
-Python 3.9+ and the standard library are enough for the pipeline and its
-tests. `data_expansion/extract_and_expand.py` additionally needs `requests`.
+Python 3.9+ and the standard library are enough for the pipeline; the tests
+need `pytest`. `data_expansion/extract_and_expand.py` additionally needs
+`requests`.
+
+**Windows.** The evidence files are checked byte for byte, and `.gitattributes`
+keeps Git from converting their line endings, so a fresh clone works as is. A
+clone made before that file existed still holds converted copies (the gate
+fails and hundreds of tests fail); with no uncommitted changes, repair it once:
+
+```powershell
+git rm --cached -r -q .
+git reset --hard
+```
 
 ```bash
-# Run the whole pipeline once (crawl -> discover -> build -> gate -> write output/)
+# The publishable path: fetch what is due, derive, rebuild, report, gate, test
+# and check the change budget. It leaves the result in the working tree for
+# review and never publishes; exit 3 means it was held for a person to look at.
+python scripts/update_cycle.py --plan
+python scripts/update_cycle.py --hold            # add --offline to skip the fetch
+
+# One pipeline run (crawl -> discover -> build -> write output/ -> publish gate).
+# A run that writes output/graph.json is held to the publish gate below: if the
+# gate refuses it, the served files are put back as they were and the run exits 1
+# (output/pipeline_stats.json still records the refused run). It commits no
+# fixture for the Treasury statement it fetched and records no change history,
+# so once a newer statement is out it is refused; publish one with
+# update_cycle.py. A run the gate passes is still not recorded in the history.
 python data_pipeline/run_once.py
 
 # Rebuild the graph from the base graph plus the last published output only
@@ -123,17 +146,20 @@ python data_expansion/extract_and_expand.py
 ## Layout
 
 ```
-data/federal_gov_complete_1.json      hand-curated base graph (5,170 nodes) — the trusted source of structure
+data/federal_gov_complete_1.json      hand-curated base graph — the trusted source of structure
 data_pipeline/                        Python pipeline (crawlers, processors, discovery, validators, exporter)
 data_expansion/corporate_expansion.json  template-generated corporation org chart; not served (see above)
 output/graph.json                     the gated, cost-annotated tree; the pipeline's state file, re-fed on the next build
 output/graph.min.json                 graph.json without the fields js/ never reads — what the site actually fetches
-output/expanded_nodes.json            the crawl's export record (980 nodes, every one already in the tree); not fetched by the site
+output/expanded_nodes.json            the crawl's export record; not fetched by the site
 output/expanded_edges.json            non-hierarchical relationships between published nodes
 output/candidate_nodes.json           discovery review queue; shown only behind "Show Candidate Nodes"
+output/nodes.csv                      one row per node, offered by the site's Download card
+output/change_history.json            what each recorded build changed; served by the "What changed" card
 output/pipeline_stats.json            summary of the last run
 output/budget_reconciliation.json     budget notes vs Treasury actuals per organisation (untracked diagnostic)
 scripts/validate_published_graph.py   publish-time gate
+scripts/update_cycle.py               the update job; .github/workflows/update_cycle.yml runs it monthly in hold mode
 scripts/regenerate_published_graph.py offline rebuild of output/ (graph, stats, repaired review queue), gated
 scripts/repair_review_queue.py        the review-queue repair rules, with a report
 scripts/probe_treasury_rows.py        Treasury line -> node match report (read-only diagnostic)

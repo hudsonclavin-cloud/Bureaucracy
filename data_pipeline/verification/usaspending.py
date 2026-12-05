@@ -289,7 +289,7 @@ def load_dictionary(path: str | Path = DICTIONARY_FIXTURE) -> dict[str, Any]:
     row = hits[0]
     line = " | ".join(f"{column}: {value.strip()}" for column, value in sorted(row.items()) if value.strip())
     return {
-        "file": str(path.relative_to(PROJECT_ROOT)),
+        "file": path.relative_to(PROJECT_ROOT).as_posix(),
         "url": meta.get("url"),
         "sha256": str(meta.get("sha256")).lower(),
         "fetchedAt": meta.get("fetched_at"),
@@ -382,7 +382,7 @@ def resolve_identifier(identifier: dict[str, Any]) -> dict[str, Any]:
             "level": LEVEL_TOPTIER, "code": code, "slug": None, "apiName": row.get("agency_name"),
             "toptierName": row.get("agency_name"), "abbreviation": row.get("abbreviation"),
             "amount": row.get("outlay_amount"), "amountRaw": printed, "obligations": row.get("obligated_amount"),
-            "fiscalYear": _fiscal_year_of(meta, row), "fixture": str(TOPTIER_FIXTURE.relative_to(PROJECT_ROOT)),
+            "fiscalYear": _fiscal_year_of(meta, row), "fixture": TOPTIER_FIXTURE.relative_to(PROJECT_ROOT).as_posix(),
             "url": meta.get("url"), "sha256": str(meta.get("sha256")).lower(), "retrievedAt": meta.get("fetched_at"),
             "quote": _quote_for(raw, rf'"toptier_code":\s*"{re.escape(code)}"', ("agency_name", "outlay_amount")),
         }
@@ -404,7 +404,7 @@ def resolve_identifier(identifier: dict[str, Any]) -> dict[str, Any]:
         "level": LEVEL_BUREAU, "code": code, "slug": slug, "apiName": row.get("name"),
         "toptierName": toptier_rows[0].get("agency_name") if toptier_rows else None, "abbreviation": None,
         "amount": row.get("total_outlays"), "amountRaw": printed, "obligations": row.get("total_obligations"),
-        "fiscalYear": _fiscal_year_of(meta, None), "fixture": str(path.relative_to(PROJECT_ROOT)),
+        "fiscalYear": _fiscal_year_of(meta, None), "fixture": path.relative_to(PROJECT_ROOT).as_posix(),
         "url": meta.get("url"), "sha256": str(meta.get("sha256")).lower(), "retrievedAt": meta.get("fetched_at"),
         "accounts": accounts,
         "quote": _quote_for(raw, rf'"id":\s*"{re.escape(slug)}"', ("name", "total_outlays")),
@@ -434,6 +434,15 @@ def _as_of_date(retrieved_at: Any) -> str:
     text = str(retrieved_at or "")
     match = re.match(r"(\d{4}-\d{2}-\d{2})", text)
     return match.group(1) if match else ""
+
+
+def _period_as_of(retrieved_at: Any, fiscal_year: int) -> str:
+    """The date a year-to-date figure can be said to run to: the day it was
+    read, never past the end of its own fiscal year. A FY2026 bureau list read
+    in December 2026 holds nothing after 2026-09-30; when it was read is
+    `retrievedAt`'s to say."""
+    read = _as_of_date(retrieved_at)
+    return min(read, f"{int(fiscal_year)}-09-30") if read else ""
 
 
 def build_records(
@@ -515,7 +524,7 @@ def build_records(
             "quote": resolved["quote"],
             "fiscalYear": int(fiscal_year),
             "periodCoverage": "fiscal_year_to_date",
-            "periodAsOf": _as_of_date(resolved.get("retrievedAt")),
+            "periodAsOf": _period_as_of(resolved.get("retrievedAt"), int(fiscal_year)),
             "amountScope": api_name,
             # An alias is a claim about two names and never about scope, so a
             # record resting on one is graded down rather than published as if

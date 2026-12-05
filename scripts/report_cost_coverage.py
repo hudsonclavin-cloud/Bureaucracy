@@ -427,7 +427,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if args.dry_run:
         return 0
-    args.output.write_text(render(rows), encoding="utf-8")
+    args.output.write_bytes(render(rows).encode("utf-8"))
     print(f"wrote {args.output.relative_to(PROJECT_ROOT)}")
     return 0
 

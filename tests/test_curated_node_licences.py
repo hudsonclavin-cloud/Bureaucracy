@@ -37,6 +37,7 @@ from add_curated_nodes import (  # noqa: E402
     manual_chain,
     manual_entries_by_key,
     manual_files_it_under,
+    refresh_descriptions,
 )
 from data_pipeline.verification.govman import read_manual  # noqa: E402
 
@@ -194,7 +195,7 @@ class WriterRefusalTests(unittest.TestCase):
 
     def test_the_committed_table_is_idempotent(self):
         try:
-            report = run_table(json.loads((PROJECT_ROOT / "data" / "curation" / "new_nodes.json").read_text())["nodes"])
+            report = run_table(json.loads((PROJECT_ROOT / "data" / "curation" / "new_nodes.json").read_text(encoding="utf-8"))["nodes"])
         except SourceUnreachable as unreachable:
             self.skipTest(f"a source this table is re-checked against did not answer: {unreachable}")
         self.assertEqual(report["added"], 0, "every committed row is already in the curated file")
@@ -341,6 +342,29 @@ class JointRowTests(unittest.TestCase):
             stack.extend([c for c in (node.get("children") or []) if isinstance(c, dict)])
         for key, (_row, node_id) in self.joint.items():
             self.assertNotEqual(key, names.get(node_id))
+
+
+class StoredDescriptionTests(unittest.TestCase):
+    """A stored sentence outlives the run that wrote it."""
+
+    def test_refresh_drops_the_dated_claims_from_generated_text_only(self):
+        treasury = ("The Monthly Treasury Statement reports outlays for A under B (FYTD net outlays through 2026-08-31). "
+                    "This node exists because the statement names the unit; nothing further about it has been read.")
+        prose = "Curated: nothing further about it has been read; (FYTD net outlays through 2026-08-31)."
+        root = {"id": "r", "desc": prose, "children": [
+            {"id": "t", "descriptionSource": "generated_from_the_monthly_treasury_statement", "desc": treasury},
+            {"id": "l", "descriptionSource": "generated_from_an_official_list",
+             "desc": "A is listed. No list states it, and nothing further about it has been read."},
+        ]}
+        self.assertEqual(refresh_descriptions(root), 2)
+        self.assertEqual(root["children"][0]["desc"], "The Monthly Treasury Statement reports outlays for A under B. This node exists because the statement names the unit.")
+        self.assertEqual(root["children"][1]["desc"], "A is listed. No list states it.")
+        self.assertEqual(root["desc"], prose, "prose this writer did not generate is left alone")
+        self.assertEqual(refresh_descriptions(root), 0)
+
+    def test_the_committed_curated_file_carries_neither_claim(self):
+        root = json.loads((PROJECT_ROOT / "data" / "federal_gov_complete_1.json").read_text(encoding="utf-8"))
+        self.assertEqual(refresh_descriptions(root), 0)
 
 
 if __name__ == "__main__":

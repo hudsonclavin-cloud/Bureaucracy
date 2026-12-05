@@ -414,7 +414,7 @@ def cmd_record(args):
         return 1
 
     LEDGER.parent.mkdir(parents=True, exist_ok=True)
-    with LEDGER.open("a", encoding="utf-8") as handle:
+    with LEDGER.open("a", encoding="utf-8", newline="\n") as handle:
         for record in validated:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
     total = len(read_ledger())

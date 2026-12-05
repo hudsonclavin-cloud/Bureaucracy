@@ -582,8 +582,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.dry_run:
         return 0
-    args.top.write_text(top_text, encoding="utf-8")
-    args.remainder.write_text(remainder_text, encoding="utf-8")
+    args.top.write_bytes(top_text.encode("utf-8"))
+    args.remainder.write_bytes(remainder_text.encode("utf-8"))
     print(f"wrote {args.top.relative_to(PROJECT_ROOT)}")
     print(f"wrote {args.remainder.relative_to(PROJECT_ROOT)}")
     return 0

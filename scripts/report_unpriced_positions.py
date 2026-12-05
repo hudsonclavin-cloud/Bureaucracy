@@ -506,8 +506,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.dry_run:
         return 0
-    args.inventory.write_text(render_inventory(groups, totals), encoding="utf-8")
-    args.prompts.write_text(render_prompts(shards, totals), encoding="utf-8")
+    args.inventory.write_bytes(render_inventory(groups, totals).encode("utf-8"))
+    args.prompts.write_bytes(render_prompts(shards, totals).encode("utf-8"))
     print(f"wrote {args.inventory.relative_to(PROJECT_ROOT)}")
     print(f"wrote {args.prompts.relative_to(PROJECT_ROOT)}")
     return 0

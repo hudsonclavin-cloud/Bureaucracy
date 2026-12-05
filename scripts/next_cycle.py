@@ -84,7 +84,7 @@ def measure(graph: dict) -> dict:
 def last_cycle(log: Path):
     if not log.exists():
         return None
-    lines = [l for l in log.read_text().splitlines() if l.strip()]
+    lines = [l for l in log.read_text(encoding="utf-8").splitlines() if l.strip()]
     return json.loads(lines[-1]) if lines else None
 
 
@@ -111,6 +111,7 @@ ROUTES = {
 
 PIPE = [
     "python scripts/regenerate_published_graph.py --treasury-rows <the statement named in __budgetSummary.statement_file>",
+    "python scripts/build_change_history.py --record   # the gate holds the history to the graph",
     "python scripts/report_cost_coverage.py && python scripts/report_unpriced_positions.py",
     "python scripts/validate_published_graph.py",
     "python -m pytest tests/ -q",
@@ -122,7 +123,7 @@ def read_budget(path: Path):
     if not path.exists():
         return None
     try:
-        return json.loads(path.read_text())
+        return json.loads(path.read_text(encoding="utf-8"))
     except ValueError:
         return None
 
@@ -227,11 +228,11 @@ def main(argv=None) -> int:
         budget = {"total": a.loops, "completed": 0, "started": date.today().isoformat()}
         if not a.dry_run:
             a.budget.parent.mkdir(parents=True, exist_ok=True)
-            a.budget.write_text(json.dumps(budget) + "\n")
+            a.budget.write_bytes((json.dumps(budget) + "\n").encode("utf-8"))
     else:
         budget = read_budget(a.budget)
     note = a.note or "baseline"
-    graph = json.loads(a.graph.read_text())
+    graph = json.loads(a.graph.read_text(encoding="utf-8"))
     now = measure(graph)
     prev = last_cycle(a.log)
     pick, metric = pick_of(now)
@@ -249,15 +250,15 @@ def main(argv=None) -> int:
     if a.dry_run:
         print(text)
         return 0
-    a.out.write_text(text + "\n")
+    a.out.write_bytes((text + "\n").encode("utf-8"))
     if a.record and budget and note != "baseline" and budget["completed"] < budget["total"]:
         budget["completed"] += 1
-        a.budget.write_text(json.dumps(budget) + "\n")
-        a.out.write_text(render(now, pick, metric, stop, budget) + "\n")
+        a.budget.write_bytes((json.dumps(budget) + "\n").encode("utf-8"))
+        a.out.write_bytes((render(now, pick, metric, stop, budget) + "\n").encode("utf-8"))
     if a.record:
         a.log.parent.mkdir(parents=True, exist_ok=True)
         numbers = {k: {"gap": now[k]["gap"], "reach": now[k]["reach"]} for k in ORDER}
-        with a.log.open("a") as f:
+        with a.log.open("a", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps({"date": date.today().isoformat(), "numbers": numbers, "pick": pick,
                                 "metric": metric, "note": note}) + "\n")
     print(json.dumps({"pick": pick, "metric": metric, "stop": bool(stop)}))

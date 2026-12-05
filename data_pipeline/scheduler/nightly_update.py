@@ -44,6 +44,7 @@ def run_once() -> dict[str, Any]:
         "publication_blocked": bool(result.get("publication_blocked")),
         "all_fetch_stages_failed": bool(result.get("all_fetch_stages_failed")),
         "stage_errors": list(result.get("stage_errors") or []),
+        "stage_warnings": list(result.get("stage_warnings") or []),
     }
 
 

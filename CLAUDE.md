@@ -126,7 +126,13 @@ Two halves that communicate only through committed JSON in `output/`.
   stage errored or returned nothing) and `cost_basis_missing` (no payload
   carried a Treasury `budgetSummary` while the export gate is on). Either one
   writes a stats file with `publication_blocked: true` and leaves the outputs
-  untouched; `main()` exits 1.
+  untouched; `main()` exits 1. A third check follows the build (since
+  2026-12-05): a run writing `output/graph.json` is held to the publish gate
+  (`validate_published_graph.py`), and a refused build, or any failure after
+  it was written, puts back the served files (`graph.json`, `graph.min.json`,
+  `nodes.csv`, the expanded files and the review queue) and is recorded as a
+  blocked run. A run that fetched a newer Treasury statement is refused this
+  way; `scripts/update_cycle.py` is the path that publishes one.
 - `crawler/` — `treasury_outlays.py` (FiscalData MTS table 5; fetches the
   latest statement regardless of fiscal year; produces the `budgetSummary`
   the whole cost cascade hangs on, plus per-agency `outlayRows` that the
@@ -6133,6 +6139,19 @@ clean. The workflow runs `--hold` monthly and on demand, uploads the report
 and opens a pull request from an `update/` branch; merging it is the publish
 step, and nothing pushes to `main`. `CURATION.md` §30.
 
+The Monthly Treasury Statement is asked for on every cycle whatever the
+registry's status says: its 20-day lag estimate fell after the 16th, so every
+other month's statement was never requested. The API answers outright, and the
+cycle records `nothing_newer` when there is none.
+
+A re-fetched file is judged against the committed copy (the byte floor is the
+smaller of `minBytes` and half the copy; `contentCheck.perFixture` names the
+required text for files carrying none of their row's strings), and a fetch
+redirected away from where the copy was served is refused. A census taken by
+hand (`fetch.kind: new_census_by_hand`, the Federal Register signature
+listings) is recorded `needs_a_new_census` and neither fetched nor written:
+re-fetching its listings would drop the claims built on them.
+
 ### Export and download (`scripts/export_flat_csv.py`, since 2026-10-22)
 
 `output/nodes.csv` is one row per node in tree order, 52 columns, each read
@@ -6350,6 +6369,13 @@ these" list matters as much as the rest: without it the sweep returns
   a cost field, and the gate refuses the block on a post, on a node whose
   name the API no longer prints, from a fixture whose digest has changed, or
   wherever its amount equals the node's measured cost to the cent.
+- A confidence score counts distinct documents. An #anchor, a trailing slash
+  or http beside https never makes one page two sources
+  (`normalize_nodes.document_key`, mirrored in the gate and in `js/`, pinned
+  equal by `tests/test_source_scoring.py`); `sourceUrls` and `sourceCount`
+  still carry every URL read. Until 2026-12-05 stored URLs were counted, which
+  showed two CIA posts as `verified` on one page and 13 Senate subcommittees
+  at 1.0 on two documents.
 - A curated node's name and type come from the base file, never from a
   payload copy. Anything a crawler adds to a base node merges around them.
 - A run that refuses to publish exits nonzero from every entry point
@@ -6479,3 +6505,9 @@ Treasury groupings rather than organisations; those stay unmatched by design.)
 - Re-feeding the previous graph.json through the normaliser rewrote curated
   names on every run ("Deputy Director / COO" lost its slash) and the merge
   let the copy win over the curated file.
+- A Windows checkout (`core.autocrlf=true`) rewrote the committed fixtures'
+  line endings, so every recomputed digest was wrong: the gate failed 13
+  checks and 564 tests failed or errored. `.gitattributes` pins LF and leaves
+  `tests/fixtures/**` byte for byte; `tests/test_portability.py` holds that and
+  the habits behind the rest: a write that takes the platform's line endings,
+  a read with no named encoding, a backslash repo path in a published file.
