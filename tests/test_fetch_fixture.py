@@ -11,7 +11,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
+import subprocess
+import sys
 import unittest
 import urllib.error
 import uuid
@@ -23,6 +26,8 @@ from scripts import fetch_fixture
 TEST_TMP_ROOT = Path(__file__).resolve().parent / ".tmp"
 BODY = b"<html><body><table><tr><td>Level I</td><td>$253,100</td></tr></table></body></html>"
 URL = "https://www.example.gov/salary-tables/EX.aspx"
+AGENT = "bureaucracy-data-pipeline/test (+https://example.invalid/not-a-real-agent)"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class _Response:
@@ -61,13 +66,22 @@ class FetchFixtureTests(unittest.TestCase):
     def test_a_served_file_is_written_verbatim_with_its_hash(self) -> None:
         with mock.patch.object(fetch_fixture, "robots_verdict", return_value=(True, "allows /")), \
                 mock.patch.object(fetch_fixture.urllib.request, "urlopen", return_value=_Response(BODY)):
-            code = fetch_fixture.fetch(URL, self.target)
+            code = fetch_fixture.fetch(URL, self.target, user_agent=AGENT)
         self.assertEqual(code, 0)
         self.assertEqual(self.target.read_bytes(), BODY)
         meta = self._read_meta()
         self.assertEqual(meta["sha256"], hashlib.sha256(BODY).hexdigest())
         self.assertEqual((meta["status"], meta["bytes"], meta["error"]), (200, len(BODY), None))
-        self.assertIn("bureaucracy-data-pipeline", meta["user_agent"])
+        # the record names the agent the fetch actually sent, whatever BUREAUCRACY_PIPELINE_UA says in the caller's environment
+        self.assertEqual(meta["user_agent"], AGENT)
+
+    def test_the_built_in_user_agent_names_the_project(self) -> None:
+        # DEFAULT_UA is read from the environment at import, so ask a fresh interpreter whose environment does not carry it
+        env = {k: v for k, v in os.environ.items() if k != "BUREAUCRACY_PIPELINE_UA"}
+        out = subprocess.run([sys.executable, "-c", "from scripts import fetch_fixture as f; print(f.DEFAULT_UA)"],
+                             cwd=PROJECT_ROOT, env=env, capture_output=True, text=True, encoding="utf-8", timeout=120)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("bureaucracy-data-pipeline", out.stdout)
 
     def test_a_refused_connection_writes_the_reason_and_no_fixture(self) -> None:
         error = urllib.error.URLError("Tunnel connection failed: 403 Forbidden")
