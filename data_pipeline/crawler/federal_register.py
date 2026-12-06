@@ -73,9 +73,13 @@ def crawl(
     pages: int = 3,
     per_page: int = 100,
     timeout: int = 30,
-) -> list[dict[str, Any]]:
+) -> list[dict[str, Any]] | dict[str, Any]:
+    """The records, or {"records": ..., "partial": [...]} when a request failed:
+    the run keeps what an earlier crawl queued from a source that did not answer
+    in full, and records of one term cannot stand in for all four."""
     records: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
+    failed: list[str] = []
 
     for term in SEARCH_TERMS:
         for page in range(1, pages + 1):
@@ -93,10 +97,14 @@ def crawl(
             except (OSError, ValueError, TimeoutError, HTTPException) as error:
                 # Say so: a silent break made an outage look like an empty page.
                 print(f"warning: federal register fetch failed for term={term} page={page}: {error}", file=sys.stderr)
+                failed.append(f"term={term} page={page}: {error}")
                 break
 
             results = payload.get("results", [])
-            if not isinstance(results, list) or not results:
+            if not isinstance(results, list):
+                failed.append(f"term={term} page={page}: the results are not a list")
+                break
+            if not results:
                 break
 
             for document in results:
@@ -123,4 +131,4 @@ def crawl(
                             "description": abstract or title,
                         }
                     )
-    return records
+    return {"records": records, "partial": failed} if failed else records

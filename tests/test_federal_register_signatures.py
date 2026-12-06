@@ -42,6 +42,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from data_pipeline.processors.normalize_nodes import verify_node_sources  # noqa: E402
 from data_pipeline.exporter.build_graph import (  # noqa: E402
     DEFAULT_BASE_GRAPH,
     MINIMAL_GRAPH_FIELDS,
@@ -751,6 +752,9 @@ class GateCorruptionTests(unittest.TestCase):
                 node.pop("verificationMethod", None)
             if "sourceCount" in node:
                 node["sourceCount"] = len(node.get("sourceUrls") or [])
+            # The build re-scores after its sweep; a score left from the
+            # withdrawn document would count one the node no longer carries.
+            verify_node_sources(node)
 
     @classmethod
     def setUpClass(cls):

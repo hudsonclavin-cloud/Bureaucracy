@@ -208,7 +208,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"criterion 4(a) gap: {terms['gap']} = {terms['unresolvedEntries']} unresolved entries + {terms['addableUnits']} distinct addable units + {terms['curatedUnresolved']} curated names unresolved")
     if args.dry_run:
         return 0
-    args.out.write_text(render(result), encoding="utf-8")
+    args.out.write_bytes(render(result).encode("utf-8"))
     print(f"wrote {args.out.relative_to(PROJECT_ROOT)}")
     return 0
 

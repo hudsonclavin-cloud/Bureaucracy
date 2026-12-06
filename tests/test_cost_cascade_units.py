@@ -427,6 +427,22 @@ class CuratedNameTests(unittest.TestCase):
             self.assertEqual(second.graph["resolved_total_amount"], 1000)
             self.assertEqual(second.graph["cost_status"], "root_total")
 
+            # A shortened curated description wins over the longer one published
+            # last time, in the tree and in expanded_nodes.json alike.
+            long_text = "The statement names the unit; nothing further about it has been read."
+            previous = json.loads((tmp_path / "graph.json").read_text(encoding="utf-8"))
+            previous["children"][0].update(desc=long_text, sourceUrls=["https://www.gpo.gov/"])
+            (tmp_path / "graph.json").write_text(json.dumps(previous), encoding="utf-8")
+            curated = json.loads(base_graph_path.read_text(encoding="utf-8"))
+            curated["children"][0]["desc"] = "The statement names the unit."
+            base_graph_path.write_text(json.dumps(curated), encoding="utf-8")
+            again = build_graph([{"nodes": [], "edges": []}], **paths)
+            self.assertEqual(again.graph["children"][0]["desc"], "The statement names the unit.")
+            self.assertNotIn(long_text, (tmp_path / "expanded_nodes.json").read_text(encoding="utf-8"))
+            # A payload that is not the previous publication still adds a longer description.
+            crawled = build_graph([{"nodes": [{"id": "gpo", "name": "Government Publishing Office", "type": "Agency", "desc": long_text}], "edges": []}], **paths)
+            self.assertEqual(crawled.graph["children"][0]["desc"], long_text)
+
             # Third build with a fresh summary: the tag does not stick.
             third = build_graph([{"nodes": [], "edges": [], "budgetSummary": dict(summary)}], **paths)
             self.assertNotIn("reused_from_previous_build", third.graph["__budgetSummary"])

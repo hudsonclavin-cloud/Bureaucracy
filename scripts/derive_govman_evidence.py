@@ -133,7 +133,7 @@ def main(argv: list[str] | None = None) -> int:
                    "url": manual["url"], "documentSha256": manual["sha256"],
                    "fetchedAt": manual["fetchedAt"],
                    "derivedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                   "fixture": str(Path(args.fixture).relative_to(PROJECT_ROOT))},
+                   "fixture": Path(args.fixture).relative_to(PROJECT_ROOT).as_posix()},
         "report": stats,
         "organisationsReport": org_stats,
         "nodes": records,

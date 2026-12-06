@@ -76,7 +76,7 @@ def main(argv: list[str] | None = None) -> int:
             "other entities') are refused rather than matched to the nearest node."
         ),
         "source": {"kind": SOURCE, "derivedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                   "fixture": str(args.fixture.relative_to(PROJECT_ROOT))},
+                   "fixture": args.fixture.relative_to(PROJECT_ROOT).as_posix()},
         "report": report,
         "nodes": records,
     }

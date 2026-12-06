@@ -156,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         payload = fetch_payload(args.timeout)
         if args.save:
-            args.save.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            args.save.write_bytes(json.dumps(payload, indent=2).encode("utf-8"))
             print(f"payload saved to {args.save}")
 
     summary = payload.get("budgetSummary") or {}

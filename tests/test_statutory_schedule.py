@@ -904,7 +904,7 @@ class ReviewedMatchTests(unittest.TestCase):
         # directory; only the Fed's basis section is doctored.
         raw = (tmp / "fed_12_usc_242.html").read_text(encoding="utf-8")
         doctored = transform(raw)
-        (tmp / "fed_12_usc_242.html").write_text(doctored, encoding="utf-8")
+        (tmp / "fed_12_usc_242.html").write_bytes(doctored.encode("utf-8"))  # the bytes hashed below, on every OS
         meta = json.loads((tmp / "fed_12_usc_242.html.meta.json").read_text(encoding="utf-8"))
         meta["sha256"] = hashlib.sha256(doctored.encode("utf-8")).hexdigest()
         (tmp / "fed_12_usc_242.html.meta.json").write_text(json.dumps(meta), encoding="utf-8")
@@ -1208,7 +1208,7 @@ class DefenseComptrollerRowTests(unittest.TestCase):
                 (tmp / name).write_bytes((US_CODE_BASIS_FIXTURE_DIR / name).read_bytes())
         raw = (tmp / self.FIXTURE).read_text(encoding="utf-8")
         doctored = transform(raw)
-        (tmp / self.FIXTURE).write_text(doctored, encoding="utf-8")
+        (tmp / self.FIXTURE).write_bytes(doctored.encode("utf-8"))  # the bytes hashed below, on every OS
         meta_path = tmp / (self.FIXTURE + ".meta.json")
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         meta["sha256"] = hashlib.sha256(doctored.encode("utf-8")).hexdigest()
@@ -1475,7 +1475,7 @@ class IrsChiefCounselRowTests(unittest.TestCase):
         self.assertNotIn(self.QUOTE, tail)
         doctored = (head.replace(self.QUOTE, "The Chief Counsel shall be appointed as the Secretary prescribes.")
                     + sep + "<p>" + self.QUOTE + "</p>" + tail)
-        (tmp / self.FIXTURE).write_text(doctored, encoding="utf-8")
+        (tmp / self.FIXTURE).write_bytes(doctored.encode("utf-8"))  # the bytes hashed below, on every OS
         meta_path = tmp / (self.FIXTURE + ".meta.json")
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         meta["sha256"] = hashlib.sha256(doctored.encode("utf-8")).hexdigest()
@@ -1683,7 +1683,7 @@ class FdaCommissionerRowTests(unittest.TestCase):
         self.assertNotIn(printed, tail)
         doctored = (head.replace(printed, "The Commissioner shall be appointed as the Secretary prescribes.")
                     + sep + "<p>" + printed + "</p>" + tail)
-        (tmp / self.FIXTURE).write_text(doctored, encoding="utf-8")
+        (tmp / self.FIXTURE).write_bytes(doctored.encode("utf-8"))  # the bytes hashed below, on every OS
         meta_path = tmp / (self.FIXTURE + ".meta.json")
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         meta["sha256"] = hashlib.sha256(doctored.encode("utf-8")).hexdigest()

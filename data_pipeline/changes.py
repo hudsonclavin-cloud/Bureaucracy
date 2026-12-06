@@ -214,6 +214,14 @@ def registry_copies(root: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return out
 
 
+def _method_url(node: dict[str, Any], field: str) -> str | None:
+    """The page a method was read from. verificationSiteFrom is a node id, and
+    sourceUrls can open with the Treasury page behind a measured cost."""
+    if field == "placementMethod":
+        return str(node.get("placementUrl") or "") or None
+    return next((str(u) for u in (node.get("evidenceUrls") or []) if u), None)
+
+
 def diff_graphs(before: dict[str, Any], after: dict[str, Any], *, built_at: str | None = None) -> dict[str, Any]:
     """One change-history entry: everything that differs between the two
     graphs that a reader or the budget cares about, read off the nodes."""
@@ -273,9 +281,9 @@ def diff_graphs(before: dict[str, Any], after: dict[str, Any], *, built_at: str 
         for field in EVIDENCE_METHOD_FIELDS:
             m_a, m_b = node_a.get(field), node_b.get(field)
             if m_a and not m_b:
-                methods_added.append({"id": i, "name": str(node_a.get("name")), "field": field, "method": str(m_a), "url": node_a.get("verificationSiteFrom") or node_a.get("placementUrl") or (node_a.get("sourceUrls") or [None])[0]})
+                methods_added.append({"id": i, "name": str(node_a.get("name")), "field": field, "method": str(m_a), "url": _method_url(node_a, field)})
             elif m_b and not m_a:
-                methods_withdrawn.append({"id": i, "name": str(node_b.get("name")), "field": field, "method": str(m_b), "url": node_b.get("verificationSiteFrom") or node_b.get("placementUrl") or (node_b.get("sourceUrls") or [None])[0],
+                methods_withdrawn.append({"id": i, "name": str(node_b.get("name")), "field": field, "method": str(m_b), "url": _method_url(node_b, field),
                                           "why": "node removed" if i not in a else ("renamed, so the record no longer names it" if str(node_a.get("name")) != str(node_b.get("name")) else "the record was withdrawn or no longer applies")})
             elif m_a and m_b and str(m_a) != str(m_b):
                 methods_changed.append({"id": i, "name": str(node_a.get("name")), "field": field, "before": str(m_b), "after": str(m_a)})

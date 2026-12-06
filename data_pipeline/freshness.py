@@ -57,7 +57,9 @@ TRANSFORMS = ("fiscal_year_end", "month_end")
 STATUS_CURRENT, STATUS_EXPECTED, STATUS_OVERDUE = "current", "newer_edition_expected", "overdue"
 STATUS_RECHECK, STATUS_CLOSED, STATUS_UNKNOWN = "recheck_due", "closed_record", "copy_date_unknown"
 STATUSES = (STATUS_CURRENT, STATUS_EXPECTED, STATUS_OVERDUE, STATUS_RECHECK, STATUS_CLOSED, STATUS_UNKNOWN)
-FETCH_KINDS = ("api_latest_statement", "fixed_url", "refetch_each_fixture_url", "url_changes_each_period", "closed_record")
+#: `new_census_by_hand`: the committed files are a census, selected once, so the
+#: job never re-fetches one in place and only records that a person takes another.
+FETCH_KINDS = ("api_latest_statement", "fixed_url", "refetch_each_fixture_url", "url_changes_each_period", "new_census_by_hand", "closed_record")
 ROW_KEYS = ("id", "label", "publisher", "cadence", "copy", "fixtures", "fetch", "graphFields", "note", "perNodeDate")
 ENTRY_KEYS = ("id", "label", "publisher", "cadence", "copy", "expected", "statusAtBuild", "lastReadAfterExpected", "graphFields", "fixtureCount", "fetch", "note", "perNodeDate")
 
@@ -217,7 +219,7 @@ def fixture_metas(fixtures: list[str], fixtures_root: Path = FIXTURES) -> list[d
             if not isinstance(meta, dict) or not meta.get("sha256"):
                 continue
             out.append({
-                "path": str(path.relative_to(fixtures_root)),
+                "path": path.relative_to(fixtures_root).as_posix(),
                 "fetchedAt": str(meta.get("fetched_at") or ""),
                 "url": str(meta.get("url") or ""),
                 "sha256": str(meta.get("sha256") or ""),
@@ -393,7 +395,7 @@ def validate_row(row: dict[str, Any], fixtures_root: Path = FIXTURES) -> list[st
     fetch = row.get("fetch") or {}
     if str(fetch.get("kind")) not in FETCH_KINDS:
         problems.append(f"fetch kind {fetch.get('kind')!r} not in the vocabulary")
-    if fetch.get("kind") in ("api_latest_statement", "fixed_url", "url_changes_each_period") and not str(fetch.get("url") or "").startswith("https://"):
+    if fetch.get("kind") in ("api_latest_statement", "fixed_url", "url_changes_each_period", "new_census_by_hand") and not str(fetch.get("url") or "").startswith("https://"):
         problems.append("fetch needs an https URL")
     if fetch.get("kind") != "closed_record" and not isinstance(fetch.get("contentCheck"), dict):
         problems.append("fetch needs a contentCheck")

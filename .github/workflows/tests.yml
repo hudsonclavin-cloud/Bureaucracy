@@ -1,0 +1,45 @@
+# The suite and the publish gate on every pull request and every push to main,
+# on Linux and on Windows. Windows is here because the project once failed
+# there wholesale and nothing noticed: Git's CRLF conversion broke every
+# evidence digest (see .gitattributes), and paths and text encodings differ.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  suite:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # tests/test_node_aliases.py and the change-history checks read git history
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pytest
+        run: python -m pip install pytest
+
+      - name: Publish gate on the committed graph
+        run: python scripts/validate_published_graph.py
+
+      - name: Test suite
+        run: python -m pytest tests/ -q

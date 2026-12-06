@@ -40,7 +40,8 @@ if str(PROJECT_ROOT) not in sys.path:
 from data_pipeline.verification.politeness import standard_4xx_host  # noqa: E402
 
 FIXTURE_ROOT = PROJECT_ROOT / "tests" / "fixtures"
-DEFAULT_UA = "bureaucracy-data-pipeline/1.0 (+https://github.com/hudsonclavin-cloud/Bureaucracy)"
+DEFAULT_UA = os.environ.get("BUREAUCRACY_PIPELINE_UA",
+                            "bureaucracy-data-pipeline/1.0 (+https://github.com/hudsonclavin-cloud/Bureaucracy)")
 TIMEOUT = int(os.environ.get("PIPELINE_HTTP_TIMEOUT", "30"))
 
 
@@ -130,7 +131,7 @@ def fetch(url: str, target: Path, user_agent: str = DEFAULT_UA, robots_cache: di
 
     if not allowed:
         meta["error"] = "not fetched: robots.txt " + verdict
-        meta_path.write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
+        meta_path.write_bytes((json.dumps(meta, indent=1) + "\n").encode("utf-8"))
         print(f"refused  {url}\n         {verdict}")
         return 1
 
@@ -143,14 +144,14 @@ def fetch(url: str, target: Path, user_agent: str = DEFAULT_UA, robots_cache: di
             meta["content_type"] = response.headers.get("Content-Type")
     except Exception as error:  # noqa: BLE001 - the reason is the record
         meta["error"] = f"{type(error).__name__}: {error}"
-        meta_path.write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
+        meta_path.write_bytes((json.dumps(meta, indent=1) + "\n").encode("utf-8"))
         print(f"failed   {url}\n         {meta['error']}\n         recorded in {meta_path.relative_to(PROJECT_ROOT)}")
         return 1
 
     meta["bytes"] = len(body)
     meta["sha256"] = hashlib.sha256(body).hexdigest()
     target.write_bytes(body)
-    meta_path.write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
+    meta_path.write_bytes((json.dumps(meta, indent=1) + "\n").encode("utf-8"))
     print(f"fetched  {url}\n         {len(body):,} bytes -> {target.relative_to(PROJECT_ROOT)}")
     return 0
 

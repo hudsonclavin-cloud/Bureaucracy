@@ -267,6 +267,11 @@ class TreasuryOutlayWiringTests(unittest.TestCase):
         self.assertIsNone(nodes["exec-dept-treasury-irs"][0].get("rollup_total_amount"))
         self.assertEqual(nodes["exec-dept-treasury"][0]["resolved_total_amount"], 300e9)
         self.assertGreaterEqual(second.validation["treasury_outlay_rows"]["stale_rollups_cleared"], 1)
+        # Everything that said where the line sat goes with it: a node that lost
+        # its line must not keep the line's section or classification number.
+        irs = nodes["exec-dept-treasury-irs"][0]
+        self.assertNotIn("treasury_section", irs)
+        self.assertNotIn("treasury_classification_id", irs)
 
     def test_the_run_writes_a_budget_vs_actual_report(self) -> None:
         result = self._build(ROWS)

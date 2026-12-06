@@ -138,7 +138,9 @@ def row_for(node: dict[str, Any], parent: dict[str, Any] | None, depth: int, bra
         "employees_official": str(node.get("employeesOfficial")) if isinstance(node.get("employeesOfficial"), int) else "", "employees_period": str(emp.get("period") or ""), "employees_url": str(emp.get("url") or ""),
         "payroll_official_usd": _num(payroll.get("totalAnnualPay")),
         "verification_method": str(node.get("verificationMethod") or ""),
-        "verification_url": _first(node, "verificationSiteFrom", "evidenceUrls", "sourceUrls") if node.get("verificationMethod") else "",
+        # evidenceUrls[0] is the page the method read. verificationSiteFrom is a node id,
+        # and sourceUrls can open with the Treasury page, so neither belongs here.
+        "verification_url": _first(node, "evidenceUrls") if node.get("verificationMethod") else "",
         "verification_date": str(node.get("lastVerified") or "") if node.get("verificationMethod") else "",
         "verification_no_document_kind": str(nodoc.get("kind") or ""),
         "placement_method": str(node.get("placementMethod") or ""), "placement_url": str(node.get("placementUrl") or ""),
@@ -187,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{rows:,} rows, {len(COLUMNS)} columns, {len(text.encode('utf-8')):,} bytes")
     if args.dry_run:
         return 0
-    args.out.write_text(text, encoding="utf-8")
+    args.out.write_bytes(text.encode("utf-8"))
     print(f"wrote {args.out.relative_to(PROJECT_ROOT)}")
     return 0
 

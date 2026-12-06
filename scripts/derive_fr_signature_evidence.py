@@ -125,8 +125,8 @@ def main(argv: list[str] | None = None) -> int:
             "name is never read. No placement is claimed: one document is one observation."
         ),
         "source": {"kind": SOURCE, "derivedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                   "indexDir": str(Path(args.index_dir).relative_to(PROJECT_ROOT)),
-                   "documentDir": str(Path(args.document_dir).relative_to(PROJECT_ROOT))},
+                   "indexDir": Path(args.index_dir).relative_to(PROJECT_ROOT).as_posix(),
+                   "documentDir": Path(args.document_dir).relative_to(PROJECT_ROOT).as_posix()},
         "report": {**read_stats, **stats},
         "nodes": records,
     }

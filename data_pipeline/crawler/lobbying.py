@@ -20,7 +20,7 @@ from data_pipeline.processors.normalize_nodes import generate_node_id, normalize
 
 USER_AGENT = os.environ.get("BUREAUCRACY_PIPELINE_UA", "bureaucracy-data-pipeline/1.0")
 LDA_API_KEY = os.environ.get("LDA_API_KEY")
-BASE_URL = "https://lda.senate.gov/api/v1/"
+BASE_URL = "https://lda.gov/api/v1/"
 # Anonymous LDA API access is throttled to 15 requests per minute.
 ANONYMOUS_REQUEST_DELAY = 4.0
 RATE_LIMIT_DEFAULT_WAIT = 30.0
@@ -67,6 +67,7 @@ class LobbyingCrawler:
             request_delay = max(request_delay, ANONYMOUS_REQUEST_DELAY)
         self.request_delay = request_delay
         self.timeout = timeout
+        self.partial_queries: list[str] = []
 
     def fetch_filings(self, *, year: int, pages: int = 5, page_size: int = 50) -> list[dict[str, Any]]:
         collected: list[dict[str, Any]] = []
@@ -92,10 +93,12 @@ class LobbyingCrawler:
                     time.sleep(rate_limit_wait(error))
                     continue
                 print(f"warning: lobbying filings fetch stopped at page {page}: {error}", file=sys.stderr)
+                self.partial_queries.append(f"filings page {page}: {error}")
                 break
             except (URLError, TimeoutError, ValueError, OSError) as error:
                 # Keep the pages already collected on transient failures.
                 print(f"warning: lobbying filings fetch stopped at page {page}: {error}", file=sys.stderr)
+                self.partial_queries.append(f"filings page {page}: {error}")
                 break
 
             batch = payload.get("results") or payload.get("filings") or []
@@ -183,7 +186,10 @@ class LobbyingCrawler:
 def crawl(*, year: int, pages: int = 5, page_size: int = 50, timeout: int = 30) -> dict[str, list[dict[str, Any]]]:
     crawler = LobbyingCrawler(timeout=timeout)
     nodes, edges = crawler.build_records(year=year, pages=pages, page_size=page_size)
-    return {"nodes": nodes, "edges": edges}
+    payload: dict[str, Any] = {"nodes": nodes, "edges": edges}
+    if crawler.partial_queries:
+        payload["partial"] = list(crawler.partial_queries)
+    return payload
 
 
 if __name__ == "__main__":

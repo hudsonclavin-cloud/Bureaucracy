@@ -15,9 +15,12 @@ change budget, and say whether the result may be published.
    User-Agent policy, recording a `.meta.json` beside every file.
 2. Refuse a fetch that is not the document: every registry row carries a
    `contentCheck` (content type, minimum size, strings that must and must
-   not appear, for a statement the record date that must be newer than the
-   copy in use), and a fetched file that fails it is deleted unread and
-   recorded as refused. A host that refuses is "source unavailable this
+   not appear, per file where one row's files differ, for a statement the
+   record date that must be newer than the copy in use), the fetch may not be
+   redirected away from where the copy was served, and a fetched file that
+   fails is deleted unread and recorded as refused. A census (the Federal
+   Register signature corpus) is never re-fetched in place: the cycle only
+   records that a person takes a new one. A host that refuses is "source unavailable this
    cycle", never a failure that blocks the other sources.
 3. Run every derive step, regenerate the graph (from the new statement where
    one was fetched) and regenerate the reports.
@@ -50,6 +53,7 @@ import time
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
@@ -57,6 +61,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from data_pipeline import freshness as fr  # noqa: E402
 from data_pipeline.crawler.treasury_outlays import API_URL as MTS_API_URL  # noqa: E402
+from data_pipeline.portable_paths import portable, portable_values  # noqa: E402
 
 GRAPH = PROJECT_ROOT / "output" / "graph.json"
 REPORT = PROJECT_ROOT / "output" / "update_cycle_report.json"
@@ -104,30 +109,103 @@ def now_iso() -> str:
 def run(cmd: list[str], *, cwd: Path = PROJECT_ROOT, timeout: int = 3600) -> dict[str, Any]:
     started = time.time()
     try:
-        proc = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True, timeout=timeout)
+        # A piped child on Windows would otherwise encode with the console code
+        # page and die on the first character that page cannot express.
+        proc = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=timeout, env={**os.environ, "PYTHONUTF8": "1"})
         code, out = proc.returncode, (proc.stdout or "") + (proc.stderr or "")
     except subprocess.TimeoutExpired as error:
         code, out = 124, f"timed out after {timeout}s: {error}"
     except OSError as error:
         code, out = 127, str(error)
-    return {"command": " ".join(cmd[:4]) + (" …" if len(cmd) > 4 else ""), "exit": code, "seconds": round(time.time() - started, 1),
-            "tail": out[-1500:]}
+    # The report that carries these is committed and published. The whole output
+    # is scrubbed before it is cut: a path cut in two is no longer recognised.
+    return {"command": portable(" ".join(cmd[:4])) + (" …" if len(cmd) > 4 else ""), "exit": code,
+            "seconds": round(time.time() - started, 1), "tail": portable(out)[-1500:]}
+
+
+def published_json(value: Any) -> bytes:
+    """The bytes of a committed record: no string in it names this machine, an
+    exception's own message included."""
+    return (json.dumps(portable_values(value), indent=1, ensure_ascii=False) + "\n").encode("utf-8")
 
 
 # --- step 2: a fetched file must be the document ------------------------------
 
-def content_check(path: Path, meta: dict[str, Any], check: dict[str, Any], copy_date: str | None) -> list[str]:
+def served_type(meta: dict[str, Any]) -> str:
+    return str(meta.get("content_type") or "").split(";")[0].strip().lower()
+
+
+def fixture_key(path: Path | None) -> str:
+    """A fixture's path under tests/fixtures, which is how a row names it."""
+    if path is None:
+        return ""
+    try:
+        return path.resolve().relative_to(FIXTURES.resolve()).as_posix()
+    except ValueError:
+        return ""
+
+
+def redirect_problem(meta: dict[str, Any], copy_meta: dict[str, Any]) -> str | None:
+    """Served from somewhere the copy was not: a copy served at its own address
+    must be again, and one reached through a redirect must stay on that host."""
+    final = str(meta.get("final_url") or "")
+    copy_final = str(copy_meta.get("final_url") or "")
+    if not final or not copy_final:
+        return None
+    copy_url = str(copy_meta.get("url") or "")
+    if copy_final == copy_url:
+        asked = str(meta.get("url") or copy_url)
+        return None if final == asked else f"redirected to {final}; the copy was served at the address asked for"
+    if urlsplit(final).netloc.lower() != urlsplit(copy_final).netloc.lower():
+        return f"redirected to {final}, not the host the copy was served from"
+    return None
+
+
+def content_check(path: Path, meta: dict[str, Any], check: dict[str, Any], copy_date: str | None,
+                  *, copy: Path | None = None, copy_meta: dict[str, Any] | None = None) -> list[str]:
+    """Why `path` is not the document; empty when it may replace `copy`.
+
+    One registry row covers files of several shapes and sizes, so its rule is
+    read against the copy being replaced: the floor is never above half that
+    copy, the copy's own content type is accepted, and a `mustContain` string
+    the copy itself does not carry is not asked of its replacement. A file that
+    carries none of the row's strings declares its own under `perFixture`, all
+    of them required; with neither, nothing can say the new bytes are the same
+    document and the copy is kept.
+    """
     problems = []
     data = path.read_bytes()
-    if check.get("minBytes") and len(data) < int(check["minBytes"]):
-        problems.append(f"{len(data):,} bytes is under the floor of {int(check['minBytes']):,}")
+    old = copy.read_bytes() if copy is not None and copy.is_file() else None
+    floor = int(check.get("minBytes") or 0)
+    if floor and old is not None:
+        floor = min(floor, max(1, len(old) // 2))
+    if floor and len(data) < floor:
+        problems.append(f"{len(data):,} bytes is under the floor of {floor:,}")
     wanted = str(check.get("contentType") or "")
-    served = str(meta.get("content_type") or "").split(";")[0].strip().lower()
-    if wanted and served and served not in CONTENT_TYPES.get(wanted, (wanted,)):
+    served = served_type(meta)
+    copy_type = served_type(copy_meta or {})
+    if wanted and served and served != copy_type and served not in CONTENT_TYPES.get(wanted, (wanted,)):
         problems.append(f"served as {served}, not {wanted}")
-    text = data[:5_000_000].decode("utf-8", "replace") if wanted in ("json", "html", "csv", "xml", "text") else ""
-    for needle in check.get("mustContain") or []:
-        if text and needle not in text:
+    own = list((check.get("perFixture") or {}).get(fixture_key(copy)) or [])
+    searched = bool(own) or wanted in ("json", "html", "csv", "xml", "text")
+    text = data[:5_000_000].decode("utf-8", "replace") if searched else ""
+    redirected = redirect_problem(meta, copy_meta or {})
+    if redirected:
+        problems.append(redirected)
+    if copy_type == "application/json":
+        try:
+            json.loads(data)
+        except ValueError as error:
+            problems.append(f"not JSON: {error}")
+    needles = own or list(check.get("mustContain") or [])
+    if needles and not own and old is not None:
+        needles = [needle for needle in needles if needle.encode("utf-8") in old[:5_000_000]]
+        if searched and not needles:
+            problems.append("the copy carries none of this source's required strings and the row declares none for this file, "
+                            "so nothing says the new bytes are the same document")
+    for needle in needles:
+        if searched and needle not in text:
             problems.append(f"does not contain {needle!r}")
     for needle in check.get("mustNotContain") or []:
         if text and needle in text:
@@ -180,11 +258,11 @@ def fetch_statement(entry: dict[str, Any], *, dry: bool) -> dict[str, Any]:
         return result
     body = json.dumps(payload, indent=1).encode("utf-8")
     target.write_bytes(body)
-    target.with_name(target.name + ".meta.json").write_text(json.dumps({
+    target.with_name(target.name + ".meta.json").write_bytes((json.dumps({
         "fetched_at": payload["fetched_at"], "url": payload["api_url"], "status": 200, "final_url": payload["api_url"], "content_type": "application/json",
         "user_agent": "data_pipeline.crawler.treasury_outlays", "robots": "api.fiscaldata.treasury.gov answers robots.txt 404; nothing published to obey",
-        "bytes": len(body), "sha256": hashlib.sha256(body).hexdigest(), "error": None}, indent=1) + "\n", encoding="utf-8")
-    result.update(outcome="fetched", path=str(target.relative_to(PROJECT_ROOT)), rows=len(rows))
+        "bytes": len(body), "sha256": hashlib.sha256(body).hexdigest(), "error": None}, indent=1) + "\n").encode("utf-8"))
+    result.update(outcome="fetched", path=target.relative_to(PROJECT_ROOT).as_posix(), rows=len(rows))
     return result
 
 
@@ -202,7 +280,11 @@ def fetch_fixed(entry: dict[str, Any], row: dict[str, Any], *, dry: bool) -> lis
     results = []
     for meta in metas:
         fixture = FIXTURES / meta["path"].replace(".meta.json", "")
-        result = {"source": entry["id"], "kind": row["fetch"]["kind"], "url": meta["url"], "fixture": str(fixture.relative_to(PROJECT_ROOT))}
+        result = {"source": entry["id"], "kind": row["fetch"]["kind"], "url": meta["url"], "fixture": fixture.relative_to(PROJECT_ROOT).as_posix()}
+        if ".waf_response." in fixture.name:
+            result.update(outcome="kept", reason="a record of a refused request, not a document to replace")
+            results.append(result)
+            continue
         if dry:
             result["would"] = "re-fetch to a temporary file, check it is the document, replace the fixture if the bytes differ"
             results.append(result)
@@ -221,7 +303,9 @@ def fetch_fixed(entry: dict[str, Any], row: dict[str, Any], *, dry: bool) -> lis
                 result.update(outcome="unavailable", reason=str(temp_meta.get("error") or "not served"))
                 results.append(result)
                 continue
-            problems = content_check(temp_target, temp_meta, check, copy_date)
+            copy_meta_path = fixture.with_name(fixture.name + ".meta.json")
+            copy_meta = json.loads(copy_meta_path.read_text(encoding="utf-8")) if copy_meta_path.is_file() else {}
+            problems = content_check(temp_target, temp_meta, check, copy_date, copy=fixture, copy_meta=copy_meta)
             if problems:
                 result.update(outcome="refused", reason="; ".join(problems))
                 results.append(result)
@@ -241,7 +325,11 @@ def fetch_due(block: dict[str, Any], registry: dict[str, Any], *, dry: bool) -> 
     rows = {r["id"]: r for r in registry.get("sources") or []}
     results = []
     for entry in block["sources"]:
-        if entry["statusAtBuild"] in (fr.STATUS_CURRENT, fr.STATUS_CLOSED):
+        # The statement is asked for every cycle: the API says outright whether a
+        # newer one exists (`nothing_newer`), and the cadence estimate (20 days)
+        # fell after the 16th, so every other month's statement was never requested.
+        ask_always = entry["id"] == "monthly_treasury_statement"
+        if entry["statusAtBuild"] == fr.STATUS_CLOSED or (entry["statusAtBuild"] == fr.STATUS_CURRENT and not ask_always):
             continue
         row = rows.get(entry["id"]) or {}
         kind = str((row.get("fetch") or {}).get("kind") or "")
@@ -249,6 +337,10 @@ def fetch_due(block: dict[str, Any], registry: dict[str, Any], *, dry: bool) -> 
             results.append(fetch_statement(entry, dry=dry))
         elif kind in ("fixed_url", "refetch_each_fixture_url", "api_latest_statement"):
             results.extend(fetch_fixed(entry, row, dry=dry))
+        elif kind == "new_census_by_hand":
+            results.append({"source": entry["id"], "kind": kind, "url": row["fetch"]["url"], "outcome": "needs_a_new_census",
+                            "reason": "the committed files are a census: its listings say which documents were selected, so none is "
+                                      "re-fetched in place; a person takes a new census as a new corpus"})
         elif kind == "url_changes_each_period":
             results.append({"source": entry["id"], "kind": kind, "url": row["fetch"]["url"], "outcome": "needs_a_reviewed_url",
                             "reason": "the next edition is published at an address that changes each period; a person finds it on the landing page and records it"})
@@ -418,14 +510,14 @@ def main(argv: list[str] | None = None) -> int:
                          else f"CLEAN, held by mode: {streak + 1} of {CLEAN_CYCLES_BEFORE_PUBLISH} clean scheduled held cycles once this one is recorded" if report["trigger"] == SCHEDULED_TRIGGER
                          else f"CLEAN, held by mode; started by {report['trigger']}, so it does not count toward the {CLEAN_CYCLES_BEFORE_PUBLISH} scheduled cycles ({streak} so far)")
     args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps(report, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    args.report.write_bytes(published_json(report))
     cycles = load_cycles()
     cycles.append({"startedAt": started, "finishedAt": report["finishedAt"], "mode": report["mode"], "trigger": report["trigger"], "clean": clean, "held": report["held"],
                    "reasons": report["reasons"], "anchorBefore": report["anchorBefore"], "anchorAfter": report.get("anchorAfter"),
                    "fetched": [f.get("source") for f in report["fetches"] if f.get("outcome") == "fetched"],
                    "reviewQueueOpen": report.get("reviewQueueOpen"), "publishable": report["publishable"]})
     CYCLES.parent.mkdir(parents=True, exist_ok=True)
-    CYCLES.write_text(json.dumps(cycles, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    CYCLES.write_bytes(published_json(cycles))
     print(report["verdict"])
     print(f"wrote {args.report.relative_to(PROJECT_ROOT)} and {CYCLES.relative_to(PROJECT_ROOT)}")
     return 0 if clean else 3

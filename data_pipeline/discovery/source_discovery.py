@@ -693,7 +693,7 @@ def write_review_queue(
 ) -> Path:
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as handle:
+    with path.open("w", encoding="utf-8", newline="\n") as handle:
         json.dump(list(candidates), handle, indent=2)
     return path
 

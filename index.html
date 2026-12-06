@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="./css/shell.css?v=20261022f">
-<link rel="stylesheet" href="./css/atlas.css?v=20261022f">
+<link rel="stylesheet" href="./css/shell.css?v=20261205h">
+<link rel="stylesheet" href="./css/atlas.css?v=20261205h">
 <title>U.S. Federal Government — 3D Explorer</title>
 </head>
 <body>
@@ -94,11 +94,15 @@
 </main>
 
 <div id="left-stack">
+<!-- Shown on narrow screens only; js/ui.js toggles "rail-open" on #left-stack. -->
+<button type="button" id="btn-rail-toggle" aria-expanded="false" aria-controls="left-stack">Controls</button>
 <div id="title-panel">
   <h1>Government of the United States</h1>
   <p>Universe view</p>
+  <div id="link-notice" role="status" hidden></div>
   <div id="node-counter">0 / 0 nodes loaded</div>
   <div id="data-provenance">Reading the published graph…</div>
+  <button type="button" id="btn-provenance-more" aria-expanded="false">More</button>
   <button id="btn-reading-guide" type="button" aria-label="Open the guide to reading this graph">How to read this</button>
   <button id="btn-change-history" type="button" aria-label="Open the record of what the last build changed">What changed</button>
   <button id="btn-download" type="button" aria-label="Download the graph and a flat CSV of nodes and figures">Download</button>
@@ -111,7 +115,7 @@
     <button class="lens-btn" data-lens="money" aria-pressed="false" title="Where the measured money is (key 2)">Money</button>
     <button class="lens-btn" data-lens="evidence" aria-pressed="false" title="Which of this a document confirmed (key 3)">Evidence</button>
     <button class="lens-btn" data-lens="pay" aria-pressed="false" title="What the posts are paid (key 4)">Pay</button>
-    <button class="lens-btn" data-lens="whole" aria-pressed="false" title="Every node at once — how big each branch is (key 5)">Whole</button>
+    <button class="lens-btn" data-lens="whole" aria-pressed="false" title="Every node at once, replaced units left out unless ticked — how many this graph carries under each branch (key 5)">Whole</button>
   </div>
   <p id="lens-note">Branch hue, uniform size. The default drawing.</p>
 </div>
@@ -133,7 +137,7 @@
 <div id="depth-ctrl">
   <div id="depth-label">Limit visible depth</div>
   <div class="depth-grid">
-  <button class="depth-btn active" data-depth="all" title="Show all expanded" aria-label="Show all expanded depths">∞</button>
+  <button class="depth-btn active" data-depth="all" title="Auto: the zoom level chooses the visible depth" aria-label="Auto: the zoom level chooses the visible depth">Auto</button>
   <button class="depth-btn" data-depth="1" title="Depth 1" aria-label="Limit the visible graph to depth 1">1</button>
   <button class="depth-btn" data-depth="2" title="Depth 2" aria-label="Limit the visible graph to depth 2">2</button>
   <button class="depth-btn" data-depth="3" title="Depth 3" aria-label="Limit the visible graph to depth 3">3</button>
@@ -162,13 +166,13 @@
 </div>
 </div>
 
-<div id="info-panel">
+<!-- No whitespace or comment before the close button: it must stay the panel's
+     first child node, and js/ui.js inserts the replaced-unit notice after it. -->
+<div id="info-panel"><button type="button" id="info-close" aria-label="Close details">×</button>
   <div id="info-name">—</div>
   <div id="info-type">—</div>
-  <div id="info-desc">Select any node to explore</div>
-  <div id="info-stats"></div>
-  <div id="info-children-label" style="display:none">Sub-units</div>
-  <div id="info-children-list"></div>
+  <!-- Above the description and the figures, so the buttons are on screen
+       without scrolling past them. -->
   <div id="info-actions">
     <button class="btn btn-expand" id="btn-expand" disabled>Expand Node</button>
     <button class="btn btn-expand" id="btn-expand-all" disabled>Expand All Below</button>
@@ -177,6 +181,10 @@
     <button class="btn btn-focus" id="btn-fly-mode">Enable Fly Mode</button>
     <button class="btn btn-collapse" id="btn-collapse" style="display:none">Collapse Children</button>
   </div>
+  <div id="info-desc">Select any node to explore</div>
+  <div id="info-stats"></div>
+  <div id="info-children-label" style="display:none">Sub-units</div>
+  <div id="info-children-list"></div>
 </div>
 
 <div id="breadcrumb">
@@ -289,8 +297,8 @@ window.setTimeout(function () {
   }
 }, 20000);
 </script>
-<script type="module" src="./js/atlas.js?v=20261022f"></script>
-<script type="module" src="./js/ui.js?v=20261022f"
+<script type="module" src="./js/atlas.js?v=20261205h"></script>
+<script type="module" src="./js/ui.js?v=20261205h"
   onerror="window.__graphBootFailed('Failed to load application scripts (network or CDN unreachable). Check your connection and reload.')"></script>
 </body>
 </html>

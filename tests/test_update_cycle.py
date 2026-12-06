@@ -7,10 +7,13 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import subprocess
 import sys
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 for extra in (PROJECT_ROOT, PROJECT_ROOT / "scripts"):
@@ -54,6 +57,161 @@ class ContentCheckTests(unittest.TestCase):
         self.assertEqual(uc.content_check(newer, {"content_type": "application/json"}, check, "2026-08-31"), [])
         broken = self._file("broken.json", "{not json")
         self.assertTrue(any("not JSON" in p for p in uc.content_check(broken, {"content_type": "application/json"}, {"contentType": "json", "parse": "x"}, None)))
+
+
+class CommittedCopyCheckTests(unittest.TestCase):
+    """A source's rule must accept the documents this repository already holds."""
+
+    def test_every_committed_document_would_be_accepted_back(self):
+        from data_pipeline import freshness as fr
+
+        refused = []
+        for row in fr.load_registry()["sources"]:
+            fetch = row.get("fetch") or {}
+            if fetch.get("kind") not in ("fixed_url", "refetch_each_fixture_url"):
+                continue
+            check = {k: v for k, v in (fetch.get("contentCheck") or {}).items() if k != "newerThanCopy"}
+            metas = fr.fixture_metas(list(row.get("fixtures") or []))
+            if fetch["kind"] == "fixed_url":
+                metas = [m for m in metas if m.get("url") == fetch["url"]] or metas[:1]
+            for entry in metas:
+                fixture = uc.FIXTURES / entry["path"].replace(".meta.json", "")
+                if ".waf_response." in fixture.name:
+                    continue
+                meta = json.loads(fixture.with_name(fixture.name + ".meta.json").read_text(encoding="utf-8"))
+                problems = uc.content_check(fixture, meta, check, None, copy=fixture, copy_meta=meta)
+                if problems:
+                    refused.append((row["id"], fixture.name, problems))
+        self.assertEqual(refused, [])
+
+    def test_what_is_not_the_document_is_still_refused(self):
+        tmp = PROJECT_ROOT / "tests" / ".tmp"
+        tmp.mkdir(exist_ok=True)
+        check = {"contentType": "json", "minBytes": 2000, "mustContain": ["results"]}
+        as_json = {"content_type": "application/json"}
+        small, large, new = tmp / "copy_small.json", tmp / "copy_large.json", tmp / "new.json"
+        small.write_bytes(json.dumps({"results": [], "page": "x" * 150}).encode("utf-8"))
+        large.write_bytes(json.dumps({"results": ["x" * 100] * 60}).encode("utf-8"))
+
+        def judge(body, copy, content_type="application/json"):
+            new.write_bytes(body)
+            return uc.content_check(new, {"content_type": content_type}, check, None, copy=copy, copy_meta=as_json)
+
+        self.assertEqual(judge(small.read_bytes(), small), [])
+        self.assertTrue(judge(small.read_bytes(), large), "a near-empty answer must not replace a full list")
+        self.assertTrue(judge(b'{"results": []}', small), "truncated to under half the copy")
+        self.assertTrue(judge(b"<html>blocked" + b"x" * 3000 + b"</html>", large, "text/html"))
+        self.assertTrue(judge(b'{"detail": "' + b"x" * 3000 + b'"}', large), "the copy's own marker is required")
+
+
+def _refetched_in_place():
+    """(row id, content check, fixture, its meta) for every committed document
+    the cycle may replace where it stands."""
+    from data_pipeline import freshness as fr
+
+    for row in fr.load_registry()["sources"]:
+        fetch = row.get("fetch") or {}
+        if fetch.get("kind") not in ("fixed_url", "refetch_each_fixture_url"):
+            continue
+        metas = fr.fixture_metas(list(row.get("fixtures") or []))
+        if fetch["kind"] == "fixed_url":
+            metas = [m for m in metas if m.get("url") == fetch["url"]] or metas[:1]
+        for entry in metas:
+            fixture = uc.FIXTURES / entry["path"].replace(".meta.json", "")
+            if ".waf_response." not in fixture.name:
+                meta = json.loads(fixture.with_name(fixture.name + ".meta.json").read_text(encoding="utf-8"))
+                yield row["id"], fetch.get("contentCheck") or {}, fixture, meta
+
+
+class AnUnrelatedPageReplacesNothingTests(unittest.TestCase):
+    """A string the copy did not carry was not asked of its replacement, so a
+    file carrying none of its row's strings accepted any page of the right type."""
+
+    def test_no_unrelated_page_can_replace_a_document_of_a_row_that_names_strings(self):
+        tmp = PROJECT_ROOT / "tests" / ".tmp"
+        tmp.mkdir(exist_ok=True)
+        unrelated = tmp / "unrelated_page"
+        accepted, judged = [], 0
+        for row_id, check, fixture, meta in _refetched_in_place():
+            if not (check.get("mustContain") or check.get("perFixture")):
+                continue
+            padding = b"x" * max(fixture.stat().st_size, int(check.get("minBytes") or 0))
+            if uc.served_type(meta) == "application/json":
+                unrelated.write_bytes(b'{"detail": "' + padding + b'"}')
+            else:
+                unrelated.write_bytes(b"<html><title>Home</title>" + padding + b"</html>")
+            judged += 1
+            # Same type, same address: only the content can refuse it.
+            if not uc.content_check(unrelated, meta, check, None, copy=fixture, copy_meta=meta):
+                accepted.append((row_id, fixture.name))
+        self.assertGreater(judged, 500)
+        self.assertEqual(accepted, [])
+
+    def test_every_string_declared_for_one_file_is_in_the_copy_it_is_declared_for(self):
+        carried = {}
+        for row_id, check, fixture, _meta in _refetched_in_place():
+            carried[(row_id, uc.fixture_key(fixture))] = (check, fixture)
+        from data_pipeline import freshness as fr
+        declared = [(row["id"], name, needles) for row in fr.load_registry()["sources"]
+                    for name, needles in ((row.get("fetch") or {}).get("contentCheck") or {}).get("perFixture", {}).items()]
+        self.assertTrue(declared)
+        for row_id, name, needles in declared:
+            with self.subTest(row=row_id, fixture=name):
+                self.assertIn((row_id, name), carried, "a declaration for a file this row never re-fetches")
+                body = carried[(row_id, name)][1].read_bytes()
+                self.assertTrue(needles)
+                for needle in needles:
+                    self.assertIn(needle.encode("utf-8"), body[:5_000_000])
+
+    def test_a_file_with_none_of_the_rows_strings_and_none_of_its_own_is_kept(self):
+        tmp = PROJECT_ROOT / "tests" / ".tmp"
+        tmp.mkdir(exist_ok=True)
+        copy, new = tmp / "undeclared_copy.html", tmp / "undeclared_new.html"
+        copy.write_bytes(b"<html>" + b"y" * 600 + b"</html>")
+        new.write_bytes(copy.read_bytes())
+        meta = {"content_type": "text/html"}
+        problems = uc.content_check(new, meta, {"contentType": "html", "mustContain": ["National Lab"]}, None, copy=copy, copy_meta=meta)
+        self.assertTrue(any("declares none for this file" in p for p in problems), problems)
+
+    def test_a_fetch_redirected_away_from_where_the_copy_was_served_is_refused(self):
+        asked = "https://netl.doe.gov/node/12519"
+        at_its_own_address = {"url": asked, "final_url": asked}
+        self.assertIsNone(uc.redirect_problem({"url": asked, "final_url": asked}, at_its_own_address))
+        self.assertIn("redirected", uc.redirect_problem({"url": asked, "final_url": "https://netl.doe.gov/"}, at_its_own_address))
+        link = "https://www.govinfo.gov/link/uscode/10/9033?link-type=html"
+        through_a_link = {"url": link, "final_url": "https://www.govinfo.gov/content/pkg/USCODE-2024-title10/html/a.htm"}
+        newer_edition = {"url": link, "final_url": "https://www.govinfo.gov/content/pkg/USCODE-2025-title10/html/a.htm"}
+        self.assertIsNone(uc.redirect_problem(newer_edition, through_a_link))
+        self.assertIn("not the host", uc.redirect_problem({"url": link, "final_url": "https://example.com/a"}, through_a_link))
+        tmp = PROJECT_ROOT / "tests" / ".tmp"
+        tmp.mkdir(exist_ok=True)
+        page = tmp / "redirected.html"
+        page.write_bytes(b"<html>U.S.C.</html>")
+        problems = uc.content_check(page, {"content_type": "text/html", "url": asked, "final_url": "https://netl.doe.gov/"},
+                                    {"contentType": "html"}, None, copy_meta=at_its_own_address)
+        self.assertEqual(len(problems), 1, problems)
+
+
+class TheSignatureCensusIsNeverRefetchedTests(unittest.TestCase):
+    """Its listings name which documents the records rest on. Re-fetched, they
+    named newer documents nobody had committed and every signature claim fell."""
+
+    def test_a_census_due_for_a_recheck_writes_no_listing_and_asks_for_none(self):
+        from data_pipeline import freshness as fr
+
+        registry = fr.load_registry()
+        row = next(r for r in registry["sources"] if r["id"] == "federal_register_signatures")
+        self.assertEqual(row["fetch"]["kind"], "new_census_by_hand")
+        listings = sorted((uc.FIXTURES / "federal_register" / "signatures" / "index").glob("*.json"))
+        self.assertTrue(listings)
+        before = {path: path.read_bytes() for path in listings}
+        block = {"sources": [{"id": "federal_register_signatures", "statusAtBuild": "recheck_due", "copy": {"date": "2026-09-21"}}]}
+        # Raising writes nothing even if the rule regressed: the fetcher is the only writer.
+        with mock.patch("scripts.fetch_fixture.fetch", side_effect=AssertionError("a census is not re-fetched")) as fetched:
+            results = uc.fetch_due(block, registry, dry=False)
+        fetched.assert_not_called()
+        self.assertEqual([r["outcome"] for r in results], ["needs_a_new_census"])
+        self.assertEqual({path: path.read_bytes() for path in listings}, before)
 
 
 class StreakTests(unittest.TestCase):
@@ -115,6 +273,35 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(sorted(uc.DERIVE_STEPS), derive_scripts, "a derive script the cycle does not run")
 
 
+class StatementIsAskedForEveryCycleTests(unittest.TestCase):
+    """The cadence put the next statement 20 days after its month, past the
+    16th, so the run of 2026-11-16 never asked for October's."""
+
+    @staticmethod
+    def _plan(*entries):
+        registry = {"sources": [{"id": "monthly_treasury_statement", "fetch": {"kind": "api_latest_statement"}},
+                                {"id": "another_source", "fetch": {"kind": "url_changes_each_period", "url": "u"}}]}
+        block = {"sources": [{"id": i, "statusAtBuild": s, "copy": {"date": "2026-09-30"}} for i, s in entries]}
+        return [f["source"] for f in uc.fetch_due(block, registry, dry=True)]
+
+    def test_a_statement_the_cadence_calls_current_is_still_asked_for(self):
+        self.assertEqual(self._plan(("monthly_treasury_statement", "current")), ["monthly_treasury_statement"])
+
+    def test_no_other_current_source_and_no_closed_record_is_asked_for(self):
+        self.assertEqual(self._plan(("another_source", "current")), [])
+        self.assertEqual(self._plan(("another_source", "closed_record")), [])
+        self.assertEqual(self._plan(("monthly_treasury_statement", "closed_record")), [])
+        self.assertEqual(self._plan(("another_source", "overdue")), ["another_source"])
+
+    def test_the_api_answering_with_the_copy_in_use_fetches_nothing(self):
+        from unittest import mock
+        entry = {"id": "monthly_treasury_statement", "copy": {"date": "2026-10-31"}}
+        with mock.patch("data_pipeline.crawler.treasury_outlays.fetch_latest_record_date", return_value="2026-10-31"), \
+                mock.patch("data_pipeline.crawler.treasury_outlays.fetch_rows_for_record_date",
+                           side_effect=AssertionError("no rows are requested")):
+            self.assertEqual(uc.fetch_statement(entry, dry=False)["outcome"], "nothing_newer")
+
+
 class WorkflowTests(unittest.TestCase):
     def test_the_workflow_runs_the_job_in_hold_mode_and_never_pushes_to_main(self):
         self.assertTrue(WORKFLOW.is_file())
@@ -136,6 +323,84 @@ class WorkflowTests(unittest.TestCase):
         parsed = yaml.safe_load(text)
         self.assertEqual(parsed["permissions"], {"contents": "write", "pull-requests": "write"})
         self.assertIn("schedule", parsed[True] if True in parsed else parsed["on"])
+
+    def test_the_workflow_stages_every_published_file_the_cycle_can_rewrite(self):
+        """A file left out of the commit keeps last cycle's copy beside the new
+        graph: nodes.csv was left out, and the gate holds the two together."""
+        text = WORKFLOW.read_text(encoding="utf-8")
+        staged = next(line for line in text.splitlines() if line.strip().startswith("git add -A ")).split()
+        published = sorted(p.relative_to(PROJECT_ROOT).as_posix() for p in (PROJECT_ROOT / "output").iterdir()
+                           if p.suffix in (".json", ".csv"))
+        tracked = subprocess.run(["git", "-C", str(PROJECT_ROOT), "ls-files", "--", "output"], check=True,
+                                 capture_output=True, text=True, encoding="utf-8").stdout.split()
+        self.assertEqual([name for name in published if name in tracked and name not in staged], [])
+        loops = (PROJECT_ROOT / ".github" / "workflows" / "go_loops.yml").read_text(encoding="utf-8")
+        staged = next(line for line in loops.splitlines() if line.strip().startswith("git add -A ")).split()
+        # The cycle report is the update job's own file; a loop does not write it.
+        self.assertEqual(
+            [name for name in published if name in tracked and name not in staged and name != "output/update_cycle_report.json"],
+            [])
+
+
+class ReportCarriesNoMachinePathTests(unittest.TestCase):
+    def test_a_recorded_command_and_its_output_name_no_interpreter_or_checkout_path(self):
+        """output/update_cycle_report.json is committed and served."""
+        step = uc.run([uc.PYTHON, "-c", f"print(r'{PROJECT_ROOT / 'output' / 'graph.json'}')"])
+        self.assertEqual(step["exit"], 0)
+        self.assertTrue(step["command"].startswith("python "), step["command"])
+        for text in (step["command"], step["tail"]):
+            self.assertNotIn(str(PROJECT_ROOT), text)
+            self.assertNotIn(str(Path.home()), text)
+        self.assertIn("graph.json", step["tail"])
+
+    def test_a_path_printed_with_doubled_separators_is_scrubbed(self):
+        """`repr()` of a path, which is how an exception names the file."""
+        path = Path.home() / "checkout" / "graph.json"
+        step = uc.run([uc.PYTHON, "-c", f"print(repr({str(path)!r})); raise FileNotFoundError(2, 'missing', {str(path)!r})"])
+        self.assertNotEqual(step["exit"], 0)
+        self.assertNotIn(Path.home().name, step["tail"])
+        self.assertIn("graph.json", step["tail"])
+
+    def test_a_path_the_tail_would_cut_in_two_is_scrubbed_first(self):
+        path = str(Path.home() / "checkout" / "graph.json")
+        home = str(Path.home())
+        # The cut falls exactly before the home directory's own name.
+        cut_at = len(home) - len(Path.home().name)
+        padding = 1500 + cut_at - len(path) - 1
+        step = uc.run([uc.PYTHON, "-c", f"print('A' * 10 + {path!r} + 'B' * {padding})"])
+        self.assertEqual(step["exit"], 0)
+        self.assertNotIn(Path.home().name, step["tail"])
+
+    def test_the_written_report_scrubs_every_string_a_fetch_reason_included(self):
+        path = Path.home() / "checkout" / "fixture.html"
+        reason = f"PermissionError: [Errno 13] Permission denied: {str(path)!r}"
+        written = uc.published_json({"fetches": [{"reason": reason}], "reasons": [str(path)], "clean": False, "count": 3})
+        parsed = json.loads(written)
+        self.assertEqual((parsed["clean"], parsed["count"]), (False, 3))
+        self.assertNotIn(Path.home().name, written.decode("utf-8"))
+        self.assertTrue(parsed["fetches"][0]["reason"].startswith("PermissionError: [Errno 13] Permission denied: '~"))
+        source = Path(uc.__file__).read_text(encoding="utf-8")
+        self.assertIn("args.report.write_bytes(published_json(report))", source)
+        self.assertIn("CYCLES.write_bytes(published_json(cycles))", source)
+
+    def test_only_the_whole_path_is_replaced(self):
+        home = str(Path.home())
+        self.assertEqual(uc.portable(home + "abel"), home + "abel", "a longer name is another directory")
+        self.assertEqual(uc.portable(home.replace("\\", "/") + "/x"), "~/x")
+        self.assertEqual(uc.portable(str(PROJECT_ROOT) + os.sep + "output"), "output")
+        self.assertEqual(uc.portable(str(PROJECT_ROOT)), ".")
+        from data_pipeline import portable_paths
+        self.assertIsNone(portable_paths._pattern("/"), "a bare root would match every path")
+        self.assertIsNone(portable_paths._pattern("C:\\"))
+
+    def test_a_windows_relative_path_is_written_with_forward_slashes(self):
+        sep = chr(92)  # what Windows tools print between the parts of a path
+        step = {"command": f"python scripts{sep}derive_x.py", "tail": f"wrote output{sep}nodes.csv and docs{sep}A.md"}
+        repeated = {"reason": f"data{sep}{sep}x{sep}{sep}y.json", "plain": f"a line{sep}nbreak and data_pipeline{sep}z.py"}
+        written = json.loads(uc.published_json({"step": step, "repeated": repeated}).decode("utf-8"))
+        self.assertEqual(written["step"], {"command": "python scripts/derive_x.py", "tail": "wrote output/nodes.csv and docs/A.md"})
+        self.assertEqual(written["repeated"]["reason"], "data/x/y.json")
+        self.assertEqual(written["repeated"]["plain"], f"a line{sep}nbreak and data_pipeline/z.py")
 
 
 class RebuildInputTests(unittest.TestCase):
@@ -163,6 +428,16 @@ class RebuildInputTests(unittest.TestCase):
         self.assertIn("gh label create update-cycle", text)
         self.assertIn("compare/main...", text)
         self.assertIn("::warning::", text)
+
+    def test_a_held_cycle_still_records_its_exit_code(self):
+        # The step runs under `bash -e` with pipefail: a cycle returning 3 ended
+        # it before `exit=` was written, and the pull request's "Exit code of the
+        # cycle" was blank. Failing the run on a pull request that cannot be
+        # opened is a separate matter, decided against in CURATION.md 30.5.
+        text = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("| tee cycle.log || code=$?\n", text)
+        self.assertIn('echo "exit=$code" >> "$GITHUB_OUTPUT"\n          exit "$code"\n', text)
+        self.assertNotIn("PIPESTATUS", text)
 
 
 if __name__ == "__main__":

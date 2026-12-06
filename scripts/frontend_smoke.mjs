@@ -139,6 +139,15 @@ try {
     for (const child of node.children || []) walkGraph(child, depth + 1, node.__branch);
   };
   walkGraph(graphJson);
+  // A replaced unit, and everything filed under it, is not drawn until the
+  // reader asks for replaced units; the Whole checks below set them apart.
+  const replacedIds = new Set();
+  const collectReplaced = (item, under) => {
+    const out = under || String(item.lifecycle || "") === "superseded";
+    if (out) replacedIds.add(String(item.id));
+    for (const child of item.children || []) collectReplaced(child, out);
+  };
+  collectReplaced(graphJson, false);
   const subtreeSizeOf = (node) => {
     let n = 0;
     const count = (item) => { n += 1; for (const child of item.children || []) count(child); };
@@ -1661,6 +1670,18 @@ try {
     // Confirmed from the page's body, never from its site-wide furniture.
     check("a post is never confirmed from the site-wide navigation", !/in the site-wide navigation/.test(posPlacement), posPlacement);
   }
+  // A post with no source has no reading to point back at, and its placement
+  // line must not say one is shown above.
+  const barePost = allNodes.find(
+    (n) => /position/i.test(String(n.type || "")) && !n.verificationMethod && !(n.sourceUrls || []).length
+      && n.placementVerified === undefined && !n.synthetic && nameCounts.get(n.name) === 1 && String(n.name || "").length > 12,
+  );
+  if (barePost) {
+    await openByName(barePost.name);
+    const barePlacement = await text("#verification-placement");
+    check("a post with no source is not told a reading is shown above",
+      /no evidence recorded for where this post sits/.test(barePlacement) && !/shown above/.test(barePlacement), `${barePost.name}: ${barePlacement}`);
+  }
   // The numerator and the denominator of the placement line must count the
   // same population: it says "organisation placements", and the 126 positions
   // the PLUM archive files under an organisation were being counted in it.
@@ -1691,7 +1712,7 @@ try {
       `${guideMeasured[1]} shown, ${expectedMeasured} in the served graph`,
     );
   }
-  const guidePosts = /of the ([\d,]+) posts show nothing under cost/.exec(guideText.replace(/\s+/g, " "));
+  const guidePosts = /(?:of|none of) the ([\d,]+) posts (?:show nothing|shows anything) under cost/.exec(guideText.replace(/\s+/g, " "));
   check("the guide states how many posts there are", Boolean(guidePosts), guideText.slice(0, 700));
   if (guidePosts) {
     const expectedPosts = allNodes.filter((n) => /position/i.test(String(n.type || ""))).length;
@@ -1951,7 +1972,12 @@ try {
       const candidatePlacement = await text("#verification-placement");
       check("a candidate's possible parent is shown, labelled as an unverified guess", /POSSIBLE PARENT \(unverified guess, not yet placed\)/.test(candidatePlacement), candidatePlacement);
       const candidateDesc = await text("#info-desc-provenance");
-      check("a candidate's description says it comes from the discovery notice", /from the notice that surfaced this candidate/.test(candidateDesc), candidateDesc);
+      const fromNotice = candidateWithParent.discoveryMethod === "federal_register_listing_scan";
+      check(
+        "a candidate's description says where its words come from",
+        (fromNotice ? /from the notice that surfaced this candidate/ : /written by the discovery crawler/).test(candidateDesc),
+        candidateDesc,
+      );
     }
     const candidateNoParent = candidateList.find((c) => !c.possibleParentId && !c.possibleParent);
     if (candidateNoParent) {
@@ -2069,7 +2095,7 @@ try {
   if (noDocumentNode) {
     await openByName(noDocumentNode.name);
     const noDocPanel = await text("#info-panel");
-    check("a unit with a recorded reason says why no page could be named", /Not verified: .*(count label|one common word|graph's own grouping|no page of its own|could name no official page|not on a \.gov or \.mil host|refuses this crawler|does not carry this graph's name)/.test(noDocPanel), noDocPanel.slice(-900));
+    check("a unit with a recorded reason says why no page could be named", /Not verified: .*(count label|one common word|graph's own grouping|no page of its own|could name no official page|not on a \.gov or \.mil host|refuses this crawler|could not be fetched|does not carry this graph's name)/.test(noDocPanel), noDocPanel.slice(-900));
     check("a recorded reason is not described as a page that was never looked for", !/No source URL has been attached to it yet/.test(noDocPanel), noDocPanel.slice(0, 700));
     measurements.noDocumentKind = noDocumentNode.verificationNoDocument.kind;
   }
@@ -2378,7 +2404,21 @@ try {
     }
     if (noDocumentOrg) {
       const v = await verdictOf(noDocumentOrg.id);
-      check("under Evidence a unit with a recorded reason draws as no page could be named, never as unsourced", v && v.key === "noDocument" && /no page could be named/.test(v.text), JSON.stringify(v));
+      // The badge says what was recorded: several kinds name a page that was
+      // read or refused, so "no page could be named" is true of one kind only.
+      const block = noDocumentOrg.verificationNoDocument;
+      const expected = block.kind === "host_refuses_crawler"
+        ? (block.probe && block.probe.verdict === "refused" ? "host refuses the crawler" : "page could not be fetched")
+        : {
+          curated_count_label: "name is a count label",
+          name_too_generic: "name too generic to check",
+          editorial_grouping: "graph's own grouping, no page",
+          covered_by_parent: "parent's page does not name it",
+          no_public_page_known: "no page could be named",
+          not_on_a_gov_host: "site not on .gov or .mil",
+          page_read_does_not_name_it: "page read, name not found",
+        }[block.kind];
+      check("under Evidence a unit with a recorded reason draws as that reason, never as unsourced", v && v.key === "noDocument" && v.text === expected, `${block.kind}: ${JSON.stringify(v)}`);
     }
     if (unsourced) {
       const v = await verdictOf(unsourced.id);
@@ -2398,7 +2438,7 @@ try {
       check("under Pay an unpriced post says no held pay document prints the title, or that one prints it under a filing no rule ties to the post",
         v && v.key === "unpriced" && (unpricedPost.payNoDocument
           ? (unpricedPost.payNoDocument.namedIn && unpricedPost.payNoDocument.namedIn.length ? /a held document prints the title/.test(v.text) : /no held pay document prints the title \(\d+ checked\)/.test(v.text))
-          : /no document names the title/.test(v.text)), JSON.stringify(v));
+          : v.text === "no pay figure"), JSON.stringify(v));
     }
     if (measuredOrg) {
       const v = await verdictOf(measuredOrg.id);
@@ -2455,7 +2495,7 @@ try {
     // within a branch every leaf sits at one radius, and the largest
     // branch's radius is the largest.
     {
-      const leafNodes = allNodes.filter((n) => n.__branch && !(n.children || []).length && String(n.lifecycle || "") !== "superseded");
+      const leafNodes = allNodes.filter((n) => n.__branch && !(n.children || []).length && !replacedIds.has(String(n.id)));
       const leafCountByBranch = new Map();
       for (const leaf of leafNodes) leafCountByBranch.set(leaf.__branch, (leafCountByBranch.get(leaf.__branch) || 0) + 1);
       const sample = leafNodes.filter((_, i) => i % Math.max(1, Math.floor(leafNodes.length / 48)) === 0).slice(0, 48);
@@ -2484,16 +2524,20 @@ try {
     }
     check("Whole reports its own tier", cam && cam.lodLabel === "Whole Government", JSON.stringify(cam));
     check("Whole pulls the camera back past the ordinary floor", cam && cam.targetZoom < 0.28, JSON.stringify(cam));
-    check("Whole draws nearly every node at once", cam && cam.drawn >= allNodes.length * 0.9, `${cam && cam.drawn} drawn of ${allNodes.length}`);
+    const drawnByDefault = allNodes.length - replacedIds.size;
+    check("Whole draws nearly every node at once", cam && cam.drawn >= drawnByDefault * 0.9, `${cam && cam.drawn} drawn of ${drawnByDefault} (${replacedIds.size} replaced or beneath one)`);
     const executive = allNodes.find((n) => n.__depth === 1 && /executive/i.test(String(n.name)) && /branch/i.test(String(n.type)));
     if (executive) {
       let units = 0;
       let posts = 0;
+      let hidden = 0;
       const countWalk = (item) => {
         for (const child of item.children || []) {
           // The Executive's two sectors are captioned as masses of their own.
           if (child.id === "exec-independent" || child.id === "exec-regulatory") continue;
-          if (isPost(child)) posts += 1;
+          // Hidden with replaced units: counted apart, never as a unit or post.
+          if (replacedIds.has(String(child.id))) hidden += 1;
+          else if (isPost(child)) posts += 1;
           else if (!child.synthetic && !/treasury accounting line/i.test(String(child.type || ""))) units += 1;
           countWalk(child);
         }
@@ -2502,6 +2546,7 @@ try {
       const caption = await verdictOf(executive.id);
       const expected = `${units.toLocaleString("en-US")} units · ${posts.toLocaleString("en-US")} posts in this graph`;
       check("the Executive's caption carries this graph's own counts", caption && caption.text.startsWith(expected), `${caption && caption.text} — expected to start with ${expected}`);
+      check("the Executive's caption counts what replaced units hold off the picture", !hidden || (caption && caption.text.includes(`(${hidden.toLocaleString("en-US")} hidden with replaced units)`)), `${caption && caption.text} — expected ${hidden} hidden`);
       measurements.wholeExecutiveCaption = caption && caption.text;
     }
     await page.keyboard.press("Digit1");

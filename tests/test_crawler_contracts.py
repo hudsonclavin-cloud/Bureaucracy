@@ -160,10 +160,30 @@ class FederalRegisterUnitTests(unittest.TestCase):
     def test_fetch_failure_is_logged_not_swallowed(self) -> None:
         with mock.patch.object(federal_register, "request_json", side_effect=URLError("503")):
             with mock.patch("sys.stderr") as stderr:
-                records = federal_register.crawl(pages=1, per_page=5, timeout=3)
-        self.assertEqual(records, [])
+                answer = federal_register.crawl(pages=1, per_page=5, timeout=3)
+        self.assertEqual(answer["records"], [])
+        self.assertEqual(len(answer["partial"]), len(federal_register.SEARCH_TERMS))
         written = "".join(str(call.args[0]) for call in stderr.write.call_args_list)
         self.assertIn("warning: federal register fetch failed", written)
+
+    def test_a_failed_term_is_reported_beside_the_records_the_others_gave(self) -> None:
+        def answer(url, *, params, timeout=30):
+            if params["conditions[term]"] == "bureau":
+                raise URLError("503")
+            if params["page"] > 1:
+                return {"results": []}
+            return {"results": [{"title": "Office of New Notices", "html_url": "https://www.federalregister.gov/d/x"}]}
+
+        with mock.patch.object(federal_register, "request_json", side_effect=answer):
+            with mock.patch("sys.stderr"):
+                found = federal_register.crawl(pages=2, per_page=5, timeout=3)
+        self.assertEqual([record["officeName"] for record in found["records"]], ["Office of New Notices"])
+        self.assertEqual(len(found["partial"]), 1)
+        self.assertIn("term=bureau page=1", found["partial"][0])
+
+    def test_a_crawl_with_no_failed_request_answers_with_the_records_alone(self) -> None:
+        with mock.patch.object(federal_register, "request_json", return_value={"count": 0}):
+            self.assertEqual(federal_register.crawl(pages=1, per_page=5, timeout=3), [])
 
 
 class WikidataContractTests(unittest.TestCase):
