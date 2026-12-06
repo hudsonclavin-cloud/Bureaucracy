@@ -59,7 +59,7 @@ def latest_fwd_aggregate() -> Path:
 
 
 def _relative(path: Path) -> str:
-    return str(path.relative_to(PROJECT_ROOT)) if path.is_relative_to(PROJECT_ROOT) else str(path)
+    return path.relative_to(PROJECT_ROOT).as_posix() if path.is_relative_to(PROJECT_ROOT) else str(path)
 
 
 def _fmt(n: int | float | None) -> str:

@@ -99,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
                    "url": database["url"], "documentSha256": database["sha256"],
                    "fetchedAt": database["fetchedAt"],
                    "derivedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                   "fixture": str(Path(args.fixture).relative_to(PROJECT_ROOT))},
+                   "fixture": Path(args.fixture).relative_to(PROJECT_ROOT).as_posix()},
         "report": {k: v for k, v in stats.items()},
         "nodes": records,
     }

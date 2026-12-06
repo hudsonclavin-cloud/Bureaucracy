@@ -133,7 +133,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"as of {block['asOf']}: {block['counts']}; refused {len(refused)}")
     if args.dry_run:
         return 0
-    args.out.write_text(render(block, refused), encoding="utf-8")
+    args.out.write_bytes(render(block, refused).encode("utf-8"))
     print(f"wrote {args.out.relative_to(PROJECT_ROOT)}")
     return 0
 

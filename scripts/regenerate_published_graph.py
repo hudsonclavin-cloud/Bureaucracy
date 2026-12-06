@@ -40,6 +40,7 @@ from data_pipeline.exporter.build_graph import (  # noqa: E402
     build_graph,
     extract_budget_summary,
     load_existing_graph_payload,
+    UnreadablePublishedGraph,
     walk_tree,
 )
 from data_pipeline.json_io import load_json_file, write_json_file  # noqa: E402
@@ -49,12 +50,16 @@ from data_pipeline.run_pipeline import (  # noqa: E402
     count_tree_nodes,
     usable_budget_total,
 )
+from scripts.export_flat_csv import render as render_flat_csv  # noqa: E402
 from scripts.repair_review_queue import load_published_names, repair as repair_review_queue  # noqa: E402
 from scripts.validate_published_graph import main as run_release_gate  # noqa: E402
 
 
 def load_anchor(anchor_path: Path) -> dict:
-    payload = load_existing_graph_payload(anchor_path)
+    try:
+        payload = load_existing_graph_payload(anchor_path)
+    except UnreadablePublishedGraph as error:
+        raise SystemExit(str(error)) from error
     summary = extract_budget_summary([payload])
     if summary is None or usable_budget_total({"budgetSummary": summary}) is None:
         raise SystemExit(f"No usable Treasury budget summary in {anchor_path}; nothing to anchor the cascade on.")
@@ -116,6 +121,9 @@ def main(argv: list[str]) -> int:
             existing_graph_payload_path=args.anchor,
             enforce_export_gate=True,
         )
+        # The flat CSV is offered beside the graph and moves with it.
+        staged_graph = json.loads(graph_path.read_text(encoding="utf-8"))
+        (staging_dir / "nodes.csv").write_bytes(render_flat_csv(staged_graph).encode("utf-8"))
         write_json_file(audit_path, result.validation.get("audit_report", {}))
         queue_report = None
         if candidate_path.exists():
@@ -145,7 +153,7 @@ def _finish(args, result, anchor, staging_dir: Path, output_dir: Path, stats_pat
     def relative(path: Path) -> str:
         # Paths in a committed file are for a reader, not this machine.
         try:
-            return str(Path(path).resolve().relative_to(PROJECT_ROOT))
+            return Path(path).resolve().relative_to(PROJECT_ROOT).as_posix()
         except ValueError:
             return str(path)
     node_count = count_tree_nodes(result.graph)

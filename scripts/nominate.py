@@ -506,7 +506,7 @@ def cmd_record(args):
     # One file per agent run: N agents in parallel never touch the same file,
     # and two branches of this repository merge without a conflict.
     path = LEDGER_DIR / f"{args.kind}-{re.sub(r'[^A-Za-z0-9_.-]', '-', args.run)}.jsonl"
-    with path.open("a", encoding="utf-8") as handle:
+    with path.open("a", encoding="utf-8", newline="\n") as handle:
         for record in validated:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
     print(f"recorded {len(validated)} nodes -> {path.relative_to(PROJECT_ROOT)}")
@@ -678,8 +678,8 @@ def cmd_promote(args):
     if args.dry_run:
         print("\n  --dry-run: nothing written")
         return 0
-    SITES.write_text(json.dumps(sites, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    PROVENANCE.write_text(json.dumps(provenance, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    SITES.write_bytes((json.dumps(sites, indent=1, ensure_ascii=False) + "\n").encode("utf-8"))
+    PROVENANCE.write_bytes((json.dumps(provenance, indent=1, ensure_ascii=False) + "\n").encode("utf-8"))
     print(f"\n  wrote {SITES.relative_to(PROJECT_ROOT)} and {PROVENANCE.relative_to(PROJECT_ROOT)}")
     print("  next: python scripts/verify_base_graph.py   (needs the .gov hosts reachable)")
     return 0

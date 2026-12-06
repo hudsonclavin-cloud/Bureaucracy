@@ -112,6 +112,14 @@ class RegistryTests(unittest.TestCase):
                 self.assertNotIn(fr.ROOT_FIELD, node)
         self.assertEqual(gate.source_registry_violations(self.graph, gate.label), [])
 
+    def test_the_gate_knows_the_same_ways_of_fetching(self):
+        self.assertEqual(gate.SOURCE_REGISTRY_FETCH_KINDS, fr.FETCH_KINDS)
+        census = next(r for r in self.registry["sources"] if r["id"] == "federal_register_signatures")
+        self.assertEqual(census["fetch"]["kind"], "new_census_by_hand")
+        no_address = {**census, "fetch": {**census["fetch"], "url": ""}}
+        self.assertIn("fetch needs an https URL", fr.validate_row(no_address))
+        self.assertIn("fetch url", gate._sr_validate_row(no_address, fr.FIXTURES))
+
     def test_the_gate_mirror_equals_the_module(self):
         for as_of in (self.as_of, date(2026, 12, 1), date(2027, 6, 1), date(2028, 1, 1)):
             with self.subTest(as_of=as_of):

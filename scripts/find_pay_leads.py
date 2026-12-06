@@ -333,7 +333,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         print(text[:3000])
         return 0
-    args.out.write_text(text, encoding="utf-8")
+    args.out.write_bytes(text.encode("utf-8"))
     print(f"wrote {args.out}")
     return 0
 

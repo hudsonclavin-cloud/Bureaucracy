@@ -659,6 +659,9 @@ class _GateHarness(unittest.TestCase):
         self.base = self.tmp / "base.json"
         self.base.write_text(json.dumps(BASE), encoding="utf-8")
         self.out = self.tmp / "plum_current_evidence.json"
+        # Cached from the real export now, so a run of this file alone does not
+        # fill the cache from the small fixture below.
+        gate.pay_no_document_universes()
         gate._PLUM_CURRENT_CACHE.clear()
         self._fixture_before = gate.PLUM_CURRENT_FIXTURE
         gate.PLUM_CURRENT_FIXTURE = self.csv

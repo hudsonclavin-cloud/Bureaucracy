@@ -74,7 +74,7 @@ def published_nodes():
 
 class FixtureIntegrityTests(unittest.TestCase):
     def test_the_package_matches_its_fetch_record(self):
-        meta = json.loads(DEFAULT_PACKAGE.with_suffix(DEFAULT_PACKAGE.suffix + ".meta.json").read_text())
+        meta = json.loads(DEFAULT_PACKAGE.with_suffix(DEFAULT_PACKAGE.suffix + ".meta.json").read_text(encoding="utf-8"))
         self.assertEqual(hashlib.sha256(DEFAULT_PACKAGE.read_bytes()).hexdigest(), meta["sha256"])
         self.assertTrue(str(meta["url"]).startswith("https://www.govinfo.gov/"))
         self.assertEqual(meta["status"], 200)
@@ -85,7 +85,7 @@ class FixtureIntegrityTests(unittest.TestCase):
             body = bytearray(DEFAULT_PACKAGE.read_bytes())
             body[-64] ^= 0xFF
             copy_path.write_bytes(bytes(body))
-            meta = DEFAULT_PACKAGE.with_suffix(DEFAULT_PACKAGE.suffix + ".meta.json").read_text()
+            meta = DEFAULT_PACKAGE.with_suffix(DEFAULT_PACKAGE.suffix + ".meta.json").read_text(encoding="utf-8")
             (Path(tmp) / (DEFAULT_PACKAGE.name + ".meta.json")).write_text(meta)
             with self.assertRaises(ValueError):
                 load_database(copy_path)

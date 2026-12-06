@@ -5,8 +5,17 @@ import shutil
 import unittest
 import uuid
 from pathlib import Path
+from unittest import mock
 
-from data_pipeline.run_pipeline import format_pipeline_summary, run_pipeline
+from data_pipeline.crawler import federal_register
+from data_pipeline.run_pipeline import (
+    DEFAULT_OUTPUT_DIR,
+    carry_unanswered_candidates,
+    format_pipeline_summary,
+    repo_path,
+    run_pipeline,
+)
+from scripts.export_flat_csv import render as render_flat_csv
 
 
 BASE_GRAPH = {
@@ -102,6 +111,116 @@ class RunPipelineTests(unittest.TestCase):
             self.assertTrue(any(child["id"] == "department-of-energy-office-of-grid-deployment" for child in department["children"]))
             self.assertIn("verification_breakdown", stats)
             self.assertFalse(stats["all_fetch_stages_failed"])
+            # The flat CSV is rewritten with the graph: a stale one beside a new
+            # graph is what the publish gate refuses.
+            self.assertEqual((tmp_path / "nodes.csv").read_bytes(), render_flat_csv(graph).encode("utf-8"))
+        finally:
+            shutil.rmtree(tmp_path, ignore_errors=True)
+
+    def test_the_committed_statistics_name_outputs_relative_to_the_repository(self) -> None:
+        """pipeline_stats.json is committed and served: an absolute path in it
+        publishes the machine's user folder."""
+        self.assertEqual(repo_path(DEFAULT_OUTPUT_DIR / "graph.json"), "output/graph.json")
+        elsewhere = Path(__file__).resolve().parent / ".tmp" / "graph.json"
+        self.assertEqual(repo_path(elsewhere), str(elsewhere))
+
+    def _gated_run(self, tmp_path: Path, gate) -> tuple[dict, dict[str, Path]]:
+        base_graph_path = tmp_path / "base.json"
+        base_graph_path.write_text(json.dumps(BASE_GRAPH), encoding="utf-8")
+        paths = {name: tmp_path / f"{name}.json" for name in ("graph", "candidate_nodes", "expanded_nodes", "expanded_edges")}
+        for path in paths.values():
+            path.write_text('{"sentinel": true}', encoding="utf-8")
+        stats = run_pipeline(
+            base_graph_path=base_graph_path,
+            candidate_output_path=paths["candidate_nodes"],
+            graph_output_path=paths["graph"],
+            nodes_output_path=paths["expanded_nodes"],
+            edges_output_path=paths["expanded_edges"],
+            validity_report_output_path=tmp_path / "node_validity_report.json",
+            stats_output_path=tmp_path / "pipeline_stats.json",
+            enforce_export_gate=False,
+            direct_payload_fetchers=[lambda: {"nodes": [{"id": "contractor-acme", "name": "Acme", "type": "Corporation"}], "edges": []}],
+            discovery_fetchers={},
+            release_gate=gate,
+        )
+        return stats, paths
+
+    def _assert_served_files_untouched(self, tmp_path: Path, paths: dict[str, Path]) -> None:
+        for path in paths.values():
+            self.assertEqual(path.read_text(encoding="utf-8"), '{"sentinel": true}', path.name)
+        # Neither existed before the run, so neither may be left behind.
+        self.assertFalse((tmp_path / "graph.min.json").exists())
+        self.assertFalse((tmp_path / "nodes.csv").exists())
+
+    def test_a_build_the_release_gate_refuses_leaves_the_served_files_as_they_were(self) -> None:
+        tmp_path = TEST_TMP_ROOT / f"run-pipeline-{uuid.uuid4().hex}"
+        tmp_path.mkdir(parents=True, exist_ok=True)
+        try:
+            judged = []
+
+            def refuse(graph_path: Path) -> int:
+                # The gate holds the graph and the flat CSV together, so both
+                # must already be the new build's when it reads them.
+                graph = json.loads(graph_path.read_text(encoding="utf-8"))
+                judged.append((graph.get("id"), (tmp_path / "nodes.csv").is_file()))
+                return 1
+
+            stats, paths = self._gated_run(tmp_path, refuse)
+            self.assertEqual(judged, [("root", True)], "the gate judges the graph that was built, not the old one")
+            self.assertTrue(stats["publication_blocked"])
+            self.assertEqual(stats["stage_results"]["release_gate"], "error")
+            self.assertTrue(any(error.startswith("release_gate:") for error in stats["stage_errors"]))
+            saved = json.loads((tmp_path / "pipeline_stats.json").read_text(encoding="utf-8"))
+            self.assertEqual((saved["mode"], saved["published_artifacts"]), ("blocked_run", "unchanged"))
+            self._assert_served_files_untouched(tmp_path, paths)
+        finally:
+            shutil.rmtree(tmp_path, ignore_errors=True)
+
+    def test_a_release_gate_that_raises_also_restores_the_served_files(self) -> None:
+        tmp_path = TEST_TMP_ROOT / f"run-pipeline-{uuid.uuid4().hex}"
+        tmp_path.mkdir(parents=True, exist_ok=True)
+        try:
+            def crash(graph_path: Path) -> int:
+                raise RuntimeError("the gate could not run")
+
+            (tmp_path / "pipeline_stats.json").write_bytes(
+                json.dumps({"mode": "offline_regeneration", "publication_blocked": False}).encode("utf-8")
+            )
+            with self.assertRaises(RuntimeError):
+                self._gated_run(tmp_path, crash)
+            # The run record must not go on describing the previous success.
+            saved = json.loads((tmp_path / "pipeline_stats.json").read_text(encoding="utf-8"))
+            self.assertEqual((saved["mode"], saved["publication_blocked"]), ("blocked_run", True))
+            self.assertEqual(saved["stage_results"]["after_build"], "error")
+            self.assertTrue(any("RuntimeError: the gate could not run" in error for error in saved["stage_errors"]))
+            self.assertEqual(saved["previous_run"]["mode"], "offline_regeneration")
+            self._assert_served_files_untouched(
+                tmp_path, {name: tmp_path / f"{name}.json" for name in ("graph", "candidate_nodes", "expanded_nodes", "expanded_edges")}
+            )
+        finally:
+            shutil.rmtree(tmp_path, ignore_errors=True)
+
+    def test_a_build_the_release_gate_passes_is_published(self) -> None:
+        tmp_path = TEST_TMP_ROOT / f"run-pipeline-{uuid.uuid4().hex}"
+        tmp_path.mkdir(parents=True, exist_ok=True)
+        try:
+            stats, paths = self._gated_run(tmp_path, lambda graph_path: 0)
+            self.assertFalse(stats.get("publication_blocked"))
+            self.assertEqual(json.loads(paths["graph"].read_text(encoding="utf-8"))["id"], "root")
+            self.assertTrue((tmp_path / "nodes.csv").is_file())
+        finally:
+            shutil.rmtree(tmp_path, ignore_errors=True)
+
+    def test_the_served_graph_is_held_to_the_publish_gate_and_a_scratch_build_is_not(self) -> None:
+        tmp_path = TEST_TMP_ROOT / f"run-pipeline-{uuid.uuid4().hex}"
+        tmp_path.mkdir(parents=True, exist_ok=True)
+        try:
+            with mock.patch("data_pipeline.run_pipeline.run_release_gate", return_value=0) as gate:
+                self._gated_run(tmp_path, None)
+                gate.assert_not_called()
+                with mock.patch("data_pipeline.run_pipeline.DEFAULT_GRAPH_OUTPUT", tmp_path / "graph.json"):
+                    self._gated_run(tmp_path, None)
+                gate.assert_called_once()
         finally:
             shutil.rmtree(tmp_path, ignore_errors=True)
 
@@ -164,6 +283,124 @@ class RunPipelineTests(unittest.TestCase):
             self.assertIn("ALL FETCH STAGES FAILED", summary)
         finally:
             shutil.rmtree(tmp_path, ignore_errors=True)
+
+    def test_a_source_that_returned_nothing_keeps_its_queued_candidates(self) -> None:
+        tmp_path = TEST_TMP_ROOT / f"run-pipeline-{uuid.uuid4().hex}"
+        tmp_path.mkdir(parents=True, exist_ok=True)
+        try:
+            base_graph_path = tmp_path / "base.json"
+            base_graph_path.write_text(json.dumps(BASE_GRAPH), encoding="utf-8")
+            queue_path = tmp_path / "candidate_nodes.json"
+            old = {"id": "candidate-old", "name": "Office of Old Notices", "discoveryMethod": "federal_register_listing_scan"}
+            queue_path.write_text(json.dumps([old]), encoding="utf-8")
+
+            def run(federal_register: list) -> list[str]:
+                run_pipeline(
+                    base_graph_path=base_graph_path,
+                    candidate_output_path=queue_path,
+                    graph_output_path=tmp_path / "graph.json",
+                    nodes_output_path=tmp_path / "expanded_nodes.json",
+                    edges_output_path=tmp_path / "expanded_edges.json",
+                    validity_report_output_path=tmp_path / "node_validity_report.json",
+                    stats_output_path=tmp_path / "pipeline_stats.json",
+                    enforce_export_gate=False,
+                    direct_payload_fetchers=[lambda: {"nodes": [{"id": "contractor-acme", "name": "Acme", "type": "Corporation"}], "edges": []}],
+                    discovery_fetchers={"federal_register_records": lambda: federal_register},
+                )
+                return [record["name"] for record in json.loads(queue_path.read_text(encoding="utf-8"))]
+
+            self.assertEqual(run([]), ["Office of Old Notices"])
+            fresh = {"officeName": "Office of New Notices", "departmentName": "Department of Energy",
+                     "sourceUrl": "https://www.federalregister.gov/d/example"}
+            self.assertEqual(run([fresh]), ["Office of New Notices"])
+        finally:
+            shutil.rmtree(tmp_path, ignore_errors=True)
+
+    def test_one_failed_federal_register_term_keeps_the_queued_notices(self) -> None:
+        tmp_path = TEST_TMP_ROOT / f"run-pipeline-{uuid.uuid4().hex}"
+        tmp_path.mkdir(parents=True, exist_ok=True)
+        try:
+            base_graph_path = tmp_path / "base.json"
+            base_graph_path.write_text(json.dumps(BASE_GRAPH), encoding="utf-8")
+            queue_path = tmp_path / "candidate_nodes.json"
+            old = {"id": "candidate-old", "name": "Office of Old Notices", "discoveryMethod": "federal_register_listing_scan"}
+            queue_path.write_text(json.dumps([old]), encoding="utf-8")
+
+            def answer(url, *, params, timeout=30):
+                if params["conditions[term]"] != "office":
+                    raise OSError("connection reset")
+                if params["page"] > 1:
+                    return {"results": []}
+                return {"results": [{"title": "Office of New Notices", "html_url": "https://www.federalregister.gov/d/example",
+                                     "agencies": [{"name": "Department of Energy"}]}]}
+
+            with mock.patch.object(federal_register, "request_json", side_effect=answer), mock.patch("sys.stderr"):
+                stats = run_pipeline(
+                    base_graph_path=base_graph_path,
+                    candidate_output_path=queue_path,
+                    graph_output_path=tmp_path / "graph.json",
+                    nodes_output_path=tmp_path / "expanded_nodes.json",
+                    edges_output_path=tmp_path / "expanded_edges.json",
+                    validity_report_output_path=tmp_path / "node_validity_report.json",
+                    stats_output_path=tmp_path / "pipeline_stats.json",
+                    enforce_export_gate=False,
+                    direct_payload_fetchers=[lambda: {"nodes": [{"id": "contractor-acme", "name": "Acme", "type": "Corporation"}], "edges": []}],
+                    discovery_fetchers={"federal_register_records": lambda: federal_register.crawl(pages=2, per_page=5, timeout=1)},
+                )
+            names = [record["name"] for record in json.loads(queue_path.read_text(encoding="utf-8"))]
+            self.assertIn("Office of Old Notices", names)
+            self.assertIn("Office of New Notices", names)
+            self.assertEqual(stats["stage_results"]["federal_register_records"], "partial")
+            self.assertTrue(any(w.startswith("federal_register_records: partial") for w in stats["stage_warnings"]), stats["stage_warnings"])
+        finally:
+            shutil.rmtree(tmp_path, ignore_errors=True)
+
+    def test_a_blocked_run_record_names_no_path_on_this_machine(self) -> None:
+        """An unreadable previous graph is reported by its full path, and the
+        record that carries the message is committed and served."""
+        tmp_path = TEST_TMP_ROOT / f"run-pipeline-{uuid.uuid4().hex}"
+        tmp_path.mkdir(parents=True, exist_ok=True)
+        try:
+            base_graph_path = tmp_path / "base.json"
+            base_graph_path.write_text(json.dumps(BASE_GRAPH), encoding="utf-8")
+            (tmp_path / "graph.json").write_bytes(b"<<<<<<< ours\n{}\n=======\n{}\n>>>>>>> theirs\n")
+            with self.assertRaises(ValueError):
+                run_pipeline(
+                    base_graph_path=base_graph_path,
+                    candidate_output_path=tmp_path / "candidate_nodes.json",
+                    graph_output_path=tmp_path / "graph.json",
+                    nodes_output_path=tmp_path / "expanded_nodes.json",
+                    edges_output_path=tmp_path / "expanded_edges.json",
+                    validity_report_output_path=tmp_path / "node_validity_report.json",
+                    stats_output_path=tmp_path / "pipeline_stats.json",
+                    enforce_export_gate=False,
+                    direct_payload_fetchers=[lambda: {"nodes": [{"id": "contractor-acme", "name": "Acme", "type": "Corporation"}], "edges": []}],
+                    discovery_fetchers={},
+                )
+            errors = json.loads((tmp_path / "pipeline_stats.json").read_text(encoding="utf-8"))["stage_errors"]
+            self.assertTrue(any("graph.json exists but cannot be read" in error for error in errors), errors)
+            for error in errors:
+                for machine in (str(Path(__file__).resolve().parents[1]), str(Path.home())):
+                    for form in (machine, machine.replace("\\", "/"), machine.replace("\\", "\\\\")):
+                        self.assertNotIn(form, error)
+        finally:
+            shutil.rmtree(tmp_path, ignore_errors=True)
+
+    def test_only_a_source_that_answered_in_full_replaces_its_queued_records(self) -> None:
+        previous = [
+            {"id": "fr-old", "discoveryMethod": "federal_register_listing_scan"},
+            {"id": "dir-old", "discoveryMethod": "official_directory_leadership_scan"},
+            {"id": "wd-old", "discoveryMethod": "wikidata_government_entity_scan"},
+            {"id": "now-published", "discoveryMethod": "wikidata_government_entity_scan"},
+            {"id": "unknown-method", "discoveryMethod": "leadership_template_expansion"},
+        ]
+        kept = carry_unanswered_candidates(
+            [{"id": "fr-new"}], previous,
+            stage_results={"federal_register_records": "data", "official_directory_records": "partial",
+                           "wikidata_records": "error"},
+            published_ids={"now-published"},
+        )
+        self.assertEqual([record["id"] for record in kept], ["fr-new", "dir-old", "wd-old"])
 
     def test_run_pipeline_silent_empty_fetches_preserve_outputs(self) -> None:
         # The real crawlers swallow network errors and return empty results

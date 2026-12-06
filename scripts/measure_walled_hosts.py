@@ -19,7 +19,7 @@ ROOT = __import__("pathlib").Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from data_pipeline.verification.evidence import parse_page
 UA = "bureaucracy-data-pipeline/1.0 (+https://github.com/hudsonclavin-cloud/Bureaucracy)"
-ev = json.load(open(ROOT / "data/verification/evidence.json"))["nodes"]
+ev = json.load(open(ROOT / "data/verification/evidence.json", encoding="utf-8"))["nodes"]
 hosts = {}
 for nid, r in ev.items():
     for f in r.get("failures") or []:
@@ -58,5 +58,5 @@ for i, (h, urls) in enumerate(sorted(hosts.items(), key=lambda kv: -len(kv[1])))
     out.append(rec)
     print(f"[{i+1}/{len(hosts)}] {h:26s} robots={rs} page={ps} chars={rec.get('content_chars','-')}", flush=True)
     time.sleep(3)
-json.dump(out, open(sys.argv[1], "w"), indent=1)
+json.dump(out, open(sys.argv[1], "w", encoding="utf-8", newline="\n"), indent=1)
 print("WROTE", sys.argv[1])

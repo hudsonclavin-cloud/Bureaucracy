@@ -105,7 +105,7 @@ class DocumentTests(unittest.TestCase):
                 original = page.read_text(encoding="utf-8")
                 page.write_text(original.replace(old, "REMOVED"), encoding="utf-8")
                 meta = page.with_name(page.name + ".meta.json")
-                data = json.loads(meta.read_text())
+                data = json.loads(meta.read_text(encoding="utf-8"))
                 data["sha256"] = hashlib.sha256(page.read_bytes()).hexdigest()
                 meta.write_text(json.dumps(data))
                 with self.subTest(old), self.assertRaises(fwd.Unreadable):

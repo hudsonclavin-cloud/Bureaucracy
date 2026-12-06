@@ -45,7 +45,7 @@ READ_TIMEOUT = 300
 
 def shown(path: Path) -> str:
     try:
-        return str(path.relative_to(PROJECT_ROOT))
+        return path.relative_to(PROJECT_ROOT).as_posix()
     except ValueError:
         return str(path)
 
@@ -162,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
         "sha256": hashlib.sha256(body).hexdigest(), "error": None,
         "derived": True, "derived_from": {"url": url, "bytes": aggregate["bytes"], "sha256": aggregate["sha256"]},
     }
-    target.with_name(target.name + ".meta.json").write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
+    target.with_name(target.name + ".meta.json").write_bytes((json.dumps(meta, indent=1) + "\n").encode("utf-8"))
     print(f"streamed {aggregate['bytes']:,} bytes, {aggregate['records']:,} records, {len(aggregate['rows'])} rows, "
           f"stream sha256 {aggregate['sha256']}\nwrote {shown(target)}")
     return 0

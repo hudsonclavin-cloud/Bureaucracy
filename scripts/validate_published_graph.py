@@ -2619,6 +2619,41 @@ USASPENDING_NAME_ALIASES = {
 }
 
 
+def document_key(url):
+    """The document a URL names. Mirrors normalize_nodes.document_key, stdlib only."""
+    key = re.sub(r"#(?![!/]).*$", "", url, count=1)
+    key = re.sub(r"^http:", "https:", key, count=1, flags=re.IGNORECASE)
+    return re.sub(r"/+(?=\?|$)", "", key, count=1)
+
+
+def repeated_page_violations(node, label):
+    """No node scores higher than its distinct documents support.
+
+    The ceiling is the pipeline's own scale (0.4 for a first document, +0.3 for
+    an official site, +0.2 for Wikidata, +0.1 each further one up to 0.3) over
+    the DISTINCT documents in sourceUrls. A score below it is fine (an
+    alias-only match is held at partial); a score above it, or "verified"
+    below 0.8, counts a page twice.
+    """
+    urls = node.get("sourceUrls")
+    urls = [u.strip() for u in urls if isinstance(u, str) and u.strip()] if isinstance(urls, list) else []
+    if not urls:
+        return []
+    types = node.get("sourceTypes") or []
+    documents = len({document_key(u) for u in urls})
+    ceiling = min(1.0, 0.4 + (0.3 if "official_site" in types else 0.0)
+                  + (0.2 if "wikidata" in types else 0.0) + min(0.3, 0.1 * (documents - 1)))
+    try:
+        score = float(node.get("confidenceScore") or 0.0)
+    except (TypeError, ValueError):
+        return ["{} has an unreadable confidenceScore".format(label)]
+    if score > ceiling + 0.005:
+        return ["{} scores {:.2f} but its {} distinct document(s) support {:.2f}".format(label, score, documents, ceiling)]
+    if node.get("verificationStatus") == "verified" and ceiling < 0.8 - 0.005:
+        return ["{} says verified but its {} distinct document(s) support {:.2f}".format(label, documents, ceiling)]
+    return []
+
+
 def usaspending_violations(node, block, today, label):
     """Everything that must be true of a File A gross-outlays block.
 
@@ -2672,6 +2707,12 @@ def usaspending_violations(node, block, today, label):
             continue
         if when > today_date:
             say("File A block {} {!r} is in the future".format(field, block.get(field)))
+    # The year-to-date figure runs to a date inside its own year. A list for a
+    # closed year can be read later; that later day is retrievedAt, never this.
+    year = block.get("fiscalYear")
+    as_of = str(block.get("periodAsOf") or "")[:10]
+    if isinstance(year, int) and as_of and not "{}-10-01".format(year - 1) <= as_of <= "{}-09-30".format(year):
+        say("File A block says FY{} runs to {!r}, a date outside that fiscal year".format(year, as_of))
     url = str(block.get("url") or "")
     if not url.startswith("https://api.usaspending.gov/"):
         say("File A block cites {!r}, not api.usaspending.gov".format(url))
@@ -10835,7 +10876,7 @@ SOURCE_REGISTRY_FIXTURES = PROJECT_ROOT / "tests" / "fixtures"
 SOURCE_REGISTRY_PERIOD_MONTHS = {"period_end_monthly": 1, "period_end_quarterly": 3, "period_end_semiannual": 6, "period_end_annual": 12}
 SOURCE_REGISTRY_CADENCES = tuple(SOURCE_REGISTRY_PERIOD_MONTHS) + ("effective_annual", "fixed_month_day", "on_republication", "closed_record")
 SOURCE_REGISTRY_COPY_KINDS = ("graph_root", "graph_field_max", "stated", "fixture_meta", "fixture_meta_oldest")
-SOURCE_REGISTRY_FETCH_KINDS = ("api_latest_statement", "fixed_url", "refetch_each_fixture_url", "url_changes_each_period", "closed_record")
+SOURCE_REGISTRY_FETCH_KINDS = ("api_latest_statement", "fixed_url", "refetch_each_fixture_url", "url_changes_each_period", "new_census_by_hand", "closed_record")
 SOURCE_REGISTRY_STATUSES = ("current", "newer_edition_expected", "overdue", "recheck_due", "closed_record", "copy_date_unknown")
 SOURCE_REGISTRY_ROW_KEYS = ("id", "label", "publisher", "cadence", "copy", "fixtures", "fetch", "graphFields", "note", "perNodeDate")
 SOURCE_REGISTRY_ENTRY_KEYS = ("id", "label", "publisher", "cadence", "copy", "expected", "statusAtBuild", "lastReadAfterExpected", "graphFields", "fixtureCount", "fetch", "note", "perNodeDate")
@@ -10957,7 +10998,7 @@ def _sr_metas(fixtures, root=SOURCE_REGISTRY_FIXTURES):
             except (OSError, ValueError):
                 continue
             if isinstance(meta, dict) and meta.get("sha256"):
-                out.append({"path": str(path.relative_to(root)), "fetchedAt": str(meta.get("fetched_at") or ""),
+                out.append({"path": path.relative_to(root).as_posix(), "fetchedAt": str(meta.get("fetched_at") or ""),
                             "url": str(meta.get("url") or ""), "sha256": str(meta.get("sha256") or "")})
     return out
 
@@ -10998,7 +11039,7 @@ def _sr_validate_row(row, root=SOURCE_REGISTRY_FIXTURES):
     fetch = row.get("fetch") or {}
     if str(fetch.get("kind")) not in SOURCE_REGISTRY_FETCH_KINDS:
         problems.append("fetch kind")
-    if fetch.get("kind") in ("api_latest_statement", "fixed_url", "url_changes_each_period") and not str(fetch.get("url") or "").startswith("https://"):
+    if fetch.get("kind") in ("api_latest_statement", "fixed_url", "url_changes_each_period", "new_census_by_hand") and not str(fetch.get("url") or "").startswith("https://"):
         problems.append("fetch url")
     if fetch.get("kind") != "closed_record" and not isinstance(fetch.get("contentCheck"), dict):
         problems.append("contentCheck")
@@ -11457,9 +11498,15 @@ def flat_csv_violations(graph, graph_path, label):
         if (row.get("payroll_employees"), row.get("payroll_period")) != (
                 str(payroll_block.get("employees")) if isinstance(payroll_block.get("employees"), int) else "", str(payroll_block.get("period") or "")):
             out.append("{}: {} payroll count or period is not the node's".format(FLAT_CSV_FILENAME, node_id))
+        for column in FLAT_CSV_COLUMNS:
+            if column.endswith("_url") and row.get(column) and not row[column].startswith(("https://", "http://")):
+                out.append("{}: {} {} {!r} is not a URL".format(FLAT_CSV_FILENAME, node_id, column, row[column]))
+        if row.get("verification_url") and row["verification_url"] not in (node.get("evidenceUrls") or []):
+            out.append("{}: {} verification_url is not one of the node's evidence URLs".format(FLAT_CSV_FILENAME, node_id))
         if row.get("pay_field") and not isinstance(node.get(row["pay_field"]), dict):
             out.append("{}: {} names a pay field {} the node does not carry".format(FLAT_CSV_FILENAME, node_id, row["pay_field"]))
-        if row.get("pay_amount_usd") and row.get("pay_field") and "{:.2f}".format(float(node[row["pay_field"]].get("amount") or 0)) != row["pay_amount_usd"]:
+        block = node.get(row.get("pay_field") or "")
+        if row.get("pay_amount_usd") and (not isinstance(block, dict) or "{:.2f}".format(float(block.get("amount") or 0)) != row["pay_amount_usd"]):
             out.append("{}: {} pay_amount_usd is not the block's".format(FLAT_CSV_FILENAME, node_id))
     for node_id in set(nodes) - seen:
         out.append("{}: the node {} has no row".format(FLAT_CSV_FILENAME, node_id))
@@ -11623,6 +11670,12 @@ def main(argv):
         elif urls and count == 0:
             disagreements.append("{} has {} sourceUrls but sourceCount 0".format(label(node), len(urls)))
     gate.check("sourceCount agrees with sourceUrls", disagreements)
+
+    # 7b. A confidence score counts each page once.
+    gate.check(
+        "a confidence score counts each page once",
+        [violation for node in nodes for violation in repeated_page_violations(node, label(node))],
+    )
 
     # 8. Duplicate ids.
     id_counts = Counter(str(n.get("id") or "") for n in nodes)

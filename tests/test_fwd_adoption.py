@@ -519,7 +519,7 @@ class DocumentCorruptionTests(unittest.TestCase):
                     gate.fwd_headcount_documents()
                 # a re-digested aggregate whose rows no longer sum to the stream's count is refused on that ground
                 meta = aggregate.with_name(aggregate.name + ".meta.json")
-                data = json.loads(meta.read_text())
+                data = json.loads(meta.read_text(encoding="utf-8"))
                 data["sha256"] = hashlib.sha256(aggregate.read_bytes()).hexdigest()
                 meta.write_text(json.dumps(data))
                 with self.assertRaises(ValueError):

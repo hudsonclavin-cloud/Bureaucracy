@@ -1,5 +1,5 @@
 import * as THREE from "https://unpkg.com/three@0.160.1/build/three.module.js";
-import { createLodManager } from "./lodManager.js?v=20261103a";
+import { createLodManager } from "./lodManager.js?v=20261206a";
 
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const CAMERA_DISTANCE = 280;
@@ -77,7 +77,6 @@ const WHOLE_NODE_SCALE = 1.5;
 // tree is wider than that, so the Whole lens may pull back further.
 const MIN_ZOOM = 0.28;
 const WHOLE_MIN_ZOOM = 0.07;
-const LENS_INK = "#2E3542";
 // Evidence: verificationStatus, with the two states ui.js already tells
 // apart from a bare "unverified" — never checked at all, and a host that
 // refused the crawler (verificationUnread).
@@ -92,22 +91,28 @@ const EVIDENCE_COLORS = {
 };
 // Pay: the kind of claim the panel would head the post's figure with, in
 // the order ui.js's PAY_STAND_IN_ORDER reads them. A unit has no salary and
-// is drawn as context.
+// takes the grey Money gives a node with no figure (the dark ink it was
+// could not be told from the background); an unpriced post takes its own
+// hue so the two stay apart. The key in ui.js carries the same hexes.
 const PAY_COLORS = {
   office: "#EDD27E",
   incumbency: "#D4B25A",
   range: "#A8893F",
   notFederal: "#7A8A99",
-  unpriced: "#5A5E66",
-  unit: LENS_INK,
+  unpriced: "#9A6F7C",
+  unit: "#5E636E",
 };
 // Money: cost_status. An estimate takes a colour only when the reader has
 // ticked "Also show estimated shares", the same opt-in the panel uses.
+// "none" is a dark neutral grey, with no gold in it: the dark ink it was
+// could not be told from the background, so a node with no figure looked
+// like a node that was not there, and the lighter grey that replaced it
+// outshone a dimmed figure beside it. The key in ui.js carries the same hex.
 const MONEY_COLORS = {
   measured: "#EDD27E",
   receipts: "#8AA0B0",
   estimate: "#8C7A44",
-  none: LENS_INK,
+  none: "#5E636E",
 };
 const MIN_CLUSTER_DISTANCE = 6;
 const REPULSION = -60;
@@ -126,8 +131,11 @@ const FLY_TURN_MULTIPLIER = 3;
 const FLY_MOVE_SPEED = 120;
 const FLY_LOOK_DISTANCE = 42;
 const FLY_PITCH_LIMIT = Math.PI / 2.15;
+// Fly speeds are world units per SECOND, so a 144Hz screen and a slow phone
+// travel at the same pace; the damping is what is kept per 1/60s.
 const FLY_DAMPING = 0.85;
 const FLY_MAX_SPEED = 160;
+const FLY_ACCELERATION = 8;
 const MIN_ZOOM_NODE_SCALE = 0.35;
 const ORBIT_CAMERA_LERP = 0.08;
 const DENSITY_BUCKET_BUFFER = 1;
@@ -332,6 +340,13 @@ export function createGovernmentGraph({
     lens: "structure",
     showEstimateFigures: false,
     wholeLayoutApplied: false,
+    // The camera as it was before the Whole lens moved it, to put back.
+    wholeReturn: null,
+    // The selected node while it is still moving, so the focus goes with it.
+    follow: null,
+    // The subtree the last "Expand All Below" frame was fitted to.
+    framed: null,
+    lastTouchAt: 0,
     lastInteractionAt: 0,
     edgeBatch: null,
     allNodes: new Set(),
@@ -339,6 +354,8 @@ export function createGovernmentGraph({
     visibleNodes: new Set(),
     visibleNodeCount: 0,
     drawnNodeCount: 0,
+    // Something drawn sits deeper than the tier's limit (an exemption).
+    drawnDeeper: false,
     screenSpaceBuckets: new Map(),
     activeClusters: [],
     clusterMap: new Map(),
@@ -388,6 +405,8 @@ export function createGovernmentGraph({
     showSupersededNodes: false,
     showCandidateNodes: false,
     candidateNodes: [],
+    // The zoom the Whole lens's last framing needed, or null.
+    wholeFitZoom: null,
     keyState: {
       KeyW: false,
       KeyA: false,
@@ -399,10 +418,12 @@ export function createGovernmentGraph({
   };
 
   function notifyCounts() {
+    state.reportedMaxVisibleDepth = state.maxVisibleDepth;
     onCountsChange({
       visibleNodeCount: state.visibleNodeCount,
       drawnNodeCount: state.drawnNodeCount,
       totalNodeCount: state.totalNodeCount,
+      candidateNodeCount: state.candidateNodeCount,
       maxDataDepth: state.maxDataDepth,
       maxVisibleDepth: state.maxVisibleDepth,
       manualDepthFilter: state.manualDepthFilter,
@@ -412,6 +433,7 @@ export function createGovernmentGraph({
       lodLabel: state.lod.label,
       cameraDistance: state.lod.cameraDistance,
       densityHiddenNodeCount: state.lod.densityHiddenNodeCount || 0,
+      drawnDeeper: state.drawnDeeper,
       showUnverifiedNodes: state.showUnverifiedNodes,
       showSupersededNodes: state.showSupersededNodes,
       showCandidateNodes: state.showCandidateNodes,
@@ -575,33 +597,76 @@ export function createGovernmentGraph({
     return min !== null && max !== null && max > 0 ? { min, max } : null;
   }
 
-  // Evidence: one of six words. "notFound" is the checked-and-failed state
-  // (a date and no source), "unread" the host that refused the crawler, and
+  // Two stored URLs that differ only in their #anchor, a trailing slash or
+  // http/https are one document, and a badge counts it once. The same function
+  // as js/ui.js and js/atlas.js.
+  function documentKey(url) {
+    return String(url).replace(/#(?![!/]).*$/, "").replace(/^http:/i, "https:").replace(/\/+(?=\?|$)/, "");
+  }
+
+  // What a queued page that went unread is called, by what was recorded. Only
+  // one kind is a host refusing this crawler.
+  const UNREAD_BADGES = {
+    host_refuses_crawler: "host refuses the crawler",
+    robots_unreachable: "robots.txt unreachable",
+    page_not_found: "queued page answered 404",
+    page_below_readable_floor: "page had no readable text",
+    site_failing: "host answered a server error",
+    network_error: "host could not be reached",
+  };
+
+  // Why no page confirms a unit, by what was recorded. Several kinds name a
+  // page that was read or refused, so none of those says no page was named.
+  const NO_DOCUMENT_BADGES = {
+    curated_count_label: "name is a count label",
+    name_too_generic: "name too generic to check",
+    editorial_grouping: "graph's own grouping, no page",
+    covered_by_parent: "parent's page does not name it",
+    no_public_page_known: "no page could be named",
+    not_on_a_gov_host: "site not on .gov or .mil",
+    page_read_does_not_name_it: "page read, name not found",
+  };
+
+  function noDocumentBadge(block) {
+    const kind = String(block?.kind || "");
+    if (kind === "host_refuses_crawler") {
+      return block.probe && block.probe.verdict === "refused" ? "host refuses the crawler" : "page could not be fetched";
+    }
+    return NO_DOCUMENT_BADGES[kind] || "not confirmed, reason recorded";
+  }
+
+  // Evidence: one verdict. "notFound" is the checked-and-failed state (a date
+  // and no source), "unread" a queued page that could not be read, and
   // "unsourced" that nothing was ever checked — ui.js's isNeverChecked.
   function evidenceVerdict(data) {
     if (isTreasuryLineData(data)) {
       return { key: "treasuryLine", text: "the statement's own line" };
     }
-    const sources = Number(data?.sourceCount || (Array.isArray(data?.sourceUrls) ? data.sourceUrls.length : 0));
+    const urls = Array.isArray(data?.sourceUrls) ? data.sourceUrls : [];
+    const linked = urls.filter((url) => /^https?:/i.test(String(url)));
+    const sources = linked.length ? new Set(linked.map(documentKey)).size : Number(data?.sourceCount || urls.length);
+    const counted = `${sources} official ${sources === 1 ? "source" : "sources"}`;
     const status = String(data?.verificationStatus || "").toLowerCase();
     if (sources > 0 && status === "verified") {
-      return { key: "verified", text: `verified · ${sources} official ${sources === 1 ? "source" : "sources"}` };
+      // The build's grade counts stored URLs; where they are one document the
+      // badge says so rather than letting "verified" stand on it.
+      return { key: "verified", text: sources === 1 && linked.length > 1 ? "graded verified on one document" : `verified · ${counted}` };
     }
     if (sources > 0 && status === "partial") {
-      return { key: "partial", text: "partial · one official source" };
+      return { key: "partial", text: `partial · ${counted}` };
     }
-    if (data?.verificationUnread) {
-      return { key: "unread", text: "host refuses the crawler" };
+    if (data?.verificationUnread && !data.verificationMethod) {
+      return { key: "unread", text: UNREAD_BADGES[String(data.verificationUnread.kind || "")] || "queued page could not be read" };
     }
     if (sources === 0 && data?.lastVerified) {
       return { key: "notFound", text: "checked, not found" };
     }
-    // No page was ever queued, and the record says why: the name is this
-    // graph's own count label or grouping, the site is off every .gov host,
-    // or the only host that would carry it refuses the crawler. A checked
-    // negative above outranks it: a document was read.
-    if (data?.verificationNoDocument) {
-      return { key: "noDocument", text: "no page could be named" };
+    // No page is queued for it, and the record says why: the name is this
+    // graph's own count label or grouping, a page was read and does not carry
+    // it, the site is off every .gov host, or a page could not be fetched. A
+    // checked negative above outranks it.
+    if (data?.verificationNoDocument && !data.verificationMethod) {
+      return { key: "noDocument", text: noDocumentBadge(data.verificationNoDocument) };
     }
     if (sources > 0) {
       return { key: "partial", text: "source recorded, unverified" };
@@ -652,7 +717,7 @@ export function createGovernmentGraph({
       const checked = Number(blank.documentsChecked);
       return { key: "unpriced", text: `no held pay document prints the title${Number.isFinite(checked) && checked > 0 ? ` (${checked} checked)` : ""}` };
     }
-    return { key: "unpriced", text: "no document names the title" };
+    return { key: "unpriced", text: "no pay figure" };
   }
 
   // Money: cost_status, read as the panel reads it. An estimate is a
@@ -718,13 +783,15 @@ export function createGovernmentGraph({
   const wholeCaptionCache = new Map();
 
   function wholeCaption(data) {
-    const id = `${data?.id || ""}:${state.showEstimateFigures ? 1 : 0}`;
+    const id = `${data?.id || ""}:${state.showEstimateFigures ? 1 : 0}:${state.showSupersededNodes ? 1 : 0}`;
     if (wholeCaptionCache.has(id)) {
       return wholeCaptionCache.get(id);
     }
     let units = 0;
     let posts = 0;
     let sectorsApart = 0;
+    // Counted apart: what the replaced-units box is holding off the picture.
+    let withheld = 0;
     const walk = (node) => {
       for (const child of node.children || []) {
         // A sector captioned on its own is not counted again in its
@@ -733,7 +800,9 @@ export function createGovernmentGraph({
           sectorsApart += 1;
           continue;
         }
-        if (isPostData(child)) {
+        if (isHiddenAsReplaced(child)) {
+          withheld += 1;
+        } else if (isPostData(child)) {
           posts += 1;
         } else if (!isTreasuryLineData(child)) {
           units += 1;
@@ -742,7 +811,7 @@ export function createGovernmentGraph({
       }
     };
     walk(data || {});
-    const parts = [`${units.toLocaleString("en-US")} units · ${posts.toLocaleString("en-US")} posts in this graph${sectorsApart ? `, its ${sectorsApart} sectors captioned apart` : ""}`];
+    const parts = [`${units.toLocaleString("en-US")} units · ${posts.toLocaleString("en-US")} posts in this graph${sectorsApart ? `, its ${sectorsApart} sectors captioned apart` : ""}${withheld ? ` (${withheld.toLocaleString("en-US")} hidden with replaced units)` : ""}`];
     const money = moneyVerdict(data || {});
     if (money.key === "measured") {
       parts.push(`${formatDollars(money.amount)} measured`);
@@ -870,10 +939,30 @@ export function createGovernmentGraph({
     if (next === state.lens) {
       return;
     }
-    if (state.lens === "whole" && next !== "whole") {
+    if (next === "whole") {
+      // frameWhole pulls the camera far past the ordinary floor, where the
+      // other lenses draw next to nothing, so remember where the reader was.
+      state.wholeReturn = {
+        zoom: state.targetZoom,
+        focus: state.camFocusTarget.clone(),
+        rotX: state.targetRotX,
+        rotY: state.targetRotY,
+        selected: state.selectedNode,
+        // Still flying to the selection: the focus above is a half-way
+        // point, so the way back resumes the flight instead.
+        following: Boolean(state.follow) || Boolean(state.selectedNode?.animating),
+      };
+    }
+    state.framed = null;
+    state.wholeFitZoom = null;
+    const leavingWhole = state.lens === "whole";
+    if (leavingWhole) {
       restoreWholeLayout();
     }
     state.lens = next;
+    if (leavingWhole) {
+      restoreCameraAfterWhole();
+    }
     // The far plane sits at 3,000 units, inside the distance the Whole
     // lens's zoom floor allows; pushed out while that lens is on, so the
     // far side of the tree is drawn rather than clipped.
@@ -913,7 +1002,8 @@ export function createGovernmentGraph({
     if (!state.rootObj) {
       return;
     }
-    const visibleChildren = (nodeObj) => (nodeObj.childObjs || []).filter((child) => child.visible);
+    // What is hidden as replaced gets no patch, or the sphere had a hole in it.
+    const visibleChildren = (nodeObj) => (nodeObj.childObjs || []).filter((child) => child.visible && !isHiddenAsReplaced(child.data));
     const leaves = new Map();
     let maxInternalDepth = 1;
     const countLeaves = (nodeObj) => {
@@ -1031,6 +1121,27 @@ export function createGovernmentGraph({
     state.forceFullRenderRefresh = true;
   }
 
+  // Put the camera back where the Whole lens found it. A node chosen on the
+  // sphere is followed instead, into the layout the other lenses draw.
+  function restoreCameraAfterWhole() {
+    const saved = state.wholeReturn;
+    state.wholeReturn = null;
+    if (!saved || state.flyMode) {
+      return;
+    }
+    state.targetRotX = saved.rotX;
+    // The sphere turns on its own; unwind to the old heading the short way.
+    const turn = saved.rotY - state.rotY;
+    state.targetRotY = state.rotY + Math.atan2(Math.sin(turn), Math.cos(turn));
+    state.targetZoom = saved.zoom;
+    state.camFocusTarget.copy(saved.focus);
+    const selected = state.selectedNode;
+    if (selected && !selected.isCluster && (selected !== saved.selected || saved.following)) {
+      state.targetZoom = Math.max(saved.zoom, zoomForDepth(selected.depth));
+      followSelection(selected);
+    }
+  }
+
   // Frame everything loaded: the Whole lens's camera, called by ui.js once
   // the expansion it asked for has finished. The sphere is laid out first,
   // so the frame fits the sphere and not the cones it replaces.
@@ -1040,6 +1151,7 @@ export function createGovernmentGraph({
     }
     if (state.lens === "whole") {
       applyWholeLayout();
+      state.follow = null;
       state.camFocusTarget.set(0, 0, 0);
       state.lastInteractionAt = 0;
     }
@@ -1054,6 +1166,9 @@ export function createGovernmentGraph({
     const { width, height, usable } = stageGeometry();
     const points = [];
     for (const nodeObj of state.visibleNodes) {
+      if (isHiddenAsReplaced(nodeObj.data)) {
+        continue;
+      }
       points.push(nodeObj.targetPos && nodeObj.targetPos.lengthSq() > 0 ? nodeObj.targetPos : nodeObj.pos);
     }
     if (points.length < 2) {
@@ -1072,7 +1187,9 @@ export function createGovernmentGraph({
     const verticalFit = (reach * 1.35) / Math.max(Math.tan(halfFov), 0.05);
     const horizontalFit = (reach * 1.35) / Math.max(Math.tan(halfFov) * aspect * (usable / width), 0.05);
     const fitDistance = Math.max(verticalFit, horizontalFit);
-    state.targetZoom = THREE.MathUtils.clamp(CAMERA_DISTANCE / Math.max(fitDistance, 1), minZoom(), 10);
+    const fitZoom = CAMERA_DISTANCE / Math.max(fitDistance, 1);
+    state.wholeFitZoom = fitZoom;
+    state.targetZoom = THREE.MathUtils.clamp(fitZoom, minZoom(), 10);
     state.renderDirty = true;
   }
 
@@ -1106,15 +1223,34 @@ export function createGovernmentGraph({
     return "#6fcf97";
   }
 
+  // A unit the government has replaced, or something filed under one
+  // (registerDataNode marks the latter). Drawing a replaced unit's posts with
+  // no parent showed them as part of the government as it stands, so both go
+  // with the one box. Nothing is claimed about the post itself.
+  function isHiddenAsReplaced(data) {
+    return !state.showSupersededNodes
+      && (String(data?.lifecycle || "") === "superseded" || Boolean(data?.__replacedAbove));
+  }
+
+  // The children a count or a frame may include.
+  function shownChildCount(data) {
+    return (data?.children || []).filter((child) => !isHiddenAsReplaced(child)).length;
+  }
+
+  function shownDescendantCount(data) {
+    const all = Math.max(0, (data?.__meta?.subtreeCount || 1) - 1);
+    return state.showSupersededNodes ? all : Math.max(0, all - (data?.__meta?.replacedBelow || 0));
+  }
+
   function shouldDisplayNodeByVerification(data) {
     if (data?.isCandidate) {
       return state.showCandidateNodes;
     }
-    // A unit the government has replaced. The data is never deleted — the node
-    // keeps its id, its description and every source anybody earned for it —
-    // but the default view is the government as it stands, so it is drawn only
-    // when the reader asks for replaced units.
-    if (String(data?.lifecycle || "") === "superseded" && !state.showSupersededNodes) {
+    // The data is never deleted — a replaced node keeps its id, its
+    // description and every source anybody earned for it — but the default
+    // view is the government as it stands, so it is drawn only when the
+    // reader asks for replaced units.
+    if (isHiddenAsReplaced(data)) {
       return false;
     }
     if (state.showUnverifiedNodes) {
@@ -1223,8 +1359,27 @@ export function createGovernmentGraph({
     }
   }
 
+  // Greedy word wrap for a canvas line; a word too long for a line is left to
+  // fillText's own maxWidth.
+  function wrapCanvasText(context, text, maxWidth, maxLines) {
+    const lines = [];
+    let line = "";
+    for (const word of String(text).split(" ")) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && lines.length < maxLines - 1 && context.measureText(next).width > maxWidth) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = next;
+      }
+    }
+    lines.push(line);
+    return lines;
+  }
+
   function drawTextBadge(label, title, subtitle, color, options = {}) {
-    if (label.text === title && label.subtext === subtitle && label.hue === color) {
+    const layout = options.wrap ? "wrap" : "";
+    if (label.text === title && label.subtext === subtitle && label.hue === color && label.layout === layout) {
       return;
     }
 
@@ -1243,15 +1398,26 @@ export function createGovernmentGraph({
     context.textAlign = "center";
     context.fillStyle = options.titleColor || "#EDE6D8";
     context.font = options.titleFont || "600 32px 'Playfair Display', Georgia, serif";
-    context.fillText(title, canvas.width / 2, 66, canvas.width - 44);
+    const maxWidth = canvas.width - 44;
+    // Wrapped: a long name takes two lines and the line beneath it two or
+    // three, rather than being squeezed into one.
+    const titleLines = options.wrap ? wrapCanvasText(context, title, maxWidth, 2) : [title];
+    const twoLineTitle = titleLines.length > 1;
+    titleLines.forEach((line, i) => {
+      context.fillText(line, canvas.width / 2, options.wrap ? (twoLineTitle ? 42 + i * 34 : 52) : 66, maxWidth);
+    });
     context.fillStyle = options.subtitleColor || color;
     context.font = options.subtitleFont || "500 22px 'IBM Plex Mono', Menlo, monospace";
-    context.fillText(subtitle, canvas.width / 2, 108, canvas.width - 44);
+    const subtitleLines = options.wrap ? wrapCanvasText(context, subtitle, maxWidth, twoLineTitle ? 2 : 3) : [subtitle];
+    subtitleLines.forEach((line, i) => {
+      context.fillText(line, canvas.width / 2, options.wrap ? (twoLineTitle ? 111 : 85) + i * 28 : 108, maxWidth);
+    });
 
     texture.needsUpdate = true;
     label.text = title;
     label.subtext = subtitle;
     label.hue = color;
+    label.layout = layout;
   }
 
   function drawClusterLabel(label, title, subtitle, color) {
@@ -1259,13 +1425,15 @@ export function createGovernmentGraph({
   }
 
   function drawHaloLabel(label, title, subtitle, color) {
+    const whole = state.lens === "whole";
     drawTextBadge(label, title, subtitle, color, {
       fillStyle: "rgba(13, 18, 26, 0.82)",
       strokeStyle: `${color}99`,
       lineWidth: 2,
-      titleFont: "600 34px 'Playfair Display', Georgia, serif",
-      subtitleFont: "500 22px 'IBM Plex Mono', Menlo, monospace",
+      titleFont: `600 ${whole ? 38 : 34}px 'Playfair Display', Georgia, serif`,
+      subtitleFont: `500 ${whole ? 24 : 22}px 'IBM Plex Mono', Menlo, monospace`,
       subtitleColor: "#B8AE9A",
+      wrap: whole,
     });
   }
 
@@ -1293,25 +1461,41 @@ export function createGovernmentGraph({
   // words, and a figure is written only with the claim it is ("· statute",
   // "· estimate", "a range, not a rate"), the same labels the panel heads it
   // with, so the badge can never claim more than the panel does.
+  // Drawn only with the replaced-units box ticked, and still marked there: a
+  // badge never lets a replaced unit, or what is filed under one, read as
+  // current.
+  function replacedMark(data) {
+    if (String(data?.lifecycle || "") === "superseded") {
+      return "replaced · ";
+    }
+    return data?.__replacedAbove ? "under a replaced unit · " : "";
+  }
+
   function broodSubtitle(childObj) {
     const data = childObj.data || {};
+    // A candidate's type is the crawler's guess; the badge does not repeat it.
+    if (data.isCandidate) {
+      return "unreviewed candidate";
+    }
+    const mark = replacedMark(data);
     const verdict = state.lens === "whole" ? null : lensVerdict(data);
     if (verdict) {
-      return verdict.text;
+      return mark + verdict.text;
     }
     const type = String(data.type || "");
-    const beneath = Array.isArray(data.children) ? data.children.length : 0;
+    const beneath = shownChildCount(data);
     if (beneath > 0) {
-      return `${type} · ${beneath.toLocaleString()} beneath`;
+      return `${mark}${type} · ${beneath.toLocaleString()} beneath`;
     }
-    return type || "Unit";
+    return mark + (type || "Unit");
   }
 
   // Name badges for the selected node's own children, and for the selected
   // node where no halo already names it. Pressing Expand is a request to see
   // the children; until this they were drawn as unlabelled dots, so a reader
   // saw a fan of edges ending in nothing they could name. Bounded to one
-  // brood, never a subtree, the bound the LOD exemption already uses.
+  // brood, never a subtree, the bound the LOD exemption already uses. A node
+  // with no brood on the stage keeps its parent and siblings named instead.
   function updateBroodLabels(protectedIds = getProtectedNodeIds()) {
     const selected = state.selectedNode;
     const candidates = [];
@@ -1319,24 +1503,34 @@ export function createGovernmentGraph({
     // Under Whole the captions at the centre of each mass are the labels;
     // a selection's brood badges would pile up in the sphere's middle.
     if (selected && !selected.isCluster && selected.renderVisible && !selected.clustered && state.lens !== "whole") {
-      if (!state.lod.haloNodeIds?.has(selected.data?.id)) {
+      // A halo names the node only while halos are drawn: the branches are
+      // halo ids at every tier, so a selected branch had no name at all.
+      if (!lodManager.shouldRenderHalo(selected, state.lod)) {
         subjects.push({ nodeObj: selected, priority: 1_200_000 });
       }
+      const onStage = (nodeObj) => nodeObj.renderVisible && !nodeObj.clustered && !nodeObj.culled;
+      let broodDrawn = false;
       for (const childObj of selected.childObjs || []) {
-        if (!childObj.renderVisible || childObj.clustered || childObj.culled) {
+        if (!onStage(childObj)) {
           continue;
         }
-        // Under Whole a branch's halo already names it, with the caption
-        // this lens exists for; a brood badge on top would cover it.
-        if (state.lens === "whole" && state.lod.haloNodeIds?.has(childObj.data?.id)) {
-          continue;
-        }
+        broodDrawn = true;
         // Units before posts, the order the panel's own list uses, so the
         // overlap pass keeps the children that carry structure — except
         // under the Pay lens, whose question is about the posts.
         const isPost = /position|role|office holder/i.test(String(childObj.data?.type || ""));
         const leads = state.lens === "pay" ? isPost : !isPost;
         subjects.push({ nodeObj: childObj, priority: 400_000 + (leads ? 50_000 : 0) + (protectedIds.has(childObj.data?.id) ? 100_000 : 0) });
+      }
+      // A post, or a unit not opened yet, has no brood to name. Keep the
+      // neighbourhood it sits in labelled instead of blanking every badge.
+      if (!broodDrawn && selected.parent) {
+        for (const other of [selected.parent, ...(selected.parent.childObjs || [])]) {
+          if (other === selected || !onStage(other) || lodManager.shouldRenderHalo(other, state.lod)) {
+            continue;
+          }
+          subjects.push({ nodeObj: other, priority: other === selected.parent ? 350_000 : 300_000 });
+        }
       }
     }
     subjects.sort((a, b) => b.priority - a.priority);
@@ -1346,7 +1540,8 @@ export function createGovernmentGraph({
       const { nodeObj, priority } = shown[i];
       const label = state.broodLabels[i];
       const color = lensColorHex(nodeObj.data) || getNodeColor(nodeObj.data);
-      drawBroodLabel(label, nodeObj.data.name, nodeObj === selected ? "selected" : broodSubtitle(nodeObj), color);
+      drawBroodLabel(label, nodeObj.data.name, nodeObj === selected ? `${replacedMark(nodeObj.data)}selected` : broodSubtitle(nodeObj), color);
+      label.target = nodeObj;
       label.sprite.visible = true;
       label.sprite.position.copy(nodeObj.pos);
       const labelScale = getLabelDistanceScale(label.sprite.position);
@@ -1373,7 +1568,7 @@ export function createGovernmentGraph({
     // The loaded count is in the key: a slot assigned after the last pass
     // carries the mesh's default white until this runs again, and an
     // expansion under a lens was drawing its new nodes uncoloured.
-    const key = `${state.lens}:${state.showEstimateFigures ? 1 : 0}:${state.allNodes.size}:${selected ? `${selected.data.id}:${(selected.childObjs || []).length}` : ""}`;
+    const key = `${state.lens}:${state.showEstimateFigures ? 1 : 0}:${state.allNodes.size}:${selected ? `${selected.data.id}:${(selected.childObjs || []).length}` : ""}:${state.framed ? `${state.framed.root.data.id}:${state.framed.nodes.size}` : ""}`;
     if (key === state.focusKey) {
       return;
     }
@@ -1388,6 +1583,14 @@ export function createGovernmentGraph({
       for (const childObj of selected.childObjs || []) {
         focus.add(childObj.data.id);
       }
+      // A subtree just expanded and framed is the subject, not the context —
+      // while its head is selected. A later pick inside it is the subject
+      // then, and the rest dims as it would anywhere else.
+      if (state.framed && selected === state.framed.root) {
+        for (const heldObj of state.framed.nodes) {
+          focus.add(heldObj.data.id);
+        }
+      }
     }
     state.focusIds = focus;
     state.highlightVersion += 1;
@@ -1396,7 +1599,11 @@ export function createGovernmentGraph({
         continue;
       }
       // Under Whole nothing is context: the reader asked to see all of it.
-      const tint = state.lens === "whole" || focus.size === 0 || focus.has(nodeObj.data.id) ? FOCUS_FULL : FOCUS_DIM;
+      // Under Money a node with no figure, and under Pay a unit, is already
+      // faint, and dimming it again put it below what can be seen.
+      const alreadyFaint = (state.lens === "money" && moneyVerdict(nodeObj.data).key === "none")
+        || (state.lens === "pay" && payVerdict(nodeObj.data).key === "unit");
+      const tint = state.lens === "whole" || alreadyFaint || focus.size === 0 || focus.has(nodeObj.data.id) ? FOCUS_FULL : FOCUS_DIM;
       const hex = lensColorHex(nodeObj.data);
       if (hex) {
         // The verdict's colour, dimmed outside the focus the same way the
@@ -1417,6 +1624,19 @@ export function createGovernmentGraph({
     return THREE.MathUtils.clamp(distance * 0.006, 0.5, state.lens === "whole" ? 14 : 4);
   }
 
+  // A Whole caption keeps one size on SCREEN, whatever distance the sphere
+  // was framed from: scaled in world units it came out about 100px wide, its
+  // second line a few pixels high.
+  function sizeWholeCaption(sprite) {
+    const canvasWidth = renderer.domElement.clientWidth || window.innerWidth;
+    const widthPx = THREE.MathUtils.clamp(canvasWidth * 0.17, 190, 240);
+    const unit = worldUnitsToPixels(sprite.position, 1, 1).width;
+    if (unit > 0) {
+      const widthWorld = widthPx / unit;
+      sprite.scale.set(widthWorld, widthWorld * (160 / 512), 1);
+    }
+  }
+
   function hashString(input) {
     let hash = 2166136261;
     for (let i = 0; i < input.length; i += 1) {
@@ -1427,7 +1647,9 @@ export function createGovernmentGraph({
   }
 
   function minZoom() {
-    return state.lens === "whole" ? WHOLE_MIN_ZOOM : MIN_ZOOM;
+    // A narrow screen needs to stand further back than the ordinary Whole
+    // floor to hold the sphere across: at 390px it was wider than the screen.
+    return state.lens === "whole" ? Math.min(WHOLE_MIN_ZOOM, state.wholeFitZoom || WHOLE_MIN_ZOOM) : MIN_ZOOM;
   }
 
   function nodeRadiusForDepth(depth) {
@@ -1804,6 +2026,7 @@ export function createGovernmentGraph({
   // pure slide of the picture and changes nothing about the view's angle.
   const stageShiftVector = new THREE.Vector3();
   const cameraRightVector = new THREE.Vector3();
+  const cameraUpVector = new THREE.Vector3();
 
   // The distance at which a sphere of this reach fits both the vertical
   // field and the stage's uncovered width — whichever is tighter.
@@ -1859,24 +2082,46 @@ export function createGovernmentGraph({
       if (!candidate.sprite.visible) {
         continue;
       }
-      const bounds = measureLabelBounds(candidate.sprite, candidate.priority);
+      let bounds = measureLabelBounds(candidate.sprite, candidate.priority);
       let blocked = false;
       if (candidate.context && broodBounds && labelBoundsIntersect(bounds, broodBounds)) {
         blocked = true;
       }
-      for (const chromeBounds of chrome) {
-        if (blocked) break;
-        if (labelBoundsIntersect(bounds, chromeBounds)) {
-          blocked = true;
-          break;
+      // A Whole caption running past the side of the stage slides back in.
+      if (candidate.nudge && candidate.sprite.visible) {
+        const stage = stageGeometry();
+        let slide = 0;
+        if (bounds.right > stage.right - 4) {
+          slide = stage.right - 4 - bounds.right;
+        } else if (bounds.left < stage.left + 4) {
+          slide = stage.left + 4 - bounds.left;
+        }
+        const unit = worldUnitsToPixels(candidate.sprite.position, 1, 1).width;
+        if (slide && unit > 0) {
+          cameraRightVector.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+          candidate.sprite.position.addScaledVector(cameraRightVector, slide / unit);
+          bounds = { ...bounds, left: bounds.left + slide, right: bounds.right + slide };
         }
       }
+      const collides = (box) => chrome.some((other) => labelBoundsIntersect(box, other)) || accepted.some((other) => labelBoundsIntersect(box, other));
       if (!blocked) {
-        for (const acceptedBounds of accepted) {
-          if (labelBoundsIntersect(bounds, acceptedBounds)) {
-            blocked = true;
-            break;
+        blocked = collides(bounds);
+      }
+      if (blocked && candidate.nudge && candidate.sprite.visible) {
+        const step = bounds.bottom - bounds.top + 4;
+        for (const offset of [1, -1, 2, -2, 3, -3]) {
+          const moved = { ...bounds, top: bounds.top + offset * step, bottom: bounds.bottom + offset * step };
+          if (collides(moved)) {
+            continue;
           }
+          const unit = worldUnitsToPixels(candidate.sprite.position, 1, 1).height;
+          if (unit > 0) {
+            cameraUpVector.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+            candidate.sprite.position.addScaledVector(cameraUpVector, (-offset * step) / unit);
+            bounds = moved;
+            blocked = false;
+          }
+          break;
         }
       }
       candidate.sprite.visible = !blocked;
@@ -1884,6 +2129,33 @@ export function createGovernmentGraph({
         accepted.push(bounds);
       }
     }
+  }
+
+  // The name badge under the pointer, as the node (or group) it names. The
+  // badges are drawn over everything, so the one under the pointer is what is
+  // being pointed at; the overlap pass leaves at most one at any point.
+  function pickLabel(clientX, clientY) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    const pointerX = clientX - rect.left;
+    const pointerY = clientY - rect.top;
+    for (const label of [...state.broodLabels, ...state.haloLabels, ...state.clusterLabels]) {
+      if (!label.sprite.visible || !label.target) {
+        continue;
+      }
+      const target = label.target;
+      if (target.isCluster ? !state.activeClusters.includes(target) : !state.allNodes.has(target)) {
+        continue;
+      }
+      const screen = projectWorldToScreen(label.sprite.position);
+      if (screen.z < -1 || screen.z > 1) {
+        continue;
+      }
+      const size = worldUnitsToPixels(label.sprite.position, label.sprite.scale.x, label.sprite.scale.y);
+      if (Math.abs(pointerX - screen.x) <= size.width * 0.49 && Math.abs(pointerY - screen.y) <= size.height * 0.45) {
+        return target;
+      }
+    }
+    return null;
   }
 
   function getClusterCollapseDistance(nodeObj) {
@@ -1962,8 +2234,11 @@ export function createGovernmentGraph({
     state.renderDirty = true;
   }
 
-  function registerDataNode(node, parentId = null, depth = 0, path = []) {
+  function registerDataNode(node, parentId = null, depth = 0, path = [], replacedAbove = null) {
     const nextPath = [...path, node.name];
+    const isReplaced = String(node.lifecycle || "") === "superseded";
+    // The nearest ancestor the government has replaced, or null.
+    node.__replacedAbove = replacedAbove;
     node.parent = parentId;
     node.depth = depth;
     state.dataMap.set(node.id, node);
@@ -1980,16 +2255,21 @@ export function createGovernmentGraph({
       sourceCount: Number(node.sourceCount || (Array.isArray(node.sourceUrls) ? node.sourceUrls.length : 0)),
       lastVerified: node.lastVerified || null,
       isCandidate: Boolean(node.isCandidate),
+      // "unit" is itself replaced; "beneath" is filed under one that is.
+      replaced: isReplaced ? "unit" : replacedAbove ? "beneath" : "",
       pathStr: path.join(" › "),
     });
 
     let subtreeCount = 1;
     let subtreeDepth = depth;
+    // How many strictly beneath are replaced or beneath a replaced unit.
+    let replacedBelow = 0;
     const children = node.children || [];
     for (const child of children) {
-      const childMeta = registerDataNode(child, node.id, depth + 1, nextPath);
+      const childMeta = registerDataNode(child, node.id, depth + 1, nextPath, isReplaced ? node : replacedAbove);
       subtreeCount += childMeta.subtreeCount;
       subtreeDepth = Math.max(subtreeDepth, childMeta.maxDepth);
+      replacedBelow += childMeta.replacedCount;
     }
 
     node.__meta = {
@@ -1997,8 +2277,10 @@ export function createGovernmentGraph({
       subtreeCount,
       maxDepth: subtreeDepth,
       childCount: children.length,
+      replacedBelow,
     };
-    return { subtreeCount, maxDepth: subtreeDepth };
+    const replacedCount = isReplaced || replacedAbove ? subtreeCount : replacedBelow;
+    return { subtreeCount, maxDepth: subtreeDepth, replacedCount };
   }
 
   function registerCandidateNode(node) {
@@ -2017,7 +2299,7 @@ export function createGovernmentGraph({
       color: node.color,
       verificationStatus: "candidate",
       isCandidate: true,
-      pathStr: node.possibleParent ? `Candidate › ${node.possibleParent}` : "Candidate",
+      pathStr: node.possibleParent ? `Candidate · parent guessed: ${node.possibleParent}` : "Candidate",
     });
     node.__meta = {
       depth,
@@ -2306,9 +2588,12 @@ export function createGovernmentGraph({
     // the focus. Nodes beyond it are untouched.
     const focusDistance = Math.max(camera.position.distanceTo(state.camFocus), 1);
     const nearFactor = Math.min(1, cameraDistance / focusDistance);
+    // A framed subtree is looked at from far off, where the tier's scale
+    // draws a node a pixel or two across; keep what was asked for visible.
+    const heldScale = state.framed?.nodes.has(nodeObj) ? Math.max(zoomScale, 0.7) : zoomScale;
     const finalScale = (state.lens === "whole"
       ? WHOLE_NODE_SCALE * THREE.MathUtils.clamp(cameraDistance / 1400, 0.3, 1) * scaleMultiplier
-      : scaleMultiplier * zoomScale) * nearFactor;
+      : scaleMultiplier * heldScale) * nearFactor;
     if (nodeObj === state.rootObj) {
       rootCore.visible = nodeObj.visible !== false;
       rootCore.position.copy(nodeObj.pos);
@@ -2393,6 +2678,10 @@ export function createGovernmentGraph({
         edge.color.set(lensHex || getNodeColor(edge.to.data)).lerp(whiteColor, 0.1);
       } else if (state.lens !== "whole" && !(state.focusIds.has(edge.from.data.id) && state.focusIds.has(edge.to.data.id))) {
         edge.color.lerp(inkColor, 0.62);
+      } else if (state.framed?.nodes.has(edge.from) && state.framed.nodes.has(edge.to)) {
+        // Deeper edges of a framed subtree: hundreds of them, so quieter than
+        // the first generation's.
+        edge.color.lerp(inkColor, 0.5);
       }
     }
     if (state.highlightedPathEdgeSlots.has(edge.slot)) {
@@ -2449,10 +2738,15 @@ export function createGovernmentGraph({
     // Hierarchy edges keep the strict "<" on the parent side (the parent sits
     // one level above the child); relationship endpoints are arbitrary, so
     // both may legitimately sit at the max visible depth.
+    // A framed subtree is drawn past the tier's depth, so its edges are too:
+    // without them it was a field of unconnected dots.
+    const heldEdge = edge.type === "hierarchy" && state.manualDepthFilter >= MAX_DEPTH
+      && Boolean(state.framed?.nodes.has(edge.from)) && state.framed.nodes.has(edge.to);
     const depthAllowed =
-      edge.type === "relationship"
+      heldEdge ||
+      (edge.type === "relationship"
         ? edge.from.depth <= state.maxVisibleDepth && edge.to.depth <= state.maxVisibleDepth
-        : edge.from.depth < state.maxVisibleDepth && edge.to.depth <= state.maxVisibleDepth;
+        : edge.from.depth < state.maxVisibleDepth && edge.to.depth <= state.maxVisibleDepth);
     const show =
       zoomAllowed &&
       edge.from.renderVisible &&
@@ -2873,6 +3167,19 @@ export function createGovernmentGraph({
     parentObj.expanded = false;
     parentObj.expanding = false;
     parentObj.readerOpened = false;
+    // A hold must not outlive what it held: collapsing the framed node (or
+    // above it) ends it, collapsing beneath it drops the removed nodes.
+    if (state.framed) {
+      if (isDescendantOf(state.framed.root, parentObj)) {
+        state.framed = null;
+      } else {
+        for (const heldObj of state.framed.nodes) {
+          if (!state.allNodes.has(heldObj)) {
+            state.framed.nodes.delete(heldObj);
+          }
+        }
+      }
+    }
     state.renderDirty = true;
     notifyCounts();
   }
@@ -3017,6 +3324,40 @@ export function createGovernmentGraph({
     setSelectedNode(sourceNode);
   }
 
+  // Where a node is going: an expansion animates it out of its parent for
+  // 700ms, and until then `pos` is somewhere it is only passing through.
+  function restingPosition(nodeObj) {
+    return nodeObj.animating && nodeObj.targetPos ? nodeObj.targetPos : nodeObj.pos;
+  }
+
+  // A node being flown to may still be moving: the expansion animates it and
+  // the web forces drift it afterwards, so a focus point copied once was
+  // where the node had been, and a search result or a #node= link landed on
+  // empty space. The focus goes with it until it rests.
+  function followSelection(nodeObj) {
+    state.follow = { nodeObj, until: performance.now() + 6000, stillFrames: 0, last: nodeObj.pos.clone() };
+    state.camFocusTarget.copy(nodeObj.pos);
+  }
+
+  function updateFollow() {
+    const follow = state.follow;
+    if (!follow) {
+      return;
+    }
+    const { nodeObj, last } = follow;
+    if (state.flyMode || nodeObj !== state.selectedNode || !state.allNodes.has(nodeObj) || performance.now() > follow.until) {
+      state.follow = null;
+      return;
+    }
+    const moved = nodeObj.animating || last.distanceToSquared(nodeObj.pos) > 0.000001;
+    state.camFocusTarget.copy(nodeObj.pos);
+    last.copy(nodeObj.pos);
+    follow.stillFrames = moved ? 0 : follow.stillFrames + 1;
+    if (follow.stillFrames > 30) {
+      state.follow = null;
+    }
+  }
+
   function setSelectedNode(nodeObj) {
     if (!nodeObj) {
       return;
@@ -3024,10 +3365,16 @@ export function createGovernmentGraph({
 
     state.selectedNode = nodeObj;
     state.lastUserDrillAt = performance.now();
+    if (state.framed && !isDescendantOf(nodeObj, state.framed.root)) {
+      state.framed = null;
+    }
+    state.follow = null;
     if (state.flyMode) {
-      setFlyLookAt(nodeObj.pos);
-    } else {
+      setFlyLookAt(restingPosition(nodeObj));
+    } else if (nodeObj.isCluster) {
       state.camFocusTarget.copy(nodeObj.pos);
+    } else {
+      followSelection(nodeObj);
     }
     state.renderDirty = true;
     updateSelectionHalo();
@@ -3067,7 +3414,7 @@ export function createGovernmentGraph({
     }
     state.lastUserDrillAt = performance.now();
     if (state.flyMode) {
-      const focusPoint = nodeObj.pos;
+      const focusPoint = restingPosition(nodeObj);
       const backward = getForwardFromAngles(state.flyYaw, state.flyPitch, tempVecA).multiplyScalar(-Math.max(22, nodeObj.radius ? nodeObj.radius * 5 : 28));
       state.flyPosition.copy(focusPoint).add(backward);
       setFlyLookAt(focusPoint);
@@ -3079,11 +3426,11 @@ export function createGovernmentGraph({
     // a hundred units out and every one of them outside the frame — the
     // inspector listed fifteen sub-units and the picture showed fifteen
     // edges leaving it. The children are what a reader selected it to see.
-    if (nodeObj.expanded && (nodeObj.childObjs || []).some((child) => child.visible)) {
+    if (nodeObj.expanded && (nodeObj.childObjs || []).some((child) => child.visible && !isHiddenAsReplaced(child.data))) {
       frameBroodOf(nodeObj);
       return;
     }
-    state.camFocusTarget.copy(nodeObj.pos);
+    followSelection(nodeObj);
     // Never pulls the camera outward: a reader who zoomed in stays in.
     state.targetZoom = Math.max(state.targetZoom, 1.45, zoomForDepth(nodeObj.depth));
     state.renderDirty = true;
@@ -3105,7 +3452,7 @@ export function createGovernmentGraph({
     if (!nodeObj) {
       return;
     }
-    const children = nodeObj.childObjs || [];
+    const children = (nodeObj.childObjs || []).filter((child) => !isHiddenAsReplaced(child.data));
     if (!children.length) {
       focusNode(nodeObj);
       return;
@@ -3125,12 +3472,13 @@ export function createGovernmentGraph({
     // `targetPos`, not `pos`: a brood expanded a frame ago is still animating
     // out of the parent's own position, so measuring `pos` would fit the
     // camera to a sphere of radius nearly zero and slam it into the parent.
-    const centroid = new THREE.Vector3().copy(nodeObj.pos);
+    const own = restingPosition(nodeObj);
+    const centroid = new THREE.Vector3().copy(own);
     for (const childObj of children) {
       centroid.add(childObj.targetPos || childObj.pos);
     }
     centroid.divideScalar(children.length + 1);
-    let reach = centroid.distanceTo(nodeObj.pos);
+    let reach = centroid.distanceTo(own);
     for (const childObj of children) {
       const where = childObj.targetPos || childObj.pos;
       reach = Math.max(reach, where.distanceTo(centroid));
@@ -3139,6 +3487,7 @@ export function createGovernmentGraph({
       focusNode(nodeObj);
       return;
     }
+    state.follow = null;
     state.camFocusTarget.copy(centroid);
     // Vertical half-angle of the frustum, with a margin so the outermost
     // child sits inside the frame and not on its edge.
@@ -3166,12 +3515,26 @@ export function createGovernmentGraph({
       // `visible` only, never `culled`: culling is last frame's frustum
       // result, and a child the old camera could not see is exactly the one
       // the new frame has to hold.
-      if (current !== nodeObj && !current.visible) {
+      if (current !== nodeObj && (!current.visible || isHiddenAsReplaced(current.data))) {
         continue;
       }
       points.push(current.targetPos && current.targetPos.lengthSq() > 0 ? current.targetPos : current.pos);
       for (const childObj of current.childObjs || []) {
         queue.push(childObj);
+      }
+    }
+    // What is held past the tier is whole generations only. The first 900 in
+    // breadth-first order stopped partway through one, so which branch had
+    // its depth drawn was an accident of sibling order.
+    const held = new Set([nodeObj]);
+    let generation = [nodeObj];
+    while (generation.length) {
+      generation = generation.flatMap((obj) => (obj.childObjs || []).filter((child) => child.visible));
+      if (held.size + generation.length > maxNodes) {
+        break;
+      }
+      for (const obj of generation) {
+        held.add(obj);
       }
     }
     if (points.length < 2) {
@@ -3193,7 +3556,7 @@ export function createGovernmentGraph({
     // Pulled a third of the way back toward the node itself: a deep subtree's
     // centroid sits among the grandchildren, and the node the reader expanded
     // was landing on the frame's edge.
-    centroid.lerp(nodeObj.pos, 0.35);
+    centroid.lerp(restingPosition(nodeObj), 0.35);
     let reach = 0;
     for (const point of points) {
       reach = Math.max(reach, point.distanceTo(centroid));
@@ -3202,15 +3565,27 @@ export function createGovernmentGraph({
       frameBroodOf(nodeObj);
       return;
     }
+    state.follow = null;
     state.camFocusTarget.copy(centroid);
     const halfFov = THREE.MathUtils.degToRad(camera.fov) / 2;
     const fitDistance = fitDistanceForReach(reach * 1.15, halfFov);
     const fitZoom = CAMERA_DISTANCE / Math.max(fitDistance, 1);
-    state.targetZoom = THREE.MathUtils.clamp(fitZoom, minZoom(), 10);
+    // Pulling back to hold a subtree must not hide it. The farthest tier
+    // draws nothing but the branch halos, so a frame stops short of it, and
+    // what was framed is drawn whatever depth the tier it lands in would
+    // stop at (isNodeRenderableAtCurrentLod). The Whole lens draws
+    // everything already and keeps its own floor.
+    const whole = state.lens === "whole";
+    const floor = whole ? minZoom() : Math.max(minZoom(), zoomForDepth(lodManager.levels[1].maxDepth));
+    state.targetZoom = THREE.MathUtils.clamp(fitZoom, floor, 10);
+    state.framed = whole || state.manualDepthFilter < MAX_DEPTH || held.size < 2 ? null : { root: nodeObj, nodes: held };
+    state.forceFullRenderRefresh = true;
     state.renderDirty = true;
   }
 
   function setDepthFilter(depth) {
+    // A depth the reader chooses replaces whatever a frame was holding.
+    state.framed = null;
     state.manualDepthFilter = Number.isFinite(depth) ? Math.min(depth, MAX_DEPTH) : MAX_DEPTH;
     updateLodState();
     state.renderDirty = true;
@@ -3386,6 +3761,10 @@ export function createGovernmentGraph({
     if (!state.clusterBatch) {
       return null;
     }
+    const named = pickLabel(event.clientX, event.clientY);
+    if (named) {
+      return named;
+    }
     const rect = setPointerFromEvent(event);
     raycaster.setFromCamera(mouse2d, camera);
     const interactive = [state.clusterBatch.mesh, ...[...state.nodeBatches.values()].map((batch) => batch.mesh)];
@@ -3501,8 +3880,12 @@ export function createGovernmentGraph({
       return false;
     }
 
-    const childCount = nodeObj.data?.children?.length || 0;
-    const descendantCount = Math.max(0, (nodeObj.data?.__meta?.subtreeCount || 1) - 1);
+    // A hidden replaced unit must not come back as a ring carrying its name.
+    if (isHiddenAsReplaced(nodeObj.data)) {
+      return false;
+    }
+    const childCount = shownChildCount(nodeObj.data);
+    const descendantCount = shownDescendantCount(nodeObj.data);
     if (childCount === 0 || descendantCount < getClusterDescendantThreshold(nodeObj)) {
       return false;
     }
@@ -3581,14 +3964,14 @@ export function createGovernmentGraph({
     }
 
     const members = collectVisibleClusterMembers(nodeObj);
-    const descendantCount = Math.max(0, (nodeObj.data?.__meta?.subtreeCount || 1) - 1);
+    const descendantCount = shownDescendantCount(nodeObj.data);
     clusterObj.sourceNode = nodeObj;
     clusterObj.parent = nodeObj.parent || null;
     clusterObj.depth = nodeObj.depth;
     clusterObj.members = members;
     clusterObj.count = descendantCount;
     clusterObj.kind = getOrganizationClusterKind(nodeObj.data);
-    clusterObj.children = (nodeObj.data.children || []).map((child) => child.id);
+    clusterObj.children = (nodeObj.data.children || []).filter((child) => !isHiddenAsReplaced(child)).map((child) => child.id);
     clusterObj.color = getClusterDisplayColor([nodeObj, ...members]);
     clusterObj.targetPos.copy(nodeObj.pos);
     const radiusConfig = computeClusterRadius(
@@ -3617,13 +4000,15 @@ export function createGovernmentGraph({
       count: descendantCount,
       children: clusterObj.children,
       clusterLabel: `${nodeObj.data.name} (${descendantCount})`,
-      clusterCountLabel: getClusterCountLabel(clusterObj),
+      // A ring over a replaced unit, or one filed under it, says so as its
+      // badges and its brood do.
+      clusterCountLabel: `${replacedMark(nodeObj.data)}${getClusterCountLabel(clusterObj)}`,
       sourceId: nodeObj.data.id,
       sourceType: nodeObj.data.type,
       depth: nodeObj.depth,
       clusterReason: `Clustered because deeper levels are hidden at ${state.lod.label}.`,
       clusterTierLabel: state.lod.label,
-      loadedBranchCount: nodeObj.childObjs.length,
+      loadedBranchCount: nodeObj.childObjs.filter((child) => !isHiddenAsReplaced(child.data)).length,
     };
     return clusterObj;
   }
@@ -3671,6 +4056,7 @@ export function createGovernmentGraph({
       }
 
       const label = state.clusterLabels[labelIndex];
+      label.target = clusterObj;
       const title = clusterObj.data.clusterLabel || clusterObj.data.name;
       const subtitle = clusterObj.data.clusterCountLabel || getClusterCountLabel(clusterObj);
       const context = clusterIsContext(clusterObj);
@@ -3765,7 +4151,11 @@ export function createGovernmentGraph({
       haloMesh.material.opacity = nodeObj === state.selectedNode ? 0.72 : 0.52;
       haloMesh.scale.setScalar(nodeObj.depth === 0 ? 1.22 : 1);
 
-      drawHaloLabel(haloLabel, nodeObj.data.name, state.lens === "whole" ? wholeCaption(nodeObj.data) : nodeObj.data.type || "Institution", color);
+      const kindLine = nodeObj.data.isCandidate
+        ? "unreviewed candidate"
+        : replacedMark(nodeObj.data) + (nodeObj.data.type || "Institution");
+      drawHaloLabel(haloLabel, nodeObj.data.name, state.lens === "whole" ? wholeCaption(nodeObj.data) : kindLine, color);
+      haloLabel.target = nodeObj;
       haloLabel.sprite.visible = true;
       const massCentre = massCentres && massCentres.get(nodeObj.data.id);
       haloLabel.sprite.position.copy(massCentre || nodeObj.pos);
@@ -3774,12 +4164,16 @@ export function createGovernmentGraph({
       haloLabel.sprite.scale.set(22 * labelScale, 7 * labelScale, 1);
       let priority = 50_000;
       if (state.lens === "whole") {
+        sizeWholeCaption(haloLabel.sprite);
         // Under Whole the captions are the labels and the selection is
         // incidental: a branch's caption first, then a sector's, then the
         // root's, whatever is selected — with the old order a selected
         // sector's caption knocked the Legislative Branch's off the sphere.
         priority = nodeObj.depth === 1 ? 2_000_000 : massCentre ? 1_800_000 : 1_600_000;
-        labelCandidates.push({ sprite: haloLabel.sprite, priority });
+        // `nudge`: a patch's caption that would collide moves up or down
+        // rather than being dropped, now that they are large enough to read.
+        // Not the root's: moved, it would read as the name of a patch.
+        labelCandidates.push({ sprite: haloLabel.sprite, priority, nudge: nodeObj.depth > 0 });
         continue;
       }
       if (massCentre) {
@@ -3939,6 +4333,14 @@ export function createGovernmentGraph({
     // choices above the tier still stand: an explicit depth filter wins
     // (that is a reader saying how deep to go, not the camera guessing), and
     // the verification toggles decide what may be shown at all.
+    //
+    // The one subtree exemption is what "Expand All Below" framed, at most
+    // frameSubtreeOf's 900 nodes, while the selection stays inside it: its
+    // frame sits in a tier that stops at depth 2 or 3, so a department
+    // opened in full showed its first generation and a field of nothing.
+    if (state.framed && nodeObj.visible && state.manualDepthFilter >= MAX_DEPTH && state.framed.nodes.has(nodeObj)) {
+      return shouldDisplayNodeByVerification(nodeObj.data);
+    }
     if (
       nodeObj.visible &&
       state.selectedNode &&
@@ -4019,8 +4421,15 @@ export function createGovernmentGraph({
         drawnCount += 1;
       }
     }
-    const drawnChanged = drawnCount !== state.drawnNodeCount;
+    // The selection, its brood and a framed subtree are drawn whatever depth
+    // the tier stops at, and the depth in the top bar has to say so.
+    const drawnDeeper = nodeCandidates.some((nodeObj) => nodeObj.renderVisible && nodeObj.depth > state.maxVisibleDepth);
+    // The depth limit moves with the zoom even when the drawn count does not,
+    // and the top bar prints it.
+    const drawnChanged = drawnCount !== state.drawnNodeCount || drawnDeeper !== state.drawnDeeper
+      || state.maxVisibleDepth !== state.reportedMaxVisibleDepth;
     state.drawnNodeCount = drawnCount;
+    state.drawnDeeper = drawnDeeper;
 
     let clusterSlot = 0;
     for (const clusterObj of state.activeClusters) {
@@ -4102,6 +4511,10 @@ export function createGovernmentGraph({
     for (const batch of state.nodeBatches.values()) {
       if (batch.dirty) {
         batch.mesh.instanceMatrix.needsUpdate = true;
+        // The raycaster tests a cached sphere round all instances first.
+        // Left stale, a node moved since the first pick was outside it and
+        // could not be hovered; null makes the next pick measure again.
+        batch.mesh.boundingSphere = null;
         if (batch.mesh.instanceColor) {
           batch.mesh.instanceColor.needsUpdate = true;
         }
@@ -4110,6 +4523,7 @@ export function createGovernmentGraph({
     }
     if (state.clusterBatch.dirty) {
       state.clusterBatch.mesh.instanceMatrix.needsUpdate = true;
+      state.clusterBatch.mesh.boundingSphere = null;
       if (state.clusterBatch.mesh.instanceColor) {
         state.clusterBatch.mesh.instanceColor.needsUpdate = true;
       }
@@ -4148,10 +4562,10 @@ export function createGovernmentGraph({
     return anyAnimating;
   }
 
-  function applyWebForces() {
+  function applyWebForces(everyCall = false) {
     // The sphere is an exact layout; the forces would pull each node back
     // toward its expansion-layout shell.
-    if (state.frame % 2 !== 0 || state.wholeLayoutApplied) {
+    if ((!everyCall && state.frame % 2 !== 0) || state.wholeLayoutApplied) {
       return false;
     }
 
@@ -4205,13 +4619,16 @@ export function createGovernmentGraph({
     return updated;
   }
 
-  function applyFlyMovement(deltaSeconds) {
+  function applyFlyMovement(elapsedSeconds) {
     if (!state.flyMode) {
       return;
     }
 
-    state.flyYaw += (state.flyYawTarget - state.flyYaw) * 0.22;
-    state.flyPitch += (state.flyPitchTarget - state.flyPitch) * 0.22;
+    // Everything here is per elapsed second, so the pace does not depend on
+    // how many frames the machine draws.
+    const turn = 1 - Math.pow(1 - 0.22, elapsedSeconds * 60);
+    state.flyYaw += (state.flyYawTarget - state.flyYaw) * turn;
+    state.flyPitch += (state.flyPitchTarget - state.flyPitch) * turn;
 
     const forward = getForwardFromAngles(state.flyYaw, state.flyPitch, tempVecA);
     const right = tempVecB.crossVectors(forward, upVector).normalize();
@@ -4238,15 +4655,12 @@ export function createGovernmentGraph({
     }
 
     if (delta.lengthSq() > 0) {
-      const moveSpeed = FLY_MOVE_SPEED * deltaSeconds * Math.max(0.7, 1 / Math.sqrt(Math.max(state.zoom, 0.35)));
+      const moveSpeed = Math.min(FLY_MAX_SPEED, FLY_MOVE_SPEED * Math.max(0.7, 1 / Math.sqrt(Math.max(state.zoom, 0.35))));
       delta.normalize().multiplyScalar(moveSpeed);
-      state.flyVelocity.add(delta);
-      if (state.flyVelocity.length() > FLY_MAX_SPEED) {
-        state.flyVelocity.setLength(FLY_MAX_SPEED);
-      }
+      state.flyVelocity.lerp(delta, 1 - Math.exp(-FLY_ACCELERATION * elapsedSeconds));
     } else {
-      state.flyVelocity.multiplyScalar(FLY_DAMPING);
-      if (state.flyVelocity.lengthSq() < 0.0001) {
+      state.flyVelocity.multiplyScalar(Math.pow(FLY_DAMPING, elapsedSeconds * 60));
+      if (state.flyVelocity.lengthSq() < 0.25) {
         state.flyVelocity.set(0, 0, 0);
       }
     }
@@ -4256,15 +4670,93 @@ export function createGovernmentGraph({
       return;
     }
 
-    state.flyPosition.add(state.flyVelocity);
+    state.flyPosition.addScaledVector(state.flyVelocity, elapsedSeconds);
     updateFlyLookTarget();
     state.renderDirty = true;
+  }
+
+  // The orbit camera's place for the current focus, zoom and heading; `blend`
+  // is how far toward it this call moves (1 puts it there).
+  function placeOrbitCamera(blend) {
+    const distance = CAMERA_DISTANCE / state.zoom;
+    desiredCameraPosition.set(
+      state.camFocus.x + distance * Math.sin(state.rotY) * Math.cos(state.rotX),
+      state.camFocus.y + distance * Math.sin(state.rotX),
+      state.camFocus.z + distance * Math.cos(state.rotY) * Math.cos(state.rotX),
+    );
+    // The orbit position is lerped on its own and never carries the stage
+    // shift: the first version added the shift to camera.position after
+    // the lerp, and since the lerp only pulls 8% of the way back each
+    // frame the shift compounded twelve-fold — the camera settled far off
+    // to one side at a distance the LOD read as Office View, and a post
+    // selected from the search box rendered as a "Position Cluster".
+    state.orbitPosition.lerp(desiredCameraPosition, blend);
+    camera.position.copy(state.orbitPosition);
+    camera.lookAt(state.camFocus);
+    // Slide the picture so the focus sits in the uncovered stage. Read
+    // off the matrix the lookAt just set, then applied to both ends.
+    camera.updateMatrixWorld();
+    stageShift(distance);
+    camera.position.add(stageShiftVector);
+    camera.lookAt(tempVecD.copy(state.camFocus).add(stageShiftVector));
+  }
+
+  // For a selection made while the Universe was covered (from the Directory),
+  // called as it is shown again: nobody watched that flight, so everything
+  // is put where it was going at once. Left to run, the expansion, the
+  // forces and the camera were still moving under a reader who had just
+  // switched over, and the drawn set changed for seconds.
+  function settleSelection() {
+    if (state.flyMode || !state.clusterBatch) {
+      return;
+    }
+    flushPendingExpansions(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY);
+    for (const nodeObj of state.allNodes) {
+      if (nodeObj.animating) {
+        nodeObj.pos.copy(nodeObj.targetPos);
+        nodeObj.animating = false;
+      }
+    }
+    // The panels this view's centring is measured from are visible again.
+    chromeRectCache = { frame: -1, rects: [] };
+    const followed = state.follow?.nodeObj || null;
+    const snap = () => {
+      if (followed) {
+        state.camFocusTarget.copy(followed.pos);
+      }
+      state.camFocus.copy(state.camFocusTarget);
+      state.zoom = state.targetZoom;
+      state.rotX = state.targetRotX;
+      state.rotY = state.targetRotY;
+      placeOrbitCamera(1);
+      camera.updateMatrixWorld();
+    };
+    snap();
+    // The forces move only what is drawn, so draw, let that come to rest,
+    // and look again for what the move brought into view.
+    for (let pass = 0; pass < 3; pass += 1) {
+      applyRenderVisibility();
+      for (let step = 0; step < 400 && applyWebForces(true); step += 1);
+      snap();
+    }
+    state.follow = null;
+    // No node is held on from a view nobody saw.
+    for (const nodeObj of state.allNodes) {
+      nodeObj.densityHoldUntil = 0;
+    }
+    state.renderDirty = true;
+    state.forceFullRenderRefresh = true;
+    applyRenderVisibility();
+    updateDynamicInstances(true);
   }
 
   function animate() {
     requestAnimationFrame(animate);
     const now = performance.now();
     const deltaSeconds = Math.min((now - state.lastFrameTime) / 1000, 0.05) || 0.016;
+    // Fly movement takes the real elapsed time, bounded only against the jump
+    // a backgrounded tab would otherwise make on its return.
+    const elapsedSeconds = Math.min(Math.max((now - state.lastFrameTime) / 1000, 0), 0.25);
     state.lastFrameTime = now;
     state.time += deltaSeconds * 0.5;
     state.frame += 1;
@@ -4282,32 +4774,12 @@ export function createGovernmentGraph({
     state.rotY += (state.targetRotY - state.rotY) * 0.07;
     state.zoom += (state.targetZoom - state.zoom) * 0.07;
     if (state.flyMode) {
-      applyFlyMovement(deltaSeconds);
+      applyFlyMovement(elapsedSeconds);
       camera.position.copy(state.flyPosition);
       camera.lookAt(state.flyLookTarget);
     } else {
       state.camFocus.lerp(state.camFocusTarget, 0.05);
-      const distance = CAMERA_DISTANCE / state.zoom;
-      desiredCameraPosition.set(
-        state.camFocus.x + distance * Math.sin(state.rotY) * Math.cos(state.rotX),
-        state.camFocus.y + distance * Math.sin(state.rotX),
-        state.camFocus.z + distance * Math.cos(state.rotY) * Math.cos(state.rotX),
-      );
-      // The orbit position is lerped on its own and never carries the stage
-      // shift: the first version added the shift to camera.position after
-      // the lerp, and since the lerp only pulls 8% of the way back each
-      // frame the shift compounded twelve-fold — the camera settled far off
-      // to one side at a distance the LOD read as Office View, and a post
-      // selected from the search box rendered as a "Position Cluster".
-      state.orbitPosition.lerp(desiredCameraPosition, ORBIT_CAMERA_LERP);
-      camera.position.copy(state.orbitPosition);
-      camera.lookAt(state.camFocus);
-      // Slide the picture so the focus sits in the uncovered stage. Read
-      // off the matrix the lookAt just set, then applied to both ends.
-      camera.updateMatrixWorld();
-      stageShift(distance);
-      camera.position.add(stageShiftVector);
-      camera.lookAt(tempVecD.copy(state.camFocus).add(stageShiftVector));
+      placeOrbitCamera(ORBIT_CAMERA_LERP);
     }
     camera.updateMatrixWorld();
     // Depth fog on the sphere, so the far hemisphere sinks into the ink
@@ -4327,6 +4799,7 @@ export function createGovernmentGraph({
 
     const nodesAnimated = animateNodes();
     const forcesUpdated = applyWebForces();
+    updateFollow();
 
     const cameraSignature = [
       camera.position.x.toFixed(2),
@@ -4371,6 +4844,11 @@ export function createGovernmentGraph({
   }
 
   function handlePointerMove(event) {
+    // A tap is followed by emulated mouse events; a tooltip raised by one
+    // would have no pointer to leave and would stay on the screen.
+    if (performance.now() - state.lastTouchAt < 800) {
+      return;
+    }
     const dx = event.clientX - state.prevMouse.x;
     const dy = event.clientY - state.prevMouse.y;
     const dragDistance = Math.hypot(event.clientX - state.mouseDownPos.x, event.clientY - state.mouseDownPos.y);
@@ -4388,6 +4866,8 @@ export function createGovernmentGraph({
           FLY_PITCH_LIMIT,
         );
       } else if (event.shiftKey) {
+        // Panning by hand takes the focus back from a node being followed.
+        state.follow = null;
         const distance = CAMERA_DISTANCE / state.zoom;
         const forward = tempVecA.copy(state.camFocus).sub(camera.position).normalize();
         const right = basisA.copy(forward).cross(camera.up).normalize();
@@ -4419,6 +4899,13 @@ export function createGovernmentGraph({
     });
 
     canvas.addEventListener("mousemove", handlePointerMove);
+    // No mousemove follows the pointer off the canvas, onto a panel or out
+    // of the window, so the tooltip is taken down here.
+    canvas.addEventListener("mouseleave", () => {
+      state.hoveredNode = null;
+      state.renderDirty = true;
+      onHover(null);
+    });
 
     function handleSelection(event) {
       document.body.classList.remove("dragging");
@@ -4427,6 +4914,9 @@ export function createGovernmentGraph({
       }
       const hit = getHit(event, { allowScreenSpaceFallback: true });
       if (hit) {
+        // The camera is about to move the node out from under the pointer,
+        // and its tooltip would be left behind.
+        onHover(null);
         if (hit.isCluster) {
           activateCluster(hit);
           return;
@@ -4439,18 +4929,28 @@ export function createGovernmentGraph({
     // every selection run twice (double raycast, double onSelect).
     canvas.addEventListener("mouseup", handleSelection);
 
+    const flyDolly = (step) => {
+      const forward = getForwardFromAngles(state.flyYaw, state.flyPitch, tempVecA);
+      state.flyPosition.addScaledVector(forward, step);
+      updateFlyLookTarget();
+    };
+
     canvas.addEventListener(
       "wheel",
       (event) => {
         state.lastInteractionAt = performance.now();
+        // By the size of the scroll, not just its direction: a trackpad sends
+        // many small deltas where a wheel sends one large one. Line and page
+        // deltas are brought to pixels, and one event is bounded. A trackpad
+        // pinch arrives as ctrl+wheel with very small deltas.
+        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
+        const bound = event.ctrlKey ? 35 : 240;
+        const delta = THREE.MathUtils.clamp(event.deltaY * unit, -bound, bound);
         if (state.flyMode) {
-          const forward = getForwardFromAngles(state.flyYaw, state.flyPitch, tempVecA);
-          const zoomStep = event.deltaY > 0 ? -16 : 16;
-          state.flyPosition.addScaledVector(forward, zoomStep);
-          updateFlyLookTarget();
+          flyDolly(THREE.MathUtils.clamp(-delta * (event.ctrlKey ? 1 : 0.16), -48, 48));
         } else {
           // Scroll down zooms out, scroll up zooms in (matches fly mode).
-          state.targetZoom *= event.deltaY > 0 ? 0.9 : 1.1;
+          state.targetZoom *= Math.exp(-delta * (event.ctrlKey ? 0.01 : 0.0015));
           state.targetZoom = Math.max(minZoom(), Math.min(10, state.targetZoom));
         }
         state.renderDirty = true;
@@ -4459,14 +4959,59 @@ export function createGovernmentGraph({
       { passive: false },
     );
 
+    // Two fingers zoom. The browser must not take the gesture for a page
+    // zoom or a scroll, which is what touch-action declares.
+    canvas.style.touchAction = "none";
+    // Distance between the two fingers while pinching; it stays set until
+    // every finger is up, so the one left behind does not swing the view.
+    let pinchDistance = null;
+    const fingerSpread = (touches) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+
     canvas.addEventListener("touchstart", (event) => {
+      state.lastTouchAt = performance.now();
+      state.lastInteractionAt = state.lastTouchAt;
+      state.hoveredNode = null;
+      onHover(null);
+      if (event.touches.length >= 2) {
+        pinchDistance = fingerSpread(event.touches);
+        return;
+      }
+      pinchDistance = null;
       const touch = event.touches[0];
       state.prevMouse = { x: touch.clientX, y: touch.clientY };
     });
 
+    const endTouch = (event) => {
+      state.lastTouchAt = performance.now();
+      if (event.touches.length === 0) {
+        pinchDistance = null;
+      }
+    };
+    canvas.addEventListener("touchend", endTouch);
+    canvas.addEventListener("touchcancel", endTouch);
+
     canvas.addEventListener(
       "touchmove",
       (event) => {
+        state.lastTouchAt = performance.now();
+        state.lastInteractionAt = state.lastTouchAt;
+        if (pinchDistance !== null) {
+          event.preventDefault();
+          if (event.touches.length < 2) {
+            return;
+          }
+          const spread = fingerSpread(event.touches);
+          if (spread > 0 && pinchDistance > 0) {
+            if (state.flyMode) {
+              flyDolly((spread - pinchDistance) * 0.5);
+            } else {
+              state.targetZoom = Math.max(minZoom(), Math.min(10, state.targetZoom * (spread / pinchDistance)));
+            }
+          }
+          pinchDistance = spread;
+          state.renderDirty = true;
+          return;
+        }
         const touch = event.touches[0];
         const dx = touch.clientX - state.prevMouse.x;
         const dy = touch.clientY - state.prevMouse.y;
@@ -4479,7 +5024,7 @@ export function createGovernmentGraph({
           );
         } else {
           state.targetRotY += dx * 0.004;
-          state.targetRotX += dy * 0.004;
+          state.targetRotX = Math.max(-Math.PI / 2.1, Math.min(Math.PI / 2.1, state.targetRotX + dy * 0.004));
         }
         state.prevMouse = { x: touch.clientX, y: touch.clientY };
         state.renderDirty = true;
@@ -4504,16 +5049,38 @@ export function createGovernmentGraph({
         state.keyState[event.code] = true;
       }
       if (event.code === "Space" && state.flyMode) {
+        // Space stops. Left to the browser it also pressed whatever button
+        // had focus -- usually "Enable Fly Mode", which switched flying off.
+        event.preventDefault();
         stopFlyMovement();
       }
     });
 
     window.addEventListener("keyup", (event) => {
-      if (isTypingTarget(event)) {
-        return;
-      }
+      // A release is taken wherever the focus has moved to, or the key stuck.
       if (event.code in state.keyState) {
         state.keyState[event.code] = false;
+      }
+      // A button is pressed on Space's release.
+      if (event.code === "Space" && state.flyMode && !isTypingTarget(event)) {
+        event.preventDefault();
+      }
+    });
+
+    // A window that loses focus never sends the keyup of a held key.
+    const releaseFlyKeys = () => {
+      // The flight keys keyState holds, named: nothing here enumerates keys.
+      for (const code of ["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE"]) {
+        state.keyState[code] = false;
+      }
+      if (state.flyMode) {
+        stopFlyMovement();
+      }
+    };
+    window.addEventListener("blur", releaseFlyKeys);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        releaseFlyKeys();
       }
     });
   }
@@ -4576,9 +5143,38 @@ export function createGovernmentGraph({
     rootCore.material.color.set(getNodeColor(state.rootObj.data));
     rootCore.material.emissive.set(getNodeColor(state.rootObj.data));
     setSelectedNode(state.rootObj);
+    fitBootToPortrait();
     syncFlyStateFromCamera();
     refreshVisibility(true);
     return state.rootObj;
+  }
+
+  // On a portrait screen the boot view cut the branches off its sides (the
+  // Executive Branch started off the edge of a phone), so it opens pulled
+  // back far enough to hold the Constitution's own children across.
+  function fitBootToPortrait() {
+    const stage = stageGeometry();
+    if (stage.width >= stage.height) {
+      return;
+    }
+    let across = 0;
+    for (const childObj of state.rootObj.childObjs || []) {
+      across = Math.max(across, Math.abs((childObj.targetPos || childObj.pos).x));
+    }
+    if (!across) {
+      return;
+    }
+    // 1.55: room beside the outermost node for its name, which hangs wider
+    // than the node; further back and it collided with the root's name.
+    const halfFov = THREE.MathUtils.degToRad(camera.fov) / 2;
+    const distance = (across * 1.55) / (Math.tan(halfFov) * (stage.usable / stage.height));
+    // Never as far back as the tier that draws only the branch halos.
+    const floor = Math.max(MIN_ZOOM, zoomForDepth(lodManager.levels[1].maxDepth));
+    const zoom = THREE.MathUtils.clamp(CAMERA_DISTANCE / distance, floor, state.targetZoom);
+    state.zoom = zoom;
+    state.targetZoom = zoom;
+    state.orbitPosition.set(0, 0, CAMERA_DISTANCE / zoom);
+    camera.position.copy(state.orbitPosition);
   }
 
   attachEvents();
@@ -4609,6 +5205,10 @@ export function createGovernmentGraph({
     },
     setShowSupersededNodes(enabled) {
       state.showSupersededNodes = Boolean(enabled);
+      // The sphere's patches are shared out over what is shown.
+      if (state.wholeLayoutApplied) {
+        applyWholeLayout();
+      }
       state.renderDirty = true;
       refreshVisibility(true);
       return state.showSupersededNodes;
@@ -4707,6 +5307,7 @@ export function createGovernmentGraph({
         lodLabel: state.lod.label,
         cameraDistance: state.lod.cameraDistance,
         densityHiddenNodeCount: state.lod.densityHiddenNodeCount || 0,
+        drawnDeeper: state.drawnDeeper,
         showUnverifiedNodes: state.showUnverifiedNodes,
       showSupersededNodes: state.showSupersededNodes,
         showCandidateNodes: state.showCandidateNodes,
@@ -4722,6 +5323,9 @@ export function createGovernmentGraph({
     },
     frameWhole() {
       frameWhole();
+    },
+    settleSelection() {
+      settleSelection();
     },
     getLens() {
       return state.lens;

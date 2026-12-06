@@ -35,7 +35,7 @@ class RenderTests(unittest.TestCase):
             "id": "the-constitution-of-the-united-states", "name": "Constitution", "type": "Foundation", "cost_status": "root_total", "resolved_total_amount": 1000.0,
             "children": [
                 {"id": "exec", "name": "Executive", "type": "Branch", "cost_status": "official", "resolved_total_amount": 600.0, "treasury_row_name": "Executive",
-                 "sourceUrls": ["https://fiscaldata.treasury.gov/x"], "verificationMethod": "name_labelled_on_own_official_page", "verificationSiteFrom": "https://www.whitehouse.gov/", "lastVerified": "2026-09-13",
+                 "sourceUrls": ["https://fiscaldata.treasury.gov/x"], "verificationMethod": "name_labelled_on_own_official_page", "verificationSiteFrom": "exec", "evidenceUrls": ["https://www.whitehouse.gov/"], "lastVerified": "2026-09-13",
                  "children": [
                      {"id": "sec", "name": "Secretary", "type": "Position", "cost_status": "unavailable", "cost_validation": "post_is_not_a_budget_unit",
                       "positionSchedulePay": {"amount": 253100.0, "url": "https://www.opm.gov/ex", "source": "us_code_executive_schedule", "verification": {"documents": 2}}, "children": []},
@@ -62,6 +62,17 @@ class RenderTests(unittest.TestCase):
         self.assertTrue(gate.flat_csv_violations(graph, tmp / "graph.json", gate.label))
         (tmp / "nodes.csv").write_text("\n".join(ex.render(graph).splitlines()[:-1]) + "\n", encoding="utf-8")
         self.assertTrue(gate.flat_csv_violations(graph, tmp / "graph.json", gate.label))
+        # a *_url cell holds a URL (never a node id), and the verification one is the node's own evidence
+        for wrong, said in (("exec", "is not a URL"), ("https://www.usa.gov/", "not one of the node's evidence URLs")):
+            (tmp / "nodes.csv").write_text(ex.render(graph).replace("https://www.whitehouse.gov/", wrong), encoding="utf-8")
+            self.assertTrue(any(said in v for v in gate.flat_csv_violations(graph, tmp / "graph.json", gate.label)), wrong)
+
+    def test_the_verification_url_is_the_evidence_page_or_blank(self):
+        node = {"id": "a", "name": "A", "verificationMethod": "name_labelled_on_own_official_page", "verificationSiteFrom": "a",
+                "sourceUrls": ["https://fiscaldata.treasury.gov/x", "https://a.gov/"], "evidenceUrls": ["https://a.gov/"]}
+        self.assertEqual(ex.row_for(node, None, 0, None)["verification_url"], "https://a.gov/")
+        del node["evidenceUrls"]
+        self.assertEqual(ex.row_for(node, None, 0, None)["verification_url"], "", "neither a node id nor an unrelated source stands in")
 
 
 class HeadcountColumnTests(unittest.TestCase):

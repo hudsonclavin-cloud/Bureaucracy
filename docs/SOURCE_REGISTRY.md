@@ -5,7 +5,7 @@ the fixtures' own fetch records and `output/graph.json`, as of the build date be
 Do not edit by hand; regenerate it. `tests/test_source_registry.py` re-renders it and pins
 the module and the gate equal.
 
-`docs/DEFINITION_OF_DONE.md` criterion 6. As of **2026-12-01**: 21 current, 4 newer edition expected, 1 overdue, 2 closed record.
+`docs/DEFINITION_OF_DONE.md` criterion 6. As of **2026-12-06**: 21 current, 4 newer edition expected, 1 overdue, 2 closed record.
 
 Cadences are the reviewer's statements of each publisher's cycle, with a basis beside each; none was read from a publisher's own schedule, and every lag and margin is to be tuned on the first update cycles.
 
@@ -74,7 +74,7 @@ Cadences are the reviewer's statements of each publisher's cycle, with a basis b
 - `federal_register_agency_directory`: `fixed_url` — https://www.federalregister.gov/api/v1/agencies.json. Cycle basis: a live directory with no edition; re-checked twice a year
 - `senate_committee_list`: `refetch_each_fixture_url` — https://www.senate.gov/general/committee_membership/committee_memberships_SSAF.xml. Cycle basis: the lists change with each Congress and as subcommittees are reorganised; re-checked twice a year
 - `house_clerk_committee_list`: `fixed_url` — https://clerk.house.gov/Committees/ExcelCommitteeData. Cycle basis: the list changes with each Congress and as subcommittees are reorganised; re-checked twice a year
-- `federal_register_signatures`: `refetch_each_fixture_url` — https://www.federalregister.gov/api/v1/documents.json. Cycle basis: a census taken once; what it says about the documents in it does not age, and a new census is a new corpus
+- `federal_register_signatures`: `new_census_by_hand` — https://www.federalregister.gov/api/v1/documents.json. Cycle basis: a census taken once; what it says about the documents in it does not age, and a new census is a new corpus
 - `usajobs_vacancy_announcements`: `refetch_each_fixture_url` — https://www.usajobs.gov/. Cycle basis: announcements close and are replaced; the set is re-checked twice a year
 - `doj_usao_ad_pay_plan`: `fixed_url` — https://www.justice.gov/usao/career-center/salary-information/administratively-determined-pay-plan-charts. Cycle basis: the chart is dated to a January effective date each year; the reviewer's statement of the publisher's cycle, not read from a publisher's document; to be tuned on the first cycles
 - `va_title38_pay_tables`: `url_changes_each_period` — https://www.va.gov/OHRM/Pay/. Cycle basis: a new table each January, effective with the first pay period; the reviewer's statement of the publisher's cycle, not read from a publisher's document; to be tuned on the first cycles

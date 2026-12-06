@@ -38,6 +38,26 @@ from data_pipeline.exporter.build_graph import (
 
 
 TEST_TMP_ROOT = Path(__file__).resolve().parent / ".tmp"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+
+def committed_statement(summary: dict) -> dict:
+    """The committed statement a published anchor was built from.
+
+    An offline regeneration names the file on the anchor (`statement_file`); a
+    `run_pipeline` build names none, and the statement is the committed fixture
+    with the anchor's record date, which is what the publish gate reads too.
+    """
+    if summary.get("statement_file"):
+        return json.loads((PROJECT_ROOT / summary["statement_file"]).read_text(encoding="utf-8"))
+    for path in sorted(FIXTURES.glob("mts_table5_*.json")):
+        if path.name.endswith(".meta.json"):
+            continue
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if payload.get("record_date") == summary.get("record_date"):
+            return payload
+    raise AssertionError(f"no committed statement is dated {summary.get('record_date')!r}")
 
 # The names below are copied from the Monthly Treasury Statement fetched on
 # 2026-09-03 (FYTD through 2026-07-31); "Total--" is stripped by the crawler
@@ -462,16 +482,31 @@ class StudentAidAliasTests(unittest.TestCase):
         self.assertIsNotNone(fsa, "the curated office is not in the published graph")
         self.assertEqual(fsa["cost_status"], "official")
         self.assertEqual(fsa["costVerificationStatus"], "verified")
-        # The statement's own figure, so it moves when the statement does: this
-        # was $76,054,364,353 through 2026-07-31, $80,531,492,080 through
-        # 2026-08-31 and is $92,903,788,398 through 2026-09-30, the fiscal
-        # year's close. What the test is really pinning is that the measured line
-        # reaches this node at all -- an apportioned share was $13.37B -- so
-        # update the figure when the anchor advances and treat the row name,
-        # the status and the section below as the invariants.
-        self.assertEqual(round(fsa["resolved_total_amount"]), 92_903_788_398)
+        # The statement's own figure, read from the statement the graph says it
+        # was built from, so a newer statement moves both together. A literal
+        # here failed every cycle that read a new statement, and the update job
+        # holds a cycle whose suite fails. What is pinned is that the measured
+        # line reaches this node at all (an apportioned share was $13.37B
+        # against a printed $76.05B when the alias was added).
+        summary = graph["__budgetSummary"]
+        statement = committed_statement(summary)
+        self.assertEqual(statement["record_date"], summary["record_date"])
+        printed = [r for r in statement["rows"] if r.get("classification_desc") == "Total--Office of Federal Student Aid"]
+        self.assertEqual(len(printed), 1)
+        self.assertEqual(round(fsa["resolved_total_amount"]), round(float(printed[0]["current_fytd_net_outly_amt"])))
         self.assertEqual(fsa["treasury_row_name"], "Total--Office of Federal Student Aid")
         self.assertTrue(any("fiscaldata.treasury.gov" in str(u) for u in fsa["sourceUrls"]))
+
+    def test_the_statement_is_found_whether_or_not_the_anchor_names_its_file(self) -> None:
+        named = {"statement_file": "tests/fixtures/mts_table5_2026-09-30.json", "record_date": "2026-09-30"}
+        unnamed = {"record_date": "2026-09-30"}
+        self.assertEqual(committed_statement(named), committed_statement(unnamed))
+        self.assertEqual(committed_statement(unnamed)["record_date"], "2026-09-30")
+        self.assertEqual(committed_statement({"record_date": "2026-07-31"})["record_date"], "2026-07-31")
+        with self.assertRaises(AssertionError):
+            committed_statement({"record_date": "1999-12-31"})
+        with self.assertRaises(FileNotFoundError):
+            committed_statement({"statement_file": "tests/fixtures/mts_table5_1999-12-31.json", "record_date": "1999-12-31"})
 
     def test_the_node_is_under_education_where_the_statement_files_the_row(self) -> None:
         # The same-section rule is what licenses this alias, so a re-parenting
