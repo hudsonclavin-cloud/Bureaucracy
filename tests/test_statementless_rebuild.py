@@ -1,6 +1,6 @@
 """A rebuild handed no Monthly Treasury Statement must publish the same graph as
-one handed the statement it already carries. The first scheduled run on GitHub's
-runner found that it did not: nothing was due, so the rebuild read no statement,
+one handed the statement it already carries. The first run on GitHub's runner
+(started by hand, 2026-10-22) found that it did not: nothing was due, so the rebuild read no statement,
 took the carry-forward path and dropped `attachToRoot` from the government-wide
 receipts line, so 62 nodes differed with no new data. The budget now holds such a
 build (`rebuilt_without_a_statement`); this pins the cause."""

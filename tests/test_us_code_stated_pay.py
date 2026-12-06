@@ -39,7 +39,6 @@ from scripts.validate_published_graph import (
     US_CODE_STATED_RATE_ROWS,
     US_CODE_STATED_RATE_SENTENCE,
     US_CODE_STATED_RATE_URL,
-    US_CODE_STATED_RATE_YEAR,
     statutory_pay_violations,
     uscode_operative_text,
 )
@@ -50,7 +49,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 GRAPH = PROJECT_ROOT / "output" / "graph.json"
 ROOT_ID = "the-constitution-of-the-united-states"
 TODAY = date.today().isoformat()
-READ_YEAR = int(US_CODE_STATED_RATE_YEAR)
+READ_YEAR = 2026  # the year most tests read the section in; the gate takes the year from each block's own readOn
 
 
 def _label(node):
@@ -265,6 +264,54 @@ class GateTests(unittest.TestCase):
     def test_the_block_moved_onto_the_vice_president_is_refused(self):
         pay = self.node_map["exec-president"]["positionStatutoryPay"]
         self.assertNotEqual([], self._check("exec-vp", pay))
+
+    def _block_read_on(self, read_on):
+        """The block the pipeline publishes when the section is read on `read_on` (its year the year of that date)."""
+        records, _ = build_records(index_tree(_base_tree())[0], read_year=int(read_on[:4]), read_on=read_on)
+        tree = _base_tree()
+        apply_pay_evidence(tree, records, index_tree=index_tree)
+        annotate_pay_documents(tree)
+        node = index_tree(tree)[0]["exec-president"]
+        return node, node["positionStatutoryPay"]
+
+    @staticmethod
+    def _gate_clock(pay, today):
+        """The clock to hand the gate: `today`, but never before the day the section's fixture was retrieved.
+        The update job re-fetches that fixture (registry row us_code_sections), and a block built from a
+        re-fetched file carries the later date in `checkedAt`; a fixed `today` set before it would make
+        the gate refuse for the retrieval date and say nothing about what these cases are about."""
+        return max(today, str(pay.get("checkedAt") or "")[:10])
+
+    def test_a_block_read_in_a_later_year_names_that_year_and_passes(self):
+        # The section prints no year; the record's year is the year it was read in, so the first
+        # update cycle of a new calendar year must not be refused for naming it (the gate used to
+        # mirror the constant "2026", which would have held any build made from 2027-01-01).
+        for read_on, today in (("2027-01-16", "2027-03-17"), ("2028-12-17", "2028-12-17"), (f"{READ_YEAR}-10-05", TODAY)):
+            with self.subTest(read_on=read_on):
+                node, pay = self._block_read_on(read_on)
+                self.assertEqual((read_on[:4], f"{read_on[:4]}-01-01", read_on), (pay["year"], pay["effective"], pay["readOn"]))
+                self.assertEqual([], statutory_pay_violations(node, pay, self._gate_clock(pay, today), _label))
+
+    def test_the_year_is_the_year_of_the_read_date_and_the_read_date_is_a_past_one(self):
+        node, pay = self._block_read_on("2027-01-16")
+        today = self._gate_clock(pay, "2027-03-17")
+        self.assertEqual([], statutory_pay_violations(node, pay, today, _label))
+        cases = {
+            "the effective date right and the year not the read date's": ({**pay, "year": "2026"}, today),
+            "the year right and the effective date another year's": ({**pay, "effective": "2026-01-01"}, today),
+            "a year and an effective date both another year's": ({**pay, "year": "2026", "effective": "2026-01-01"}, today),
+            "the right year, the wrong effective date": ({**pay, "effective": "2027-07-01"}, today),
+            "a read date dropped": ({k: v for k, v in pay.items() if k != "readOn"}, today),
+            "a read date that is not a date": ({**pay, "readOn": "2027"}, today),
+            "a read date in the future": ({**pay, "readOn": "2099-01-01", "year": "2099", "effective": "2099-01-01"}, today),
+        }
+        for name, (faked, as_of) in cases.items():
+            with self.subTest(case=name):
+                self.assertNotEqual([], statutory_pay_violations(node, faked, as_of, _label), name)
+        # The clock one day before the read date: named by the message about the read date itself, so a
+        # re-fetched fixture's later retrieval date (which also says "not past") cannot stand in for it.
+        problems = statutory_pay_violations(node, pay, "2027-01-15", _label)
+        self.assertTrue(any("without a past readOn date" in v for v in problems), problems)
 
     def test_a_tier_row_claiming_to_name_the_office_is_refused(self):
         # Only a Code section stating the rate may say its source names the

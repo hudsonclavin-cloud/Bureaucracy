@@ -177,6 +177,37 @@ class DecisionTests(unittest.TestCase):
             self.assertIn(row["kind"], fpl.DECISION_KINDS)
             self.assertTrue(str(row.get("basis") or "").strip())
 
+    def test_a_closed_lead_says_who_reviewed_it_and_never_reads_as_the_owners_decision(self):
+        """The 34 closures of 2026-12-01 were the assistant's review, and their rows say so ('not by the owner').
+        The document and the issue body must not present a closure as the owner's: they count the rows whose own
+        reason says the assistant reviewed them, and a row in other words is not counted as one."""
+        committed = fpl.load_decisions()
+        self.assertTrue(committed, "the committed decisions are what this test reads")
+        for row in committed.values():
+            self.assertTrue(row["basis"].startswith(fpl.ASSISTANT_REVIEW_MARK), row["nodeId"])
+            self.assertIn("not by the owner", row["basis"], row["nodeId"])
+        open_leads, decided, _ = fpl.partition(self.s.leads, committed)
+        self.assertEqual(len(fpl.assistant_reviewed(decided)), len(decided))
+        unpriced = 3221
+        doc = fpl.render(self.s.leads, committed, self.s.export, unpriced)
+        issue = fpl.render_issue(self.s.leads, committed, self.s.export, unpriced, limit=3)
+        phrase = f"{len(decided)} closed by a recorded decision ({len(decided)} of them reviewed by the assistant, not by the owner"
+        self.assertIn(phrase, doc)
+        self.assertIn(phrase, issue)
+        self.assertNotIn(" decided · ", doc, "the headline no longer says 'decided' with no reviewer")
+        self.assertNotIn(" are decided.", issue)
+        # a row written in other words (the owner's own) is closed but not counted as the assistant's
+        first, second = self.s.leads[0], self.s.leads[1]
+        mixed = {first["nodeId"]: decision(first, basis="Reviewed by the assistant on 2026-12-01, not by the owner: x"),
+                 second["nodeId"]: decision(second, basis="the owner looked at it")}
+        _, mixed_decided, _ = fpl.partition(self.s.leads, mixed)
+        self.assertEqual(len(mixed_decided), 2)
+        self.assertEqual(len(fpl.assistant_reviewed(mixed_decided)), 1)
+        self.assertIn("2 closed by a recorded decision (1 of them reviewed by the assistant",
+                      fpl.render(self.s.leads, mixed, self.s.export, unpriced))
+        only_owner = {second["nodeId"]: decision(second, basis="the owner looked at it")}
+        self.assertNotIn("assistant", fpl.closed_by_phrase(fpl.partition(self.s.leads, only_owner)[1]))
+
     def test_an_unreadable_or_malformed_decisions_file_is_an_error_never_no_decisions(self):
         import tempfile
 

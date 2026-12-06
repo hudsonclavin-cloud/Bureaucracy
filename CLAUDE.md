@@ -525,7 +525,11 @@ reconciliation has fifteen kinds since the same day, the new one
 `carried_in_a_jointly_measured_node` (the Bureau of Indian Education sits in the
 Indian Affairs line), and Amtrak is `non_federal_or_international_body` by
 49 U.S.C. 24301(a)(3). "Three consecutive monthly cycles" means three scheduled
-hold-mode cycles (§32.3); the first is 2026-11-16.
+hold-mode cycles (§32.3); the first ran on 2026-11-16 (clean, started by GitHub's
+schedule ten hours after its cron time, `CURATION.md` §36.1). Its record is on the pushed branch
+`update/2026-11-16-43941153197` and, through merge `48b72ff`, in the pull request 15 tree; GitHub's `main` did not carry
+it on 2026-12-06 (its `update_cycles.json` held three records, none from the schedule), so the count is 1 of 3 in that
+tree and 0 on `main` until the record is merged there.
 
 **The three left unsure, closed (2026-11-02, `CURATION.md` §33).** The Defense
 Acquisition University is a node (the Manual's entry 232, the `government_manual_entry`
@@ -1894,7 +1898,8 @@ already exceed is not refused: the derive step marks it
 carries one now). The gate checks every field (a
 `.gov` URL, a period, a coverage sentence, a past date, a non-negative
 integer) and reports how many nodes carry each and how far the curated
-figures are from OPM's: **66 of the 133 differed by more than 10%** when this landed; 69 of 179 do now.
+figures are from OPM's: **66 of the 133 differed by more than 10%** when this landed; 69 of 179 under FedScope alone,
+and 98 of 191 under Federal Workforce Data as the gate counts them on 2026-12-06.
 
 **The cascade is not reweighted by them, and says so.** Seven sibling sets
 carry a FedScope record on every headcount-bearing member, so a swap was
@@ -1908,7 +1913,7 @@ whose allocated share was divided by a curated headcount an OPM figure
 contradicts by more than 10% carries `cost_weight_dispute` — both figures,
 the period and the URL — and the panel prints them under the estimate with
 "the share was not recomputed from OPM's number". 11 shares carried one when
-this landed; 10 do now. It is
+this landed; 10 when this sentence was last updated, and 12 on 2026-12-06 (the gate's count). It is
 withdrawn on every build before it is recomputed, and dropped from any node
 that ends up with no share at all (the four EOP offices beneath a negative
 Treasury pool): a caveat about an estimate that does not exist is a claim
@@ -1930,7 +1935,8 @@ the Postal Service and the intelligence agencies — so it is *not* the
 number the curated `employees` fields hold, which mix civilians, uniformed
 members and contractors. That mismatch is the reason to have it: 124 of
 the matched nodes carried a curated figure when this landed, and only 55 of
-those were within 10% of what OPM reports; 128 of 179 and 59 now. Matching is scoped as the Federal Register's is —
+those were within 10% of what OPM reports; 128 of 179 and 59 under FedScope alone, 130 of 191 and 32 under Federal
+Workforce Data (2026-12-06). Matching is scoped as the Federal Register's is —
 a sub-agency row only reaches a node beneath the node its agency matched —
 and three refusals were added after the first derivation published things
 that were false:
@@ -5221,10 +5227,11 @@ that one import is the only thing the smoke check cannot prove.
 ### Exact-node costs, and what the graph does not claim
 
 `docs/EXACT_NODE_COSTS.md` is the standing answer to "why is most of this
-graph an estimate". 172 of 5,510 nodes (3.1%; 139 of 5,402 when this was
+graph an estimate". 173 of 5,527 nodes (3.1%, as the gate counts them on
+2026-12-06; 172 of 5,510 earlier, 139 of 5,402 when this was
 first written, 160 until the nine header sums and the AmeriCorps alias of
-2026-10-06, 170 until COPS and Ginnie Mae on 2026-10-07) carry a cost a record names for them; those cover **99.0% of
-the anchor**, so the apportioned figures
+2026-10-06, 170 until COPS and Ginnie Mae on 2026-10-07) carry a cost a record names for them; those cover **98.9% of
+the anchor** (99.0% in the earlier count), so the apportioned figures
 subdivide measured money rather than invent it — which does not make a
 subdivision a measurement. **Since 2026-09-09 the site does not show one by
 default**, by the owner's decision: a node with no measured cost of its own
@@ -6175,7 +6182,8 @@ refuses any difference; `tests/test_source_registry.py` pins the two equal.
 First derivation: 23 current, 1 newer edition expected (the Treasury
 statement), 2 overdue (FedScope, the AUSA pay chart), 1 closed record (as first derived; since
 2026-11-03 FedScope is itself a closed record and Federal Workforce Data a monthly source: 25 current,
-1 overdue, 2 closed).
+1 overdue, 2 closed; the statuses move with the day, and the build of 2026-12-06 reads 21 current, 4 newer edition
+expected, 1 overdue, 2 closed).
 `CURATION.md` §28.
 
 ### The change history, the budget and the review queue (`data_pipeline/changes.py`, since 2026-10-22)
@@ -6217,24 +6225,41 @@ check and `build_change_history.py --record` (exit 3 = held). The report is
 `output/update_cycle_report.json`; `data/audit/update_cycles.json` counts
 cycles, and `--publish` is refused until three consecutive held cycles were
 clean. The workflow runs `--hold` monthly and on demand, uploads the report
-and opens a pull request from an `update/` branch; merging it is the publish
-step, and nothing pushes to `main`. `CURATION.md` §30.
+and pushes an `update/` branch, from which it opens a pull request where the
+repository lets Actions do so (this one does not: the run prints the compare
+link and a person opens it); merging it is the publish step, and nothing pushes
+to `main`. `CURATION.md` §30.
 
 **The fiscal-year rollover and the schedule's retries (since 2026-12-01, `CURATION.md` §36).** The first statement of a
-fiscal year changes what every measured cost means (the figures are fiscal-year-to-date), and a rehearsal on 2026-11-16
-showed the change budget passing it: anchor $7.40tn → $0.77tn, median measured cost to 7.9%. `anchor_fiscal_year_changes`
-is the seventh budget rule and HOLDS such a build for a person (October to December belong to the next fiscal year; two
-statements in one year never trip it; the gate accepts a six-rule entry recorded before 2026-12-01). A scheduled cycle held
-by that rule alone is recorded `designedHold` and neither counts toward nor breaks the clean streak. The workflow fires
-on the 16th to 18th, because GitHub dropped the event of 2026-11-16; only one scheduled cycle per calendar month runs
-(branch guard `update/scheduled-YYYY-MM`, and the script's own month guard). The statement's registry lag is 15 days with
-a 35-day margin. Not decided, the owner's: whether the headline should stay the last COMPLETED fiscal year with the new
+fiscal year changes what every measured cost means (the figures are fiscal-year-to-date), and a rehearsal of the
+2026-11-16 cycle with the October 2026 statement showed the change budget passing it: anchor $7.40tn → $0.77tn, median
+measured cost to 7.9%. `anchor_fiscal_year_changes` is the seventh budget rule and HOLDS such a build for a person
+(October to December belong to the next fiscal year; two statements in one year never trip it; the gate accepts a
+six-rule entry recorded before 2026-12-01). A scheduled cycle held by that rule alone is recorded `designedHold` and
+neither counts toward nor breaks the clean streak; it is `designedHold` only when the entry for THIS build says so and
+its anchors really cross into a later fiscal year (`update_cycle.designed_hold`). The scheduled run of 2026-11-16 itself
+did run, ten hours late
+(GitHub created the event at 19:36Z for a 09:17Z cron; run 43941153197): it finished clean, recorded the first of the three
+clean scheduled cycles and pushed `update/2026-11-16-43941153197`, but opened no pull request because the repository
+forbids Actions to open them, so its record sat on that branch alone. Merge `48b72ff` carries it into the pull request 15
+tree; on 2026-12-06 GitHub's `main` did not have it (`gh api` on `data/audit/update_cycles.json` at `main`: three records,
+none from the schedule). A scheduled cycle counts only once its record is merged into `main`, because the streak is read
+from the checkout's `update_cycles.json`. The workflow
+fires on the 16th to 18th, so a skipped or late event is retried; only one scheduled cycle per calendar month runs.
+`scripts/update_cycle_guard.sh decide` skips a firing only when the month's branch `update/scheduled-YYYY-MM` is on the
+remote AND a pull request (any state) or an open `update-cycle` issue names it; a branch with neither is announced, not
+re-run, and where the repository forbids Actions to open pull requests `announce` keeps one issue open (the job itself
+stays green, so the issue is the mail; `issues: write`), and a cycle that crashed pushes nothing and fails the run
+(`CURATION.md` §36.2; run against a local origin and a stub `gh` by `tests/test_update_cycle.py`, never against GitHub).
+The script's own month guard reads `main`'s record, so it cannot see a record on an unmerged branch. The statement's
+registry lag is 15 days with a 35-day margin. Not decided, the owner's: whether the headline should stay the last COMPLETED fiscal year with the new
 year published beside it as a year-to-date line (§36.3).
 
-The Monthly Treasury Statement is asked for on every cycle whatever the
-registry's status says: its 20-day lag estimate fell after the 16th, so every
-other month's statement was never requested. The API answers outright, and the
-cycle records `nothing_newer` when there is none.
+The Monthly Treasury Statement is asked for on every cycle whatever the registry's status says (since 2026-12-05): the
+API answers outright, and the cycle records `nothing_newer` when there is none. It was added against the registry's old
+20-day lag, which fell after the 16th, so every other month's statement was never requested (the scheduled run of
+2026-11-16 did not ask for October's). With the lag now 15 days the registry also calls the statement due from the 16th, so
+the two overlap on purpose; what the lag still decides is the status the registry, the report and the panel print.
 
 A re-fetched file is judged against the committed copy (the byte floor is the
 smaller of `minBytes` and half the copy; `contentCheck.perFixture` names the
@@ -6282,7 +6307,7 @@ rename withdraws the claim.
 ### The three agent phases
 
 Three runbooks, run in order over the same nodes (5,195 when the runbooks
-were written, 5,402 on 2026-09-18; 5,510 today), each with a harness
+were written, 5,402 on 2026-09-18; 5,527 on 2026-12-06), each with a harness
 that refuses what it cannot adjudicate — and since 2026-09-20 a fourth, phase
 1c's `EVIDENCE_TRIAGE_RUNBOOK.md`, which batches with `node_audit.py next`,
 records through `nominate.py record` and adds no writer. All four write
@@ -6402,9 +6427,10 @@ never handed out for page nomination — 4,382 positions would produce 4,382
 identical refusals — but a position *can* carry a cost nomination, its rate of
 basic pay, which is never the unit's cost.
 
-The standing numbers this work exists to move: 358 of 890 organisations have
-no candidate page at all, so the verifier can never reach them; and 172 of
-5,510 nodes carry a cost identified for themselves (294 of 807 and 139 of
+The standing numbers this work exists to move: 368 of 907 organisations have
+no candidate page at all, so the verifier can never reach them; and 173 of
+5,527 nodes carry a cost identified for themselves (both as printed on 2026-12-06;
+358 of 890 and 172 of 5,510 in the earlier count, 294 of 807 and 139 of
 5,402 when this was written). `nominate.py status --kind
 source` prints the first and `validate_published_graph.py` the second; those
 are the copies to trust, and neither is restated by hand any more.

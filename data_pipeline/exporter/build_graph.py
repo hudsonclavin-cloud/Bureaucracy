@@ -2337,8 +2337,9 @@ def mark_government_wide_receipts_attached(root: dict[str, Any]) -> int:
     tree node. A build handed none carries the published line forward as a
     payload node, and the mark landed on the exported node list instead of the
     tree, so the same checkout produced two different graphs depending on
-    whether a statement happened to be fetched that day (the first scheduled run
-    found it: 62 nodes differing, no new data). The line is attached to the root
+    whether a statement happened to be fetched that day (the first run on GitHub's
+    runner, started by hand on 2026-10-22, found it: 62 nodes differing, no new
+    data). The line is attached to the root
     by construction, so one sweep after the tree is final makes both routes the
     same graph. Idempotent.
     """

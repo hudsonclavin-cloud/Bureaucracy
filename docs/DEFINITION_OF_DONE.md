@@ -3,8 +3,9 @@
 Decided by the owner on 2026-10-21, in two rounds of multiple-choice questions.
 Every "today" figure below was last re-measured on 2026-10-25 on the published
 graph (`output/graph.json`, 5,512 nodes) except where a row or section is dated
-later (criteria 2, 3, 4(a) and 6 carry their own dates; the graph now has 5,527
-nodes); the criteria sections keep the day each
+later (criteria 2, 3 and 4(a) carry their own dates; the finish-line rows for
+criteria 1, 5, 6 and 7 and criterion 1's own table were re-read on 2026-12-06,
+when the graph has 5,527 nodes); the criteria sections keep the day each
 figure was first taken where the history matters by `scripts/validate_published_graph.py`,
 `scripts/report_cost_coverage.py`, `scripts/report_unpriced_positions.py`,
 `scripts/report_evidence_coverage.py` (criterion 3, since 2026-10-22) and
@@ -57,10 +58,13 @@ and the gate's "explained blanks" line counts the same set.
 | measure | today |
 |---|---|
 | measured cost | 173 nodes (98.9% of the anchor) |
-| estimate beside a sourced figure | 83 |
-| committee/subcommittee estimate | 240 (40 committees carry disbursements) |
-| explained blank (`costNoDocument`) | 359: 341 no held document names the unit, 18 named in one without a licensed figure |
+| estimate beside a sourced figure | 95 |
+| committee/subcommittee estimate | 242 (41 committees carry a chamber's disbursements; 6 House officer offices carry them too) |
+| explained blank (`costNoDocument`) | 360: 346 no held document names the unit, 14 named in one without a licensed figure |
 | **bare estimate — the gap** | **0** |
+
+(This table was re-read on 2026-12-06 from `docs/COST_COVERAGE.md` and the gate;
+it read 83, 240, and 359 = 341 + 18 on 2026-10-22.)
 
 **Route.**
 - The Combined Statement reviewed table (in progress; CURATION.md §22.6–22.7)
@@ -118,7 +122,11 @@ controls.
    the pull request is merged and the workflow has run once). A lead leaves the
    open count only by a recorded decision in
    `data/curation/pay_lead_decisions.json` (`needs_a_reviewed_row` keeps it open,
-   marked awaiting a row), and a decision publishes nothing.
+   marked awaiting a row), and a decision publishes nothing. The row's `basis`
+   says who decided it: the 34 recorded on 2026-12-01 were reviewed by the
+   assistant, not by the owner (each basis says so). They close their leads under
+   this item's mechanism but are not the owner's decisions, and deleting a row
+   reopens its lead. The 75 still open are the owner's to answer.
 
 **What this does not say.** It does not say pay is complete. **1,258 of 4,591
 posts (27.4%) are priced; 3,221 are not and stay not**, every one with its blank,
@@ -133,7 +141,8 @@ counterargument is in the next paragraphs: relabelling an unreachable target as
 met can be a way of not facing it. The defence is that the strict number stays
 published beside the criterion, the gate still refuses an unsourced figure, and
 the thing the old wording asked for that research can reach (the 109 leads) is
-now surfaced rather than buried among 3,221.
+now surfaced rather than buried among 3,221 (75 are still open after the
+assistant closed 34 on 2026-12-01, CURATION.md §37).
 
 | measure | today |
 |---|---|
@@ -331,15 +340,24 @@ cycles** with no manual step and no bad publish.
 below (`--plan`, `--hold`, `--offline`; `--publish` refused until three clean held
 cycles are recorded in `data/audit/update_cycles.json`), with a per-source
 `contentCheck` for step 2 and `build_change_history.py` for step 5;
-`.github/workflows/update_cycle.yml` runs it in hold mode on the 16th of each
-month and on demand and opens a pull request, which a person merges to publish.
-Two cycles have run on GitHub's runner, both started by hand (CURATION.md
-§30.5, §30.6): the first exposed two defects in this repository's own work, the
-second came out clean. Neither counts. Each cycle records what started it
-(`trigger`), and the clean streak counts only cycles the SCHEDULE started, so
-the three-cycle count starts when the workflow first fires on the 16th
-(2026-11-16 is the first), and a person's dispatch neither adds to it nor
-breaks it. The reading of "three consecutive monthly cycles" used is the
+`.github/workflows/update_cycle.yml` runs it in hold mode on the 16th to the 18th
+of each month (one scheduled cycle per month; the retries were added on
+2026-12-01) and on demand, and pushes an `update/` branch that a person merges to
+publish; the repository forbids Actions to open the pull request, so the run
+prints a compare link instead. Five runs of the workflow have been started by
+hand on GitHub's runner (2026-10-22 to 2026-10-28, `gh run list`: one failed on
+the pull-request step, one was cancelled, three finished green; CURATION.md
+§30.5, §30.6): the first exposed two defects in this repository's own work.
+None counts. Each cycle records what started it (`trigger`), and the clean
+streak counts only cycles the SCHEDULE started, so a person's dispatch neither
+adds to it nor breaks it. The schedule's first cycle ran on 2026-11-16: GitHub
+created the event at 19:36Z, ten hours after its 09:17Z cron time, and the cycle
+finished clean in hold mode and pushed `update/2026-11-16-43941153197`; it could
+not open a pull request, so its record sat on that branch alone. Merge `48b72ff`
+carries it into the pull request 15 tree; GitHub's `main` did not have it on
+2026-12-06 (three records, none from the schedule). **1 of 3 is recorded; it counts
+for the streak on `main` once that tree is merged there.** (Earlier
+versions of this paragraph said the event never fired; CURATION.md §36.1.) The reading of "three consecutive monthly cycles" used is the
 strict-but-cheaper one: three scheduled hold-mode cycles before the owner's
 switch to `--publish`; the owner delegated whether it means three more after
 the switch, and CURATION.md §32.3 settles it as three scheduled hold-mode cycles. `data_pipeline/scheduler/nightly_update.py` is
@@ -462,15 +480,15 @@ settle publishes automatically, and everything that needs judgement is held.
 
 | # | criterion | target | today | gap |
 |---|---|---|---|---|
-| 1 | Money | 0 bare estimates | 0 (359 explained blanks; 341 have no held document naming the unit) | 0 by the test; the 18 named-but-unlicensed rows are the route to more figures |
+| 1 | Money | 0 bare estimates | 0 (360 explained blanks on 2026-12-06; 346 have no held document naming the unit, 14 are named in one without a licensed figure) | 0 by the test; the 14 named-but-unlicensed rows are the route to more figures |
 | 2 | Pay | every post priced, explained by a documents-checked blank, or put to the owner as a lead | 1,258 of 4,591 priced (27.4%); the other 3,221 each carry a blank (2026-10-22); 109 leads (`docs/PAY_LEADS.md`): 34 closed on 2026-12-01 as not this post, by the assistant and not the owner, each with its reason, 75 open for the owner | 0 by the redefined test (2026-11-03); the strict count, 3,221 unpriced, is still printed |
 | 3 | Evidence | every current organisation sourced | 885 current organisations; 0 open: 39 checked-and-not-found with a standing decision to keep the name; the fortieth of the old gap, the Southwest Border Regional Commission, was confirmed on sbrc.gov by the 2026-10-28 loop | 0 open (CURATION.md §32.3); the 39 still publish their negative and none gained a method |
 | 4a | Lists | every list unit reconciled | every unmatched entry disposed, 21 of 21 curated names resolved; 14 of the 16 real units added 2026-10-26 (CURATION.md §32.1) | 0 (2026-11-02: DAU added; ESA recorded `former_body` on both lists, CURATION.md §33.1) |
 | 4b | Money traced | every measured parent sums visibly | 57 of 57 measured units with parts show the sum; not attributed 0 (2026-10-22) | $3.15tn beneath 22 units (September statement) is still apportioned to estimated children, now named |
 | R | Reader | four features | 4 of 4 (figures explain themselves; totals add up visibly; change history; export/download) | — |
-| 5 | Self-update | 3 clean automatic cycles | job and hold-mode workflow (the 16th to the 18th; one scheduled cycle per month) built 2026-10-22, retries added 2026-12-01; run on GitHub's runner by hand only; the 2026-11-16 scheduled event never fired; the first statement of a fiscal year is held by `anchor_fiscal_year_changes` (CURATION.md §36); 0 SCHEDULED cycles counted — a cycle a person started proves the job works and is not counted | three clean scheduled cycles, then the owner's switch to --publish; earliest mid-January 2027 |
-| 6 | Freshness | registry + overdue flag | registry (28 sources) + overdue flag built 2026-10-22; 25 current, 1 overdue (the AUSA pay chart), 2 closed on 2026-11-03 (FedScope closed when Federal Workforce Data became the headline headcount, CURATION.md §35) | the job that acts on "due" (criterion 5); cadences to tune |
-| 7 | Conflicts | review queue + change log | queue (53 open) and change log built 2026-10-22; withdrawals recorded with the document and why; the change budget has six rules since 2026-10-25 (a build that read no statement is held) | the job that writes both each cycle (criterion 5) |
+| 5 | Self-update | 3 clean automatic cycles | job and hold-mode workflow (the 16th to the 18th; one scheduled cycle per month) built 2026-10-22, retries added 2026-12-01; five runs on GitHub's runner started by hand (2026-10-22 to 2026-10-28) and one started by the schedule: 2026-11-16, ten hours after its cron time, clean in hold mode, branch `update/2026-11-16-43941153197` pushed and no pull request opened (Actions may not open them; its record is in the pull request 15 tree by merge `48b72ff` and was not on GitHub's `main` on 2026-12-06); the first statement of a fiscal year is held by `anchor_fiscal_year_changes` (CURATION.md §36) and a cycle held by that rule alone counts toward nothing; **1 SCHEDULED cycle recorded of 3, counting on `main` once that record is merged there** — a cycle a person started proves the job works and is not counted | two more clean scheduled cycles, then the owner's switch to --publish; earliest 2027-01-16 if the record is on `main` before the cycle due 2026-12-16 and that cycle is clean, 2027-02-16 if it is held by the fiscal-year rule |
+| 6 | Freshness | registry + overdue flag | registry (28 sources) + overdue flag built 2026-10-22; in the build of 2026-12-06: 21 current, 4 newer edition expected (the Treasury statement, USAspending File B, the House statement of disbursements, Federal Workforce Data), 1 overdue (the AUSA pay chart, re-read 2026-11-16 and still dated by the chart's own 2025-01-12), 2 closed (FedScope closed when Federal Workforce Data became the headline headcount, CURATION.md §35); the statuses move with the day | the job that acts on "due" (criterion 5); cadences to tune |
+| 7 | Conflicts | review queue + change log | queue (60 open on 2026-12-06) and change log built 2026-10-22; withdrawals recorded with the document and why; the change budget has seven rules (six since 2026-10-25, a build that read no statement is held; the seventh, since 2026-12-01, holds the first statement of a fiscal year) | the job that writes both each cycle (criterion 5) |
 
 The 3,221 in row 2 is the 3,333 positions with no pay figure, less the 112
 already explained.

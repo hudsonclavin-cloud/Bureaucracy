@@ -10,7 +10,8 @@
 # on GitHub: a workflow can only be started from the default branch, so it runs once it is merged.
 #
 # Start it: Actions > "pay leads" > Run workflow. It also runs on the 17th of each month,
-# the day after the update cycle's pull request opens.
+# the day after the update cycle's first scheduled day (the 16th; that workflow's retries run to
+# the 18th, and it cannot open a pull request itself here, so it pushes a branch a person merges).
 name: pay leads
 
 on:

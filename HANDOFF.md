@@ -1,11 +1,20 @@
 # HANDOFF — read this first, then CLAUDE.md
 
-> **Updated 2026-12-01.** The 2026-11-16 scheduled update cycle never fired; a rehearsal on that day showed the change
-> budget passing the first month of fiscal year 2027, so `anchor_fiscal_year_changes` now holds it for a person, the
-> workflow retries on the 16th to 18th with one cycle per month, and the statement's registry lag is 15 days
-> (CURATION.md §36). Open, the owner's: keep the last COMPLETED fiscal year as the headline with the new year beside it,
-> or let the headline become the new year to date (§36.3). The pay leads (docs/PAY_LEADS.md: 109, of which 34 were closed on 2026-12-01 as clear "not this post" cases, 75 open; CURATION.md §37) and the $3.15tn of
-> printed programme lines still apportioned to estimated children (criterion 4b) are not worked; analysis from a
+> **Updated 2026-12-06.** The 2026-11-16 scheduled update cycle ran, ten hours late: GitHub created the event at
+> 19:36Z for a 09:17Z cron, the cycle finished clean in hold mode, and it pushed `update/2026-11-16-43941153197` but
+> could not open a pull request (the repository forbids Actions to do so), so its record sat on that branch alone;
+> merge `48b72ff` carries it into the pull request 15 tree, and GitHub's `main` did not have it on 2026-12-06. An
+> earlier version of this paragraph said it never fired; that was wrong (CURATION.md §36.1). **1 of 3 scheduled clean
+> cycles is recorded; it counts for the streak on `main` once that tree is merged there (the streak is read from the
+> checkout's `update_cycles.json`).** A rehearsal of that cycle (the day is not recorded) showed the change budget
+> passing the first month of fiscal year 2027, so `anchor_fiscal_year_changes` now
+> holds it for a person, the workflow retries on the 16th to 18th with one cycle per month, and the statement's
+> registry lag is 15 days (CURATION.md §36). Open, the owner's: keep the last COMPLETED fiscal year as the headline
+> with the new year beside it, or let the headline become the new year to date (§36.3). The pay leads
+> (docs/PAY_LEADS.md: 109 when found, 75 open now; CURATION.md §37): the assistant, not the owner, closed 34 of them on
+> 2026-12-01 as clear "not this post" cases (each row of `data/curation/pay_lead_decisions.json` says "Reviewed by the
+> assistant ... not by the owner"; deleting a row reopens the lead), and the 75 still open are the owner's. The $3.15tn
+> of printed programme lines still apportioned to estimated children (criterion 4b) is not worked; analysis from a
 > stopped session is not kept.
 >
 > **Updated 2026-11-03.** Everything below is the state at 2026-10-12 and is out of date in its numbers. The
@@ -16,7 +25,7 @@
 > `.github/workflows/pay_leads.yml` will keep one issue open for them once merged and run (it has not yet run on GitHub; the agent workflow `go_loops.yml` is gone);
 > OPM's Federal Workforce Data is the headline headcount, FedScope's payroll stays dated March 2025
 > (CURATION.md §35); criterion 4(a)'s gap is 0 and criterion 3 reads 0 open. Three scheduled hold-mode update
-> cycles must run clean before the owner's `--publish` switch; the first is due 2026-11-16.
+> cycles must run clean before the owner's `--publish` switch; the first ran 2026-11-16 (see the 2026-12-06 note above).
 
 Written 2026-10-12 at the close of a long session. `CLAUDE.md` is the full
 record (why every rule exists); this file is the short version of **where
@@ -119,7 +128,8 @@ on any JS change).
   `output/update_cycle_report.json`; `--publish` refused until three clean
   held cycles) and `.github/workflows/update_cycle.yml` (16th of each month
   and on demand, hold mode, opens a pull request; merging publishes). No
-  scheduled cycle has run. CURATION.md §30.
+  scheduled cycle had run when this was written; the first ran on 2026-11-16
+  (CURATION.md §36.1). CURATION.md §30.
 
 - **Export, 2026-10-22.** `scripts/export_flat_csv.py` writes `output/nodes.csv`
   (one row per node, 52 columns, figures the nodes' own); the "Download" card

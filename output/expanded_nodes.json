@@ -1160,7 +1160,7 @@
             "date": "2025-01-12",
             "meaning": "the chart's own effective date",
             "basis": "",
-            "fetchedAt": "2026-11-02"
+            "fetchedAt": "2026-11-16"
           },
           "expected": {
             "next": "2026-01-12",

@@ -60,7 +60,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from data_pipeline import freshness as fr  # noqa: E402
-from data_pipeline.changes import RULE_FISCAL_YEAR_CHANGES  # noqa: E402
+from data_pipeline.changes import RULE_FISCAL_YEAR_CHANGES, fiscal_year_of  # noqa: E402
 from data_pipeline.crawler.treasury_outlays import API_URL as MTS_API_URL  # noqa: E402
 from data_pipeline.portable_paths import portable, portable_values  # noqa: E402
 
@@ -326,9 +326,13 @@ def fetch_due(block: dict[str, Any], registry: dict[str, Any], *, dry: bool) -> 
     rows = {r["id"]: r for r in registry.get("sources") or []}
     results = []
     for entry in block["sources"]:
-        # The statement is asked for every cycle: the API says outright whether a
-        # newer one exists (`nothing_newer`), and the cadence estimate (20 days)
-        # fell after the 16th, so every other month's statement was never requested.
+        # The statement is asked for every cycle, whatever the registry says: the API
+        # says outright whether a newer one exists (`nothing_newer`). The registry's lag
+        # was 20 days until 2026-12-01 (15 since), which fell after the 16th, so the
+        # scheduled run of 2026-11-16 did not ask for October's statement (its report
+        # lists only FedScope and the AUSA chart as due). The registry's status still
+        # decides the report's due list and what the panel prints; a statement that is
+        # merely "current" by the estimate is asked for anyway.
         ask_always = entry["id"] == "monthly_treasury_statement"
         if entry["statusAtBuild"] == fr.STATUS_CLOSED or (entry["statusAtBuild"] == fr.STATUS_CURRENT and not ask_always):
             continue
@@ -401,14 +405,65 @@ def clean_streak(cycles: list[dict[str, Any]]) -> int:
     return streak
 
 
-def tripped_budget_rules() -> list[str]:
-    """The change budget rules the latest recorded build tripped, by name (empty when none, or when nothing was recorded)."""
+BUDGET_HELD_REASON = "the change budget held the build"
+
+
+def build_timestamp() -> str | None:
+    """The timestamp the build just run was stamped with: `output/pipeline_stats.json`'s, which `build_change_history.py` records
+    as the entry's `builtAt`. None when the stats cannot be read."""
+    try:
+        stats = json.loads((PROJECT_ROOT / "output" / "pipeline_stats.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    stamp = stats.get("timestamp") if isinstance(stats, dict) else None
+    return stamp if isinstance(stamp, str) and stamp else None
+
+
+def latest_budget_entry(built_at: str | None = None) -> dict[str, Any] | None:
+    """The newest change-history entry, and only if it is THIS build's: when `built_at` is given the entry must carry it.
+
+    The history step records the entry for a build as the newest one, so the newest entry is this build's unless that step
+    died before writing, or kept an entry already recorded for the timestamp (it does not stack a build twice), or the file
+    cannot be read. In each of those the newest entry describes another build, and attributing its rules to this one would
+    excuse or blame the wrong cycle. None means "nothing that can be attributed to this build"."""
     try:
         history = json.loads((PROJECT_ROOT / "output" / "change_history.json").read_text(encoding="utf-8"))
-        rules = history[0]["budget"]["rules"]
-        return [str(r["rule"]) for r in rules if r.get("tripped")]
+        entry = history[0]
     except (OSError, ValueError, KeyError, IndexError, TypeError):
-        return []
+        return None
+    if not isinstance(entry, dict) or (built_at is not None and entry.get("builtAt") != built_at):
+        return None
+    return entry
+
+
+def tripped_rules_of(entry: dict[str, Any] | None) -> list[str] | None:
+    """The change budget rules an entry tripped, by name: an empty list when it tripped none, None when there is no entry
+    (not the same fact, and the second is never an excuse for a hold)."""
+    try:
+        return [str(r["rule"]) for r in entry["budget"]["rules"] if r.get("tripped")]  # type: ignore[index]
+    except (KeyError, TypeError, AttributeError):
+        return None
+
+
+def tripped_budget_rules(built_at: str | None = None) -> list[str] | None:
+    """The change budget rules the latest recorded build tripped (see `latest_budget_entry`); None when there is nothing to read."""
+    return tripped_rules_of(latest_budget_entry(built_at))
+
+
+def designed_hold(held: bool, tripped: list[str] | None, reasons: list[str], entry: dict[str, Any] | None) -> bool:
+    """A cycle held by the yearly rule and by nothing else, on a statement of a LATER fiscal year than the build before it.
+
+    Held on purpose, for a person (changes.RULE_FISCAL_YEAR_CHANGES); every other hold means somebody must look. It takes the
+    rule alone in the entry THIS build recorded, no other reason the cycle was held, and anchors that really cross a fiscal
+    year forward: a statement whose stated year contradicts its record date trips the same rule and is not a rollover."""
+    if not held or tripped != [RULE_FISCAL_YEAR_CHANGES] or reasons != [BUDGET_HELD_REASON]:
+        return False
+    try:
+        before = fiscal_year_of(entry["anchor"]["before"]["recordDate"])  # type: ignore[index]
+        after = fiscal_year_of(entry["anchor"]["after"]["recordDate"])  # type: ignore[index]
+    except (KeyError, TypeError):
+        return False
+    return before is not None and after is not None and after > before
 
 
 def cycle_month(record: dict[str, Any]) -> str | None:
@@ -438,6 +493,11 @@ def main(argv: list[str] | None = None) -> int:
 
     started = now_iso()
     today = date.today()
+    # This guard reads data/audit/update_cycles.json of the CHECKED-OUT ref, which on a runner is main. A month's
+    # record that lives only on an unmerged update/ branch is therefore invisible to it: that state (a branch
+    # pushed, no pull request opened) is the workflow's, decided by scripts/update_cycle_guard.sh from the remote
+    # and GitHub. This one fires only when the month's pull request was merged and its branch deleted; it is
+    # harmless then, because nothing runs and nothing is staged for the workflow to push.
     if not args.plan and trigger_of_this_run() == SCHEDULED_TRIGGER:
         earlier = scheduled_cycle_of_month(load_cycles(), started[:7])
         if earlier is not None:
@@ -498,7 +558,7 @@ def main(argv: list[str] | None = None) -> int:
     # A rebuild handed no statement carries the published Treasury lines forward
     # (`reused_from_previous_build`) and, on a clean checkout, drops the
     # attachToRoot mark the receipts line earned in the build that applied the
-    # statement. The first scheduled run showed it: nothing was due, so the
+    # statement. The first run on GitHub's runner (started by hand, 2026-10-22) showed it: nothing was due, so the
     # rebuild read none. The newest committed statement is the input whenever no
     # newer one was fetched, so the same checkout always rebuilds the same graph.
     rebuild_from = new_statement or newest_committed_statement()
@@ -517,11 +577,12 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  step {'change budget and review queue':40} exit {budget['exit']:3} {budget['seconds']:7.1f}s")
     if budget["exit"] == 3:
         report["held"] = True
-        report["reasons"].append("the change budget held the build")
+        report["reasons"].append(BUDGET_HELD_REASON)
     elif budget["exit"] != 0:
         report["held"] = True
         report["reasons"].append(f"the change history step exited {budget['exit']}")
-    report["budgetRulesTripped"] = tripped_budget_rules()
+    budget_entry = latest_budget_entry(build_timestamp())
+    report["budgetRulesTripped"] = tripped_rules_of(budget_entry)
     step("gate", [PYTHON, str(PROJECT_ROOT / "scripts" / "validate_published_graph.py")])
     if not args.no_tests:
         step("test suite", [PYTHON, "-m", "pytest", "tests/", "-q", "-p", "no:cacheprovider"], timeout=5400)
@@ -544,9 +605,8 @@ def main(argv: list[str] | None = None) -> int:
 
     clean = not report["held"]
     report["clean"] = clean
-    # held by the yearly rule and by nothing else: no step failed, no other budget rule tripped
-    report["designedHold"] = bool(report["held"] and report["budgetRulesTripped"] == [RULE_FISCAL_YEAR_CHANGES]
-                                  and report["reasons"] == ["the change budget held the build"])
+    # held by the yearly rule and by nothing else: no step failed, no other budget rule tripped, and the entry that says so is this build's
+    report["designedHold"] = designed_hold(report["held"], report["budgetRulesTripped"], report["reasons"], budget_entry)
     report["publishable"] = bool(args.publish and clean and streak >= CLEAN_CYCLES_BEFORE_PUBLISH)
     report["finishedAt"] = now_iso()
     report["verdict"] = ("PUBLISHABLE: every check passed and three held cycles were clean" if report["publishable"]

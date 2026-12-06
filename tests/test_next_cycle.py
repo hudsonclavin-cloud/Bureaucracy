@@ -141,6 +141,21 @@ class CycleTests(unittest.TestCase):
     def test_nothing_to_do(self):
         self.assertIn("## Nothing to do", self.run_cycle(numbers(), None))
 
+    def test_the_money_row_does_not_say_the_named_blanks_are_among_the_explained_ones(self):
+        """`estimate_explained_blank` and `estimate_named_in_a_held_document` are disjoint cost classes (every node is in
+        exactly one, tests/test_cost_coverage.py), so 346 + 14 are 360 blanks, not 346 of which 14 are named."""
+        now = numbers(mr=14)
+        now["money"]["explained_blanks"] = 346
+        text = self.run_cycle(now, None)
+        self.assertIn("346 explained blanks (no held document names the unit) and 14 more named in a held document", text)
+        self.assertIn("two classes that do not overlap", text)
+        self.assertNotIn("of them named in a held document", text)
+
+    def test_the_pay_route_says_a_closing_row_names_who_reviewed_it(self):
+        text = self.run_cycle(numbers(pr=75), None)
+        self.assertIn("Reviewed by the assistant", text)
+        self.assertIn("is not the owner's answer", text)
+
     def test_record_appends_one_line_with_the_numbers(self):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)

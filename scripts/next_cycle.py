@@ -83,8 +83,10 @@ def measure(graph: dict) -> dict:
     # docs/DEFINITION_OF_DONE.md criterion 2 (redefined 2026-11-03): every post is priced, carries an explained
     # blank (`payNoDocument`: six documents read, what each prints), or carries a terminal reason
     # (`not_federally_paid`). The gap is the posts with none of those. Reach is the open pay leads: posts whose
-    # title the export prints under their own agency, which only a person can tie to the post. A beneath-replaced
-    # post is paused, not researched, but still needs its blank, so it stays in the gap if it lacks one.
+    # title the export prints under their own agency, which only a person can tie to the post. A lead leaves that
+    # count by a recorded decision, and a row of data/curation/pay_lead_decisions.json says in its basis who
+    # reviewed it: the 34 of 2026-12-01 say the assistant, not the owner. A beneath-replaced post is paused, not
+    # researched, but still needs its blank, so it stays in the gap if it lacks one.
     open_pay = sum(
         1 for rows in groups.values() for row in rows
         if row["reason"] not in TERMINAL_PAY_REASONS and row["blank"] is None
@@ -125,7 +127,9 @@ ROUTES = {
         "Bring the open leads (docs/PAY_LEADS.md) to the owner. Do not decide which organisation is the post's: "
         "the matching rules refuse to guess and so do you.",
         "On the owner's answer: a reviewed row (the pay modules re-check it against the document) or a decision in "
-        "data/curation/pay_lead_decisions.json with the reason.",
+        "data/curation/pay_lead_decisions.json with the reason. The reason says who reviewed it: a row an assistant "
+        "wrote says \"Reviewed by the assistant ..., not by the owner\" and is not the owner's answer "
+        "(docs/PAY_LEADS.md says how many closed rows say so; deleting a row reopens its lead).",
         "A post with no blank is a gap: python scripts/regenerate_published_graph.py, then the derive steps.",
     ],
 }
@@ -188,7 +192,8 @@ def render(now: dict, pick: str | None, metric: str, stop: str | None, budget=No
         f"| Evidence | **{e['gap']}** | {e['reach']} | {e['sourced']} of {e['organisations']} current organisations "
         "carry a verification method; the rest carry a recorded reason |",
         f"| Money | **{m['gap']}** | {m['reach']} | {m['bare_estimates']} bare estimates; {m['explained_blanks']} explained "
-        f"blanks, {m['named_in_a_held_document']} of them named in a held document with no licensed figure; "
+        f"blanks (no held document names the unit) and {m['named_in_a_held_document']} more named in a held document "
+        f"with no licensed figure (two classes that do not overlap); "
         f"{m['committee_estimates']} committee estimates counted apart |",
         f"| Pay | **{p['gap']}** | {p['reach']} | {p['priced']} of {p['positions']} posts priced; the gap is every "
         "unpriced post with neither a documents-checked blank nor a terminal reason (DEFINITION_OF_DONE.md "

@@ -1006,7 +1006,10 @@ class ReviewedGateTests(unittest.TestCase):
                 **ident, "basisUrl": "https://www.govinfo.gov/link/uscode/12/241?link-type=html"}}),
             "a govinfo page that is not the Code": (None, {**good, "identification": {
                 **ident, "basisUrl": "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-072"}}),
-            "a basis read in the future": (None, {**good, "identification": {**ident, "basisCheckedAt": "2027-01-01T00:00:00Z"}}),
+            # These cases run as of REVIEWED_TODAY, the real date, so "the future" has to be a date no
+            # calendar reaches: 2027-01-01 was future until that day, and from it this case passed
+            # the gate without a violation (found by running the suite with the clock moved, 2026-12-06).
+            "a basis read in the future": (None, {**good, "identification": {**ident, "basisCheckedAt": "2099-01-01T00:00:00Z"}}),
             "a scope claimed on a reviewed row": (None, {**good, "scopedOffice": "Vice Chair for Supervision", "scopedOrganisationId": "exec-regulatory-fed"}),
             "a statutory title the Code prints for another level": (None, {**good, "statutoryTitle": "Chairman, Board of Governors of the Federal Reserve System"}),
             "a level the Code does not set for members": (None, {**good, "payLevel": "I", "amount": EXECUTIVE_SCHEDULE_RATES["I"],

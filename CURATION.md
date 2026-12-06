@@ -7308,7 +7308,7 @@ the summary off the served file.
 mitigation: for its first three cycles it runs in hold-everything mode and a
 person approves each publish. `scripts/update_cycle.py` is the job and
 `.github/workflows/update_cycle.yml` runs it on the 16th of each month and on
-demand.
+demand (the 16th to the 18th since 2026-12-01, one scheduled cycle a month, §36.2).
 
 ### 30.1 What one cycle does
 
@@ -7530,7 +7530,7 @@ for each:
   so a run on the 12th could precede the statement and leave the anchor a month
   stale while reporting a clean cycle. The 16th follows it in every month; a test
   pins the day at 14 or later. The registry's own 20-day lag for the statement
-  is unchanged.
+  was left as it was then; it is 15 days since 2026-12-01 (§36.2).
 - **The carry-forward rebuild is the same graph.** A build handed no statement
   dropped `attachToRoot` from the government-wide receipts line on the tree node
   (the mark landed on the exported node list instead). `mark_government_wide_
@@ -7565,8 +7565,8 @@ carry the sixth rule:
 - **The queue closed events nobody had reviewed.** A record of something a
   build DID (a hold, a removal, a withdrawal, a measured cost that moved under a
   new statement) closed when the next build, finding nothing, no longer
-  produced it; the first scheduled run closed seven this way, the September
-  moves, unreviewed. `EVENT_QUEUE_KINDS` stay open until a person resolves them;
+  produced it; a run on GitHub's runner (2026-10-22, started by hand) closed seven
+  this way, the September moves, unreviewed. `EVENT_QUEUE_KINDS` stay open until a person resolves them;
   the four condition kinds (a disagreement, a dispute, an unreadable page, an
   overdue source) still close when the graph stops being in that state.
   `tests/test_change_history.py` pins both directions.
@@ -7716,7 +7716,12 @@ quarter while testing nothing the first three do not. Risk: a publish step that
 has never run unattended is exercised first on the fourth cycle. Mitigation: the
 fourth cycle's first publish still goes through the same change budget and the
 same gate, and `--publish` stays refused until the streak is three. The earliest
-completion is the third scheduled run, 2027-01-16. What would change it: a bad
+completion is the third scheduled run: the first ran on 2026-11-16 and was clean
+(§36.1), so 2027-01-16 if the cycle of 2026-12-16 is clean too, and 2027-02-16 if it
+is held by the fiscal-year rule alone, which neither counts nor breaks the run
+(`designedHold`, §36.2). Both dates assume the 2026-11-16 record is on `main` before
+the 2026-12-16 cycle starts: that run reads the checkout's `update_cycles.json`, and
+on 2026-12-06 `main`'s own file held no scheduled record (§36.1). What would change it: a bad
 publish, or the owner preferring the stricter reading, which is one constant
 (`CLEAN_CYCLES_BEFORE_PUBLISH`) plus the streak rule.
 
@@ -7740,7 +7745,12 @@ Statistics Administration, the latter on two lists).
 Not decided here because it is not this repository's to decide: the repository
 setting "Allow GitHub Actions to create and approve pull requests". Without it
 each scheduled cycle ends with an `update/` branch and a compare link in the job
-summary instead of a pull request; the cycle still counts.
+summary and in one open issue labelled `update-cycle` (the issue is what puts it in a person's mail: §36.2) instead
+of a pull request. The cycle counts once its record is merged into
+`main`: the streak is read from the checkout's `data/audit/update_cycles.json`, so a
+record left on an unmerged branch is not there for the next run to see (the cycle of
+2026-11-16 was in that state on 2026-12-06: its record is on the pushed branch and,
+through merge `48b72ff`, in the pull request 15 tree, and not on `main`, §36.1).
 
 ## 33. The research sweep of 2026-11-02: the unsure list entries, FedScope's successor and the OMB-named rows
 
@@ -7944,8 +7954,10 @@ notifies nobody. **It has not yet run on GitHub**: a workflow can only be starte
 branch, so it is untested there until this change is merged. It needs no secret and not the "create and approve pull
 requests" repository setting, and a test asserts it contains neither a model, a secret, a push
 nor a pull-request step. `scripts/next_cycle.py` measures pay as the gap (posts with neither a
-blank nor a terminal reason: 0) and the reach (the open leads: 109); because only the owner can
-lower the reach, the loop's stop rule will ask rather than invent work.
+blank nor a terminal reason: 0) and the reach (the open leads: 109 when this was written, 75 after
+§37). The design was that only the owner's answers lower the reach, so that the loop's stop rule asks
+rather than invents work; §37's 34 closures were made by the assistant, not the owner (each basis in
+`data/curation/pay_lead_decisions.json` says so), and lowered it too.
 
 ### 34.3 Federal Workforce Data, measured before it was built
 
@@ -8061,13 +8073,30 @@ on what has not appeared, as stated; the per-record FWD pay figures are not read
 
 ### 36.1 What was found
 
-On 2026-11-16 the update job was due and did not run: GitHub started no scheduled event (every run of the workflow so
-far had been started by hand). Rehearsing it on that day, with the October 2026 statement (record date 2026-10-31, the
-FIRST month of fiscal year 2027) fetched through the job's own function and rebuilt exactly as the job rebuilds, showed
-three things:
+The update job's scheduled run of 2026-11-16 was late, not absent, and its record did not reach `main`. GitHub created
+the scheduled event at 19:36:46Z, about ten hours after the 09:17 UTC cron time (run 43941153197; `gh run list --workflow
+update_cycle.yml` and `gh run view 43941153197` show event `schedule`, conclusion success). The cycle recorded a clean
+hold-mode cycle (`data/audit/update_cycles.json`: startedAt 2026-11-16T19:37:40Z, trigger `schedule`, clean; verdict
+"CLEAN, held by mode: 1 of 3 clean scheduled held cycles once this one is recorded") and pushed the branch
+`update/2026-11-16-43941153197`. It opened no pull request, because the repository forbids Actions to open them (the run's
+annotation prints the compare link), so its record sat on that branch alone. Merge `48b72ff` carries it into the pull
+request 15 tree. It is not on `main`: on 2026-12-06 `gh api repos/hudsonclavin-cloud/Bureaucracy/contents/data/audit/update_cycles.json?ref=main`
+returned three records (2026-10-22 twice, 2026-11-02 manual) and no scheduled one, and `gh api .../compare/main...cb54ac1`
+reported the commit diverged from `main`. So the clean scheduled streak is 1 of 3 in the pull request 15 tree and 0 on `main`
+until that record is merged there.
+Earlier versions of this section, of HANDOFF.md, of criterion 5 and of the workflow's comment said the event never fired
+and that GitHub had dropped it. That was wrong: it was the first run the schedule started (the five earlier runs of the
+workflow, `gh run list`, were all started by hand). A skipped or a late event is what the retries and the
+one-cycle-per-month guard below are for.
+
+A rehearsal of that cycle with the October 2026 statement (record date 2026-10-31, the FIRST month of fiscal year 2027)
+fetched through the job's own function and rebuilt exactly as the job rebuilds (the repository does not record the date
+the rehearsal was run) showed three things:
 
 1. The registry gave the statement a 20-day lag, so on the 16th the statement for the month just ended was never due:
-   the job would have refreshed it every other month.
+   the job would have refreshed it every other month. The scheduled run itself shows it: its report
+   (`output/update_cycle_report.json`) lists FedScope and the AUSA pay chart as due, fetches the chart, and asks for no
+   statement; the anchor is 2026-09-30 before and after.
 2. Adopting the October statement passed every check. The anchor fell from $7,395.8bn (fiscal year 2026 complete) to
    $773.0bn, the median measured cost fell to 7.9% of its figure, 15 measured lines changed sign and one lost its line
    (the Corporation for Public Broadcasting), 121 large moves were queued as events, and the change budget printed
@@ -8088,10 +8117,40 @@ three things:
   streak (a cycle a person started is treated the same way); any other held scheduled cycle still breaks it. The record
   names the tripped rules (`budgetRulesTripped`).
 - The statement's registry row: `lagDays 15`, `overdueMarginDays 35`, so it is due from the 16th and not overdue before
-  the 19th to the 22nd.
-- The workflow fires on the 16th to the 18th. Only one scheduled cycle per calendar month runs and is recorded: a guard
-  step skips a firing when the branch `update/scheduled-YYYY-MM` already exists on the remote (a scheduled run's branch
-  is named that), and the script itself exits 0 having written nothing when a scheduled cycle of the month is recorded.
+  the 19th to the 22nd of the following month (`docs/SOURCE_REGISTRY.md`: October's statement expected by 2026-11-15,
+  overdue after 2026-12-20).
+- The job asks for the statement on every cycle whatever the registry says (`fetch_due` in `scripts/update_cycle.py`, from
+  pull request #16, Windows and the audit's fixes, merged into `main` on 2026-12-06): the API says outright whether a newer record date
+  exists, and the cycle records `nothing_newer` when it does not. That change was written against the old 20-day lag.
+  With the lag at 15 days the registry also calls the statement due from the 16th, so the two overlap on purpose; what
+  the lag still decides is the status the registry, the report's due list and the panel print, not whether it is asked for.
+- The workflow fires on the 16th to the 18th. Only one scheduled cycle per calendar month runs and is recorded. The
+  first guard skipped a firing whenever the branch `update/scheduled-YYYY-MM` existed on the remote, which is the wrong
+  test: the scheduled run of 2026-11-16 (run 43941153197, started about ten hours after its cron time, on the version of
+  the workflow that fired once a month and named its branch `update/<date>-<run id>`) pushed its branch, could not open a
+  pull request ("GitHub Actions is not permitted to create or approve pull requests"), printed that as a warning and in
+  its job summary, and ended green; no pull request has ever had that branch as its head (`gh pr list --head ...
+  --state all`, 2026-12-06). With the repository setting off (`can_approve_pull_request_reviews` is `false` in
+  `actions/permissions/workflow`), a branch with no pull request is the normal result of a cycle, so the guard must not
+  read a branch as "somebody has been told".
+- Since 2026-12-06 `scripts/update_cycle_guard.sh decide` runs first and says `run` (no branch of the month on the
+  remote, or a firing that is not the schedule's), `skip` (the branch is there AND a pull request of this repository in any
+  state, or an open issue labelled `update-cycle` carrying the branch's marker, names it) or `notify` (the branch is
+  there and neither does: the first firing pushed it and never announced it, for instance because it was cancelled).
+  `notify` does not run the cycle again; `announce` opens the pull request and, where the repository refuses that, keeps
+  ONE issue open for the branch (created once; edited and commented on at each later refresh, because an edit notifies
+  nobody), writes the refusal and the compare link in the job summary and a warning, and fails the run only when no issue
+  could be kept either. A failed lookup (the remote, `gh pr list`, `gh issue list`) stops the step with an error: a wrong
+  guess is a duplicate or a silence, a red run is mail. A closed pull request counts (a person's decision); a closed
+  issue does not (the next firing opens it again, at most twice more in the month). A cycle that crashed (an exit code
+  other than 0, clean, or 3, held) commits and pushes nothing and fails the run: it used to commit whatever the half-run
+  left beside the previous cycle's stale report. The workflow gained `issues: write` and nothing else; nothing pushes to
+  `main` and no secret is used. The script's own month guard (`scripts/update_cycle.py`) reads the record of the checked-out
+  ref, which is `main`: it cannot see a record that exists only on an unmerged update branch, so it is not what stops a
+  retry in that state, and it fires only when the month's pull request was merged and its branch deleted, where it is
+  harmless (nothing runs, nothing is staged). `tests/test_update_cycle.py` runs every row of the decision table against a
+  local bare repository and a stub `gh`; it has never run against GitHub, and the workflow itself has not fired since the
+  change.
 - `test_the_known_states_on_the_published_graph` derives the Federal Workforce Data status from the block's own dates.
 
 ### 36.3 Not built, and why
@@ -8110,8 +8169,99 @@ statement is already committed; if the job ever misses a September, the fiscal y
 
 ### 36.4 What would change this
 
+Corrected 2026-12-06 (§36.1): the scheduled cycle of 2026-11-16 ran, late, and is the first of the three once its record is
+on `main`. A scheduled cycle counts only once its record is merged into `main`, because the streak is read from the
+checkout's `update_cycles.json`; with Actions forbidden to open pull requests, a person opens the compare link from the
+run's annotation and merges the branch. Until the 2026-11-16 record is on `main`, the cycle of 2026-12-16 would find no
+scheduled record there and would record itself as the first. A cycle held by the fiscal-year rule alone is recorded
+`designedHold` and neither counts nor breaks the run, so if December's is held the count stays at one after it and the
+third clean scheduled cycle is 2027-02-16 at the earliest rather than 2027-01-16 (§32.3, Decision 3); both dates assume
+the 2026-11-16 record is on `main` first. Read "drops the 16th again" in the last sentence below as "is late or skips the
+16th": the event of 2026-11-16 was late, not dropped.
+
 The held cycle of 16 December will be the first test: the November statement (FY2027, two months) should hold under
 `anchor_fiscal_year_changes` and be recorded `designedHold`. If GitHub drops the 16th again, the 17th and 18th retry it.
+
+### 36.5 The rule and its plumbing, reviewed (2026-12-06)
+
+The rule had been added without an independent review. Read against synthetic graphs for every boundary
+(`tests/test_fiscal_year_rule_review.py`, 29 tests, each pinned both ways), and with the real `update_cycle.main` run
+under stubs in a temporary project root, it was sound where it mattered and wrong in the places below. The names the
+review was asked about: there is no `ALL_RULES`; the module's tuple is `BUDGET_RULES` (`BUDGET_RULES_SIX` for the six-rule
+set) and the gate's is `CHANGE_BUDGET_RULES` / `CHANGE_BUDGET_RULES_SIX`.
+
+**Sound, and now pinned.** 2026-09-30 to 2026-10-31 trips and 2026-12-31 to 2027-01-31 does not; the job fetches only the
+newest statement, so 2026-09-30 to 2026-11-30 is one rollover and not two; a record date with a time part, a leap day and a
+leap year's own boundary (2028-09-30 to 2028-10-31) read as the date they name; a new anchor older than the previous one
+across the boundary trips both this rule and `anchor_period_goes_backwards`; the first entry of an empty history is
+recorded at the top and `build_change_history.py --record` returns 3 after the entry is on disk. Every `builtAt` in
+`git log --all -p -- output/change_history.json` of this checkout (11 distinct values) is an ISO date with `+00:00`, so the
+gate's prefix comparison was right for every entry the history holds. A held entry whose rules all say `tripped: false`
+was already refused (`held` must equal the rules' own verdict). A month's retry cannot record a second scheduled cycle:
+the workflow's branch guard and the script's month guard both key on the UTC month, and a designed hold is a recorded
+scheduled cycle like any other; `clean_streak` skips a designed hold and a cycle a person started, and a held scheduled
+cycle without the new field still breaks the run.
+
+**Wrong, and fixed.**
+
+1. *The hold was attributed to whatever entry was newest.* `tripped_budget_rules` read `history[0]` after the history
+   step, without checking it was this build's. When that step records nothing for the build (it died, or it kept an entry
+   already recorded for the timestamp) the newest entry belongs to another build. Reproduced on the old code: a build held
+   with exit 3 whose own entry was never written, beside a stale entry that tripped only the yearly rule, was recorded
+   `budgetRulesTripped: [anchor_fiscal_year_changes]` and `designedHold: true`, verdict "HELD BY DESIGN". The entry is now
+   read only if it carries the timestamp `output/pipeline_stats.json` gave the build (the one the history step records as
+   `builtAt`); otherwise `budgetRulesTripped` is `None`, which is not `[]` ("no rule tripped"), and nothing excuses the hold.
+   An unreadable history gave `[]` before and gives `None` now; both left `designedHold` false, but only the second says
+   the record could not be read.
+2. *A designed hold did not require a rollover.* It required the yearly rule alone. A new check below can trip that rule
+   without a change of year, so `designed_hold()` also reads the entry's own anchors and requires a LATER fiscal year than
+   the build before.
+3. *The summary's stated fiscal year was ignored.* `__budgetSummary.fiscal_year` is the publisher's `record_fiscal_year`
+   (the crawler copies it from the Total Outlays row); the rule read the record date alone. On the old code a summary stating
+   2027 against a record date of 2026-09-30 passed every rule. It is now recorded in the entry's anchor
+   (`statedFiscalYear`) and a stated year that contradicts the date holds the build, with its own detail and no claim that
+   it is a new year; a stated year the summary does not carry, or carries unreadably, is not a contradiction, and an old
+   record that contradicts itself does not hold a build whose own anchor is consistent. Checked against the October 2026
+   statement the 2026-11-16 rehearsal fetched (a copy kept outside the repository: every row states `record_fiscal_year`
+   "2027" for record date 2026-10-31), so the check does not trip on a real first statement of a year: the September 2026
+   summary against that October one trips this rule and no other, and the October summary against itself trips nothing.
+   The four statements committed under `tests/fixtures` are dated 2025-09-30, 2026-07-31, 2026-08-31 and 2026-09-30, so
+   none of them covers a first month of a fiscal year.
+4. *`fiscal_year_of` guessed.* It returned a year for a month that does not exist (`2026-13-01` gave 2027, `2026-00-10`
+   gave 2026) and for a day that does not (`2027-02-29` gave 2027). It reads a real calendar date, a bare month, or either
+   followed by a time part, and nothing else. That made a non-empty record date that is no date pass every rule (only an
+   EMPTY date tripped `anchor_lost`), so an anchor whose date is not a date now trips `anchor_lost` ("(not a date)").
+5. *The detail said the wrong thing.* With no readable date on the previous build it printed "the anchor stays in fiscal
+   year 2027" (it could not know). It now says no year could be compared. A statement older than the one before, across the
+   boundary, was described as "the first build of a fiscal year"; it is now described as going back.
+6. *The gate's dated acceptance could be passed in three ways.* `builtAt` null, empty or not a timestamp read as "before
+   everything" and exempted an entry from every rule beyond the original five (the old gate accepted five rules on
+   `builtAt: null` and on `""`); an offset written into the timestamp moved the date across midnight (a six-rule entry at
+   `2026-11-30T23:30:00-05:00`, which is 2026-12-01 04:30 UTC, was accepted); and the seventh rule's `tripped` flag was
+   never tied to the anchors the same entry records (an entry whose anchors crossed a fiscal year and whose rule passed was
+   accepted). The gate now reads `builtAt` as a UTC date (`change_built_date`), refuses an unreadable one and holds it to
+   every rule, requires the flag to follow from the entry's anchors (`change_fiscal_year_rule_violations`, the module's
+   `fiscal_year_of` mirrored stdlib-only in `change_fiscal_year` and pinned equal over the same inputs), and refuses a
+   six-rule entry whose anchors carry `fiscalYear` or `statedFiscalYear` (the committed history has `fiscalYear` on exactly the two
+   entries that carry seven rules): seven-rule code wrote that field, so dating the entry early does not make it an older one.
+7. *`--replace` moved an older entry to the top.* The replaced entry became the "latest" one the gate checks against the graph
+   and the update job reads. It now keeps its place.
+
+**Not changed, and why.**
+
+- The gate cannot tell an entry that a person back-dated AND stripped of `fiscalYear` and the seventh rule from an old one:
+  nothing else in an entry says which code wrote it. The checks above make that two coordinated edits instead of one.
+- When the history step keeps an entry already recorded for the timestamp, the exit code is the fresh diff's verdict and the
+  entry at the top is the standing one (`--record` says so). `update_cycle` takes the standing entry when it is the newest
+  and the build's, so a kept entry that says "yearly rule only" beside a fresh diff that tripped more could still read as a
+  designed hold. It needs the same stats timestamp recorded twice in one cycle, which the cycle does not do; a regeneration
+  that fails to write the stats already adds its own reason (`regenerate the graph exited N`), which excuses nothing.
+- `js/ui.js` has no label for the rule (`CHANGE_RULE_LABELS`), so the card prints the spelled-out id, "anchor fiscal year
+  changes", before the detail. A label is a JS change and the manual `?v=` bump; it is left to whoever next changes the page.
+- Three suite tests failed when the October statement was adopted in the 2026-11-16 rehearsal (§36.1 item 3). Those pins
+  are outside this review. What it checks is that a cycle whose suite fails is not a designed hold, because the failing
+  suite is a reason of its own (`reasons` is then not the budget's alone): a rollover cycle reads "HELD BY DESIGN" only if
+  every other step passed.
 
 
 ## 37. Thirty-four pay leads closed as "not this post" (2026-12-01)

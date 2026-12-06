@@ -142,7 +142,8 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(by_id["opm_fedscope_employment"]["statusAtBuild"], fr.STATUS_CLOSED)
         # Federal Workforce Data's status depends on the day the graph was built (its next edition is expected
         # about 40 days after a month's end): pin it to the block's own dates, never to a literal, or any rebuild
-        # after the expected-by date fails with no data change at all (found 2026-11-16).
+        # after the expected-by date fails with no data change at all (found in the rehearsal of the
+        # 2026-11-16 update cycle, CURATION.md section 36.1).
         fwd = by_id["opm_fwd_employment"]
         self.assertEqual(fwd["copy"]["date"], "2026-08-31")
         built_on = fr.parse_date(self.block["asOf"])

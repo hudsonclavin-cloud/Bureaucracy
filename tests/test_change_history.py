@@ -99,6 +99,10 @@ class DiffTests(unittest.TestCase):
 
         five = copy.deepcopy(history[0])
         five["budget"]["rules"] = [r for r in five["budget"]["rules"] if r["rule"] in ch.BUDGET_RULES_ORIGINAL]
+        # an entry the code of its day wrote has no `fiscalYear` in its anchors: seven-rule code added it, and the gate
+        # refuses an entry that has it and fewer than seven rules, whatever date it gives itself
+        for side in ("before", "after"):
+            five["anchor"][side].pop("fiscalYear", None); five["anchor"][side].pop("statedFiscalYear", None)
         five["builtAt"] = "2026-10-22T08:00:00Z"
         self.assertEqual(budget_violations([five, five]), [], "recorded before the sixth rule existed")
         five["builtAt"] = gate.CHANGE_BUDGET_SIXTH_RULE_FROM + "T08:00:00Z"

@@ -233,7 +233,7 @@ repository's own classifiers, so its three counts equal the generated reports':
 |---|---|---|
 | Evidence | `report_evidence_coverage.py`'s gap classes | organisations carrying a recorded reason, no method |
 | Money | bare estimates, `report_cost_coverage.py` | blanks named in a held document with no licensed figure |
-| Pay | unpriced posts with neither a documents-checked blank nor a terminal reason | open pay leads (`scripts/find_pay_leads.py`): posts the current Plum export prints under their own agency that a person has not decided |
+| Pay | unpriced posts with neither a documents-checked blank nor a terminal reason | open pay leads (`scripts/find_pay_leads.py`): posts the current Plum export prints under their own agency that no recorded decision has closed (each row of `data/curation/pay_lead_decisions.json` says in its basis who reviewed it; the 34 of 2026-12-01 say the assistant, not the owner) |
 
 It picks in the owner's order of 2026-10-21 (evidence, then money, then pay),
 takes the first criterion with an open gap and, when every open gap is zero

@@ -8,8 +8,11 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -23,6 +26,7 @@ for extra in (PROJECT_ROOT, PROJECT_ROOT / "scripts"):
 from scripts import update_cycle as uc  # noqa: E402
 
 WORKFLOW = PROJECT_ROOT / ".github" / "workflows" / "update_cycle.yml"
+GUARD = PROJECT_ROOT / "scripts" / "update_cycle_guard.sh"
 PUBLISHED = PROJECT_ROOT / "output" / "graph.json"
 
 
@@ -324,8 +328,10 @@ class FetchHintTests(unittest.TestCase):
 
 
 class StatementIsAskedForEveryCycleTests(unittest.TestCase):
-    """The cadence put the next statement 20 days after its month, past the
-    16th, so the run of 2026-11-16 never asked for October's."""
+    """The registry's lag put the next statement 20 days after its month (until
+    2026-12-01; it is 15 now), past the 16th, so the scheduled run of 2026-11-16
+    did not ask for October's (its report lists only FedScope and the AUSA chart
+    as due). The job asks whatever the registry's status says."""
 
     @staticmethod
     def _plan(*entries):
@@ -363,7 +369,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('git push -u origin "$BRANCH"', text)
         self.assertNotIn("push origin main", text)
         self.assertNotIn("push -f", text)
-        self.assertIn("gh pr create", text)
+        # the pull request is opened by the guard script, which keeps an issue open where that is refused
+        self.assertIn('bash scripts/update_cycle_guard.sh announce', text)
+        self.assertIn("gh pr create", GUARD.read_text(encoding="utf-8"))
         self.assertIn("update_cycle_report.json", text)
         try:
             import yaml  # noqa: F401
@@ -371,7 +379,8 @@ class WorkflowTests(unittest.TestCase):
             return
         import yaml
         parsed = yaml.safe_load(text)
-        self.assertEqual(parsed["permissions"], {"contents": "write", "pull-requests": "write"})
+        # `issues: write` is there for one reason, the issue that says a pull request could not be opened
+        self.assertEqual(parsed["permissions"], {"contents": "write", "pull-requests": "write", "issues": "write"})
         self.assertIn("schedule", parsed[True] if True in parsed else parsed["on"])
 
     def test_the_workflow_stages_every_published_file_the_cycle_can_rewrite(self):
@@ -467,7 +476,7 @@ class RebuildInputTests(unittest.TestCase):
         # The statement appears on the 8th business day: never later than the 14th.
         self.assertGreaterEqual(first, 15)
         self.assertLessEqual(last, 28, "every month has the day")
-        self.assertGreater(last, first, "the later days retry a dropped event (2026-11-16 never fired)")
+        self.assertGreater(last, first, "the later days retry a late or skipped event (the 2026-11-16 event was created ten hours after its cron time)")
         registry = json.loads((PROJECT_ROOT / "data" / "source_registry.json").read_text(encoding="utf-8"))
         row = next(r for r in registry["sources"] if r["id"] == "monthly_treasury_statement")
         # `expectedBy` is the period end plus the lag: always on or before the 15th, so the first firing finds it due
@@ -492,17 +501,21 @@ class RebuildInputTests(unittest.TestCase):
         self.assertEqual(code, 0)
         ran.assert_not_called(); fetched.assert_not_called()
 
-    def test_the_workflow_stops_a_scheduled_retry_by_the_months_branch_and_names_the_branch_for_it(self):
-        text = (PROJECT_ROOT / ".github" / "workflows" / "update_cycle.yml").read_text(encoding="utf-8")
-        self.assertIn('git ls-remote --exit-code --heads origin "update/scheduled-$(date -u +%Y-%m)"', text)
-        self.assertIn('BRANCH="update/scheduled-$(date -u +%Y-%m)"', text)
-        self.assertGreaterEqual(text.count("steps.guard.outputs.skip != 'true'"), 6, "every step after the guard honours it")
+    def test_the_months_branch_is_named_once_by_the_guard_and_every_later_step_uses_that_name(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+        script = GUARD.read_text(encoding="utf-8")
+        self.assertIn("update/scheduled-%s", script)
+        self.assertIn('git ls-remote --exit-code --heads origin "refs/heads/$branch"', script)
+        # the workflow no longer spells a branch name of its own: the push step takes the guard's
+        self.assertNotIn("update/scheduled-", "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#")))
+        self.assertIn("BRANCH: ${{ steps.guard.outputs.branch }}", text)
 
-    def test_the_workflow_does_not_fail_when_the_repository_forbids_opening_the_pull_request(self):
-        text = (PROJECT_ROOT / ".github" / "workflows" / "update_cycle.yml").read_text(encoding="utf-8")
-        self.assertIn("gh label create update-cycle", text)
-        self.assertIn("compare/main...", text)
-        self.assertIn("::warning::", text)
+    def test_the_old_skip_on_the_branch_alone_is_gone(self):
+        """A firing that saw the branch used to stop whether or not anybody had been told about it."""
+        text = WORKFLOW.read_text(encoding="utf-8")
+        self.assertNotIn("skip=true", text)
+        self.assertNotIn("outputs.skip", text)
+        self.assertNotIn("git ls-remote", text, "the decision lives in the script, where the tests run it")
 
     def test_a_held_cycle_still_records_its_exit_code(self):
         # The step runs under `bash -e` with pipefail: a cycle returning 3 ended
@@ -513,6 +526,971 @@ class RebuildInputTests(unittest.TestCase):
         self.assertIn("| tee cycle.log || code=$?\n", text)
         self.assertIn('echo "exit=$code" >> "$GITHUB_OUTPUT"\n          exit "$code"\n', text)
         self.assertNotIn("PIPESTATUS", text)
+
+
+# ---------------------------------------------------------------------------
+# The month guard and the announcement of a branch no pull request names.
+#
+# The workflow's decision lives in scripts/update_cycle_guard.sh so that it can be run here: against a
+# local bare repository acting as `origin` (the month's branch present or absent), with `gh` replaced by
+# a stub on PATH whose state is a directory of files. Nothing here reaches GitHub, so what GitHub
+# does with the real `gh` (the flags, the jq programs, the refusal text) is not exercised by these tests.
+# ---------------------------------------------------------------------------
+
+MONTH = "2026-12"
+BRANCH = "update/scheduled-" + MONTH
+VERDICT = "CLEAN, held by mode: 1 of 3 clean scheduled held cycles once this one is recorded"
+SUBJECT = "Update cycle 2026-12-16: " + VERDICT
+
+# The stub keeps its state in $STUB_GH_STATE: `prs` (one line per pull request: number head state same|cross),
+# issues/<n>.{state,title,body,labels,comments}, `calls.log` (every invocation), `fail.<name>` (a command
+# that is to be refused) and `next` (the next number). It stands for gh's own filtering by --head, --state
+# and --label, and for the one jq feature the guard's issue query uses (contains("...")).
+GH_STUB = r"""#!/usr/bin/env bash
+S="${STUB_GH_STATE:?}"
+printf '%s\n' "$*" >> "$S/calls.log"
+cmd="$1 $2"
+shift 2
+head=""; state=""; label=""; title=""; bodyfile=""; body=""; jq=""; num=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --head) head="$2"; shift 2 ;;
+    --state) state="$2"; shift 2 ;;
+    --label) label="$2"; shift 2 ;;
+    --title) title="$2"; shift 2 ;;
+    --body-file) bodyfile="$2"; shift 2 ;;
+    --body) body="$2"; shift 2 ;;
+    --jq) jq="$2"; shift 2 ;;
+    --base|--limit|--json|--color|--description) shift 2 ;;
+    --*) shift ;;
+    *) num="$1"; shift ;;
+  esac
+done
+next_number() { n="$(cat "$S/next" 2>/dev/null || echo 100)"; echo $((n + 1)) > "$S/next"; echo "$n"; }
+case "$cmd" in
+  "label create")
+    if [ -e "$S/fail.label_create" ]; then echo "label already exists" >&2; exit 1; fi
+    exit 0 ;;
+  "pr list")
+    if [ -e "$S/fail.pr_list" ]; then echo "HTTP 502: Bad Gateway" >&2; exit 1; fi
+    [ -f "$S/prs" ] || exit 0
+    [ -n "$state" ] || state=open
+    while read -r n h st cross; do
+      [ "$h" = "$head" ] || continue
+      if [ "$state" != all ] && [ "$st" != "$state" ]; then continue; fi
+      case "$jq" in *isCrossRepository*) if [ "$cross" = cross ]; then continue; fi ;; esac
+      echo "$n"; exit 0
+    done < "$S/prs"
+    exit 0 ;;
+  "pr create")
+    if [ -e "$S/fail.pr_create" ]; then
+      echo "GraphQL: GitHub Actions is not permitted to create or approve pull requests (createPullRequest)" >&2; exit 1
+    fi
+    if [ -n "$label" ] && [ -e "$S/fail.pr_create_label" ]; then echo "could not add label: 'update-cycle' not found" >&2; exit 1; fi
+    n="$(next_number)"
+    printf '%s %s open same\n' "$n" "$head" >> "$S/prs"
+    mkdir -p "$S/prs.d"; cp "$bodyfile" "$S/prs.d/$n.body"; printf '%s' "$title" > "$S/prs.d/$n.title"
+    echo "https://github.com/example/repo/pull/$n"; exit 0 ;;
+  "issue list")
+    if [ -e "$S/fail.issue_list" ]; then echo "HTTP 502: Bad Gateway" >&2; exit 1; fi
+    marker="$(printf '%s' "$jq" | sed -n 's|.*contains("\(.*\)")).*|\1|p')"
+    if [ -z "$marker" ]; then echo "stub gh: no marker in the jq program: $jq" >&2; exit 98; fi
+    for f in "$S"/issues/*.state; do
+      [ -e "$f" ] || continue
+      id="$(basename "$f" .state)"
+      [ "$(cat "$f")" = "open" ] || continue
+      if [ -n "$label" ] && ! grep -qx -- "$label" "$S/issues/$id.labels" 2> /dev/null; then continue; fi
+      grep -qF -- "$marker" "$S/issues/$id.body" || continue
+      echo "$id"; exit 0
+    done
+    exit 0 ;;
+  "issue create")
+    if [ -e "$S/fail.issue_create" ]; then echo "HTTP 403: Resource not accessible by integration" >&2; exit 1; fi
+    if [ -n "$label" ] && [ -e "$S/fail.issue_create_label" ]; then echo "could not add label: 'update-cycle' not found" >&2; exit 1; fi
+    n="$(next_number)"; mkdir -p "$S/issues"
+    cp "$bodyfile" "$S/issues/$n.body"; printf '%s' "$title" > "$S/issues/$n.title"; echo open > "$S/issues/$n.state"
+    if [ -n "$label" ]; then printf '%s\n' "$label" > "$S/issues/$n.labels"; fi
+    echo "https://github.com/example/repo/issues/$n"; exit 0 ;;
+  "issue edit")
+    if [ ! -f "$S/issues/$num.state" ]; then echo "no issue $num" >&2; exit 1; fi
+    cp "$bodyfile" "$S/issues/$num.body"; printf '%s' "$title" > "$S/issues/$num.title"; exit 0 ;;
+  "issue comment")
+    printf '%s\n' "$body" >> "$S/issues/$num.comments"; exit 0 ;;
+  *) echo "stub gh: unexpected command: $cmd" >&2; exit 99 ;;
+esac
+"""
+
+
+def _find_bash():
+    """A bash that can run the guard here, or None. On Windows a bare `bash` can be the WSL launcher, so Git's own is tried first."""
+    candidates = []
+    git = shutil.which("git")
+    if os.name == "nt" and git:
+        root = Path(git).resolve().parent.parent
+        candidates += [root / "bin" / "bash.exe", root / "usr" / "bin" / "bash.exe"]
+    found = shutil.which("bash")
+    if found:
+        candidates.append(Path(found))
+    for candidate in candidates:
+        if not candidate.is_file():
+            continue
+        try:
+            probe = subprocess.run([str(candidate), "-c", "git --version && echo ready"], capture_output=True, text=True,
+                                   encoding="utf-8", timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if probe.returncode == 0 and probe.stdout.strip().endswith("ready"):
+            return str(candidate)
+    return None
+
+
+BASH = _find_bash()
+NEEDS_BASH = unittest.skipUnless(BASH and shutil.which("git"), "needs bash and git to run scripts/update_cycle_guard.sh")
+
+
+def _posix(path: Path) -> str:
+    return path.resolve().as_posix()
+
+
+class _World:
+    """The runner's checkout (a clone on main) of a local bare `origin`, a `gh` stub on PATH, and the files GitHub would give the step."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.origin = root / "origin.git"
+        self.work = root / "work"
+        self.state = root / "gh-state"
+        self.bin = root / "bin"
+        self.out = root / "github_output.txt"
+        self.summary = root / "step_summary.md"
+        for directory in (self.state, self.bin):
+            directory.mkdir()
+        (self.bin / "gh").write_bytes(GH_STUB.encode("utf-8"))
+        os.chmod(self.bin / "gh", 0o755)
+        self.git("init", "-q", "--bare", "-b", "main", _posix(self.origin), cwd=root)
+        self.git("init", "-q", "-b", "main", _posix(self.work), cwd=root)
+        self.git("remote", "add", "origin", _posix(self.origin))
+        (self.work / "README.md").write_bytes(b"the checkout of main\n")
+        self.git("add", "README.md")
+        self.git("commit", "-q", "-m", "main")
+        self.git("push", "-q", "origin", "main")
+
+    def git(self, *args: str, cwd: Path | None = None) -> str:
+        env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "t",
+               "GIT_COMMITTER_EMAIL": "t@example.invalid", "GIT_TERMINAL_PROMPT": "0"}
+        done = subprocess.run(["git", "-c", "commit.gpgsign=false", *args], cwd=str(cwd or self.work), env=env, capture_output=True,
+                              text=True, encoding="utf-8", timeout=120)
+        if done.returncode != 0:
+            raise AssertionError(f"git {' '.join(args)}: {done.stderr}")
+        return done.stdout
+
+    # --- what is on the remote and on GitHub -------------------------------------------------------------
+    def push_branch(self, branch: str = BRANCH, subject: str = SUBJECT) -> None:
+        """What the first firing's push step leaves: the branch on origin, and nothing of it in this checkout."""
+        self.git("checkout", "-q", "-b", branch)
+        (self.work / "cycle.txt").write_bytes(branch.encode("utf-8"))
+        self.git("add", "cycle.txt")
+        self.git("commit", "-q", "-m", subject)
+        self.git("push", "-q", "origin", branch)
+        self.git("checkout", "-q", "main")
+        self.git("branch", "-q", "-D", branch)
+        self.git("update-ref", "-d", "refs/remotes/origin/" + branch)
+
+    def add_pull_request(self, number: int, head: str = BRANCH, state: str = "open", cross: bool = False) -> None:
+        with open(self.state / "prs", "a", encoding="utf-8", newline="") as handle:
+            handle.write(f"{number} {head} {state} {'cross' if cross else 'same'}\n")
+
+    def add_issue(self, number: int, branch: str = BRANCH, state: str = "open", labels: str = "update-cycle") -> None:
+        directory = self.state / "issues"
+        directory.mkdir(exist_ok=True)
+        (directory / f"{number}.body").write_bytes(f"<!-- update-cycle-branch: {branch} -->\nan earlier announcement\n".encode("utf-8"))
+        (directory / f"{number}.title").write_bytes(b"an earlier announcement")
+        (directory / f"{number}.state").write_bytes((state + "\n").encode("utf-8"))
+        (directory / f"{number}.labels").write_bytes((labels + "\n").encode("utf-8"))
+
+    def close_issue(self, number: int) -> None:
+        (self.state / "issues" / f"{number}.state").write_bytes(b"closed\n")
+
+    def refuse(self, name: str) -> None:
+        (self.state / f"fail.{name}").write_bytes(b"")
+
+    def allow(self, name: str) -> None:
+        (self.state / f"fail.{name}").unlink()
+
+    # --- what the stub recorded ---------------------------------------------------------------------------
+    def calls(self) -> list[str]:
+        path = self.state / "calls.log"
+        return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+
+    def calls_of(self, prefix: str) -> list[str]:
+        return [c for c in self.calls() if c.startswith(prefix)]
+
+    def issues(self) -> dict[str, dict[str, str]]:
+        found: dict[str, dict[str, str]] = {}
+        for state_file in sorted((self.state / "issues").glob("*.state")) if (self.state / "issues").is_dir() else []:
+            number = state_file.stem
+            read = lambda suffix: (self.state / "issues" / f"{number}.{suffix}").read_text(encoding="utf-8") if (self.state / "issues" / f"{number}.{suffix}").exists() else ""
+            found[number] = {"state": read("state").strip(), "title": read("title"), "body": read("body"), "labels": read("labels").split(),
+                             "comments": read("comments")}
+        return found
+
+    def open_issues(self) -> dict[str, dict[str, str]]:
+        return {n: i for n, i in self.issues().items() if i["state"] == "open"}
+
+    def pull_requests(self) -> list[str]:
+        path = self.state / "prs"
+        return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+
+    def outputs(self) -> dict[str, str]:
+        if not self.out.exists():
+            return {}
+        return dict(line.split("=", 1) for line in self.out.read_text(encoding="utf-8").splitlines() if "=" in line)
+
+    def summary_text(self) -> str:
+        return self.summary.read_text(encoding="utf-8") if self.summary.exists() else ""
+
+    # --- running the script -------------------------------------------------------------------------------
+    def run(self, *args: str, event: str = "schedule", month: str = MONTH, **extra: str):
+        # (Windows spells the key `Path`: a second `PATH` beside it would leave it undefined which one the child sees.)
+        env = {k: v for k, v in os.environ.items()
+               if not k.startswith("GITHUB_") and k.upper() not in ("PATH", "BRANCH", "BODY_FILE", "CYCLE_EXIT", "UPDATE_CYCLE_MONTH", "GH_TOKEN", "GH_REPO")}
+        env.update({
+            "PATH": str(self.bin) + os.pathsep + os.environ.get("PATH", ""),
+            "STUB_GH_STATE": _posix(self.state), "GH_TOKEN": "not-a-token", "GITHUB_REPOSITORY": "example/repo",
+            "GITHUB_OUTPUT": _posix(self.out), "GITHUB_STEP_SUMMARY": _posix(self.summary), "GITHUB_EVENT_NAME": event,
+            "GITHUB_RUN_ID": "4242", "UPDATE_CYCLE_MONTH": month, "GIT_TERMINAL_PROMPT": "0",
+            "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
+            "TMPDIR": _posix(self.root),
+        })
+        env.update(extra)
+        for key in [k for k, v in env.items() if v is None]:
+            del env[key]
+        return subprocess.run([BASH, _posix(GUARD), *args], cwd=str(self.work), env=env, capture_output=True, text=True, encoding="utf-8",
+                              timeout=180)
+
+    def decide(self, **kwargs):
+        return self.run("decide", **kwargs)
+
+    # --- the workflow's own push step, run as the runner would run it --------------------------------------
+    OUTPUT_FILES = ("graph.json", "graph.min.json", "nodes.csv", "expanded_nodes.json", "expanded_edges.json", "candidate_nodes.json",
+                    "change_history.json", "update_cycle_report.json", "pipeline_stats.json")
+
+    def seed_what_the_push_step_stages(self) -> None:
+        """Every path the step's `git add -A` lists exists in main (git refuses the whole command for one that does not)."""
+        for rel in ("tests/fixtures/a.json", "data/a.json", "data/audit/a.json", "docs/a.md", *("output/" + n for n in self.OUTPUT_FILES)):
+            path = self.work / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"{}\n")
+        (self.work / "scripts").mkdir(exist_ok=True)
+        (self.work / "scripts" / "update_cycle_guard.sh").write_bytes(GUARD.read_bytes())
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "the published files")
+        self.git("push", "-q", "origin", "main")
+
+    def the_cycle_left(self, *, changed: bool, verdict: str = VERDICT) -> None:
+        """What the cycle leaves in the checkout: a rewritten graph and its report."""
+        if changed:
+            (self.work / "output" / "graph.json").write_bytes(b'{"rebuilt": true}\n')
+        report = {"verdict": verdict, "due": [{"id": "monthly_treasury_statement"}], "fetches": [], "steps": [{"name": "gate", "exit": 0}],
+                  "reasons": [], "reviewQueueOpen": 0}
+        (self.work / "output" / "update_cycle_report.json").write_bytes((json.dumps(report) + "\n").encode("utf-8"))
+
+    def run_push_step(self, block: str, cycle_exit: str, branch: str = BRANCH):
+        (self.bin / "python").write_bytes(f'#!/usr/bin/env bash\nexec "{Path(sys.executable).as_posix()}" "$@"\n'.encode("utf-8"))
+        os.chmod(self.bin / "python", 0o755)
+        script = self.root / "step.sh"
+        script.write_bytes(block.encode("utf-8"))
+        env = {k: v for k, v in os.environ.items()
+               if not k.startswith("GITHUB_") and k.upper() not in ("PATH", "BRANCH", "BODY_FILE", "CYCLE_EXIT", "UPDATE_CYCLE_MONTH", "GH_TOKEN", "GH_REPO")}
+        env.update({"PATH": str(self.bin) + os.pathsep + os.environ.get("PATH", ""), "STUB_GH_STATE": _posix(self.state), "GH_TOKEN": "not-a-token",
+                    "GITHUB_REPOSITORY": "example/repo", "GITHUB_STEP_SUMMARY": _posix(self.summary), "GIT_TERMINAL_PROMPT": "0", "PYTHONUTF8": "1",
+                    "TMPDIR": _posix(self.root), "BRANCH": branch, "CYCLE_EXIT": cycle_exit, "BODY_FILE": "pr_body.md"})
+        # `bash --noprofile --norc -eo pipefail {0}` is how a runner runs a `run:` block
+        return subprocess.run([BASH, "--noprofile", "--norc", "-eo", "pipefail", _posix(script)], cwd=str(self.work), env=env, capture_output=True,
+                              text=True, encoding="utf-8", timeout=300)
+
+    def remote_has(self, branch: str = BRANCH) -> bool:
+        return bool(self.git("ls-remote", "origin", "refs/heads/" + branch).strip())
+
+    def announce(self, branch: str = BRANCH, **kwargs):
+        return self.run("announce", BRANCH=branch, **kwargs)
+
+
+class _GuardCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self._tmp.cleanup)
+        self.world = _World(Path(self._tmp.name))
+
+
+@NEEDS_BASH
+class MonthGuardDecisionTests(_GuardCase):
+    """The decision table: what a firing does, given what is on the remote and on GitHub. Each row is executed."""
+
+    def assertDecision(self, expected: str, **kwargs):
+        done = self.world.decide(**kwargs)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.world.outputs().get("action"), expected, done.stdout)
+        return done
+
+    def test_no_branch_this_month_runs_the_cycle_and_asks_github_nothing(self):
+        self.assertDecision("run")
+        self.assertEqual(self.world.outputs()["branch"], BRANCH)
+        self.assertEqual(self.world.calls(), [], "a month with no branch needs no question of GitHub")
+
+    def test_another_months_branch_or_a_longer_name_is_not_this_months(self):
+        self.world.push_branch("update/scheduled-2026-11")
+        self.world.push_branch("update/scheduled-2026-12-extra")
+        self.world.push_branch("other/" + BRANCH)
+        self.assertDecision("run")
+
+    def test_a_branch_and_an_open_pull_request_skip(self):
+        self.world.push_branch()
+        self.world.add_pull_request(7)
+        done = self.assertDecision("skip")
+        self.assertIn("pull request #7", done.stdout)
+        self.assertEqual(self.world.issues(), {}, "nothing is created when somebody has already been told")
+        self.assertEqual(self.world.calls_of("issue list"), [], "the pull request settles it before the issues are asked about")
+        self.assertIn("nothing to do", self.world.summary_text())
+
+    def test_a_merged_or_closed_pull_request_still_skips(self):
+        """A person who closed the pull request decided; a firing of the same month must not reopen it."""
+        for state in ("merged", "closed"):
+            with self.subTest(state=state):
+                world = _World(Path(tempfile.mkdtemp(dir=str(self.world.root))))
+                world.push_branch()
+                world.add_pull_request(8, state=state)
+                done = world.decide()
+                self.assertEqual((done.returncode, world.outputs().get("action")), (0, "skip"), done.stdout)
+
+    def test_a_pull_request_from_a_fork_with_the_same_branch_name_is_not_this_months(self):
+        self.world.push_branch()
+        self.world.add_pull_request(9, cross=True)
+        self.assertDecision("notify")
+
+    def test_a_pull_request_of_another_branch_is_not_this_months(self):
+        self.world.push_branch()
+        self.world.add_pull_request(10, head="update/scheduled-2026-11")
+        self.assertDecision("notify")
+
+    def test_a_branch_and_an_open_issue_skip(self):
+        self.world.push_branch()
+        self.world.add_issue(31)
+        done = self.assertDecision("skip")
+        self.assertIn("open issue #31", done.stdout)
+        self.assertEqual(self.world.pull_requests(), [])
+
+    def test_an_issue_of_another_month_or_a_closed_one_or_one_without_the_label_does_not_skip(self):
+        self.world.push_branch()
+        self.world.add_issue(32, branch="update/scheduled-2026-11")
+        self.world.add_issue(33, state="closed")
+        self.world.add_issue(34, labels="bug")
+        self.assertDecision("notify")
+
+    def test_a_branch_with_neither_is_announced_and_the_cycle_is_not_run_again(self):
+        self.world.push_branch()
+        done = self.assertDecision("notify")
+        self.assertIn("never announced", done.stdout)
+        self.assertEqual(self.world.outputs()["branch"], BRANCH)
+        self.assertIn("not run again", self.world.summary_text())
+        self.assertEqual(self.world.calls_of("pr create") + self.world.calls_of("issue create"), [], "deciding creates nothing")
+
+    def test_what_is_asked_of_github_names_this_months_branch(self):
+        self.world.push_branch()
+        self.world.decide()
+        pr_query = self.world.calls_of("pr list")[0]
+        self.assertIn("--head " + BRANCH + " ", pr_query)
+        self.assertIn("--state all", pr_query)
+        issue_query = self.world.calls_of("issue list")[0]
+        self.assertIn("--label update-cycle --state open", issue_query)
+        self.assertIn("<!-- update-cycle-branch: " + BRANCH + " -->", issue_query)
+
+    def test_a_firing_that_is_not_the_schedules_always_runs_with_a_branch_of_its_own(self):
+        """A person's dispatch is not the month's scheduled cycle: it neither waits for nor blocks one."""
+        self.world.push_branch()
+        self.world.add_pull_request(7)
+        done = self.world.decide(event="workflow_dispatch")
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertEqual(self.world.outputs()["action"], "run")
+        self.assertRegex(self.world.outputs()["branch"], r"^update/\d{4}-\d{2}-\d{2}-4242$")
+        self.assertEqual(self.world.calls(), [])
+
+    def test_a_github_that_will_not_answer_is_an_error_and_not_a_guess(self):
+        for name in ("pr_list", "issue_list"):
+            with self.subTest(refused=name):
+                world = _World(Path(tempfile.mkdtemp(dir=str(self.world.root))))
+                world.push_branch()
+                world.refuse(name)
+                done = world.decide()
+                self.assertNotEqual(done.returncode, 0, "a red run is an email; a wrong guess is a duplicate or a silence")
+                self.assertIn("::error::", done.stdout)
+                self.assertNotIn("action", world.outputs(), "no decision was written")
+
+    def test_a_remote_that_cannot_be_asked_is_an_error_and_not_a_missing_branch(self):
+        done = self.world.run("decide")  # the remote is fine: baseline
+        self.assertEqual(done.returncode, 0)
+        self.world.git("remote", "set-url", "origin", _posix(self.world.root / "no-such-origin.git"))
+        (self.world.out).write_bytes(b"")
+        done = self.world.run("decide")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("::error::could not ask the remote", done.stdout)
+        self.assertNotIn("action=", self.world.out.read_text(encoding="utf-8"))
+
+    def test_a_branch_name_that_could_end_a_jq_string_is_refused(self):
+        self.world.push_branch()
+        done = self.world.announce(branch='update/x"); drop')
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("::error::refusing the branch name", done.stdout)
+        self.assertEqual(self.world.calls(), [])
+
+
+@NEEDS_BASH
+class AnnouncementTests(_GuardCase):
+    """announce: the pull request, or where the repository refuses it one issue that is created once and refreshed after."""
+
+    def push_and_announce(self, **kwargs):
+        self.world.push_branch()
+        return self.world.announce(**kwargs)
+
+    def test_a_pull_request_that_can_be_opened_is_opened_with_the_label_and_the_branchs_own_title(self):
+        done = self.push_and_announce()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.world.pull_requests(), [f"100 {BRANCH} open same"])
+        create = self.world.calls_of("pr create")
+        self.assertEqual(len(create), 1)
+        self.assertIn("--title " + SUBJECT, create[0])
+        self.assertIn("--base main --head " + BRANCH, create[0])
+        self.assertIn("--label update-cycle", create[0])
+        self.assertEqual(self.world.issues(), {}, "an issue is for a pull request that could not be opened")
+        self.assertIn("Pull request opened", self.world.summary_text())
+        self.assertIn("update cycle of 2026-12 ran and pushed", (self.world.state / "prs.d" / "100.body").read_text(encoding="utf-8"))
+
+    def test_the_body_the_workflow_wrote_is_the_pull_requests_body(self):
+        body = self.world.root / "pr_body.md"
+        body.write_bytes("the report of this cycle\n".encode("utf-8"))
+        self.world.push_branch()
+        done = self.world.announce(BODY_FILE=_posix(body))
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertEqual((self.world.state / "prs.d" / "100.body").read_text(encoding="utf-8"), "the report of this cycle\n")
+
+    def test_a_label_that_does_not_exist_does_not_stop_the_pull_request(self):
+        self.world.refuse("pr_create_label")
+        done = self.push_and_announce()
+        self.assertEqual(done.returncode, 0, done.stdout)
+        create = self.world.calls_of("pr create")
+        self.assertEqual(len(create), 2)
+        self.assertIn("--label", create[0])
+        self.assertNotIn("--label", create[1])
+        self.assertEqual(self.world.issues(), {})
+
+    def test_a_repository_that_forbids_pull_requests_gets_one_labelled_issue_and_a_green_run(self):
+        self.world.refuse("pr_create")
+        done = self.push_and_announce(GITHUB_REPOSITORY_OWNER="the-owner")
+        self.assertEqual(done.returncode, 0, "the issue is the notification: the job does not fail for a setting\n" + done.stdout + done.stderr)
+        issues = self.world.open_issues()
+        self.assertEqual(len(issues), 1)
+        issue = next(iter(issues.values()))
+        self.assertEqual(issue["labels"], ["update-cycle"])
+        self.assertIn("Update cycle " + MONTH + ": " + VERDICT, issue["title"], "the title names the month and the verdict")
+        body = issue["body"]
+        self.assertTrue(body.startswith("<!-- update-cycle-branch: " + BRANCH + " -->"))
+        self.assertIn("https://github.com/example/repo/compare/main..." + BRANCH + "?expand=1", body)
+        self.assertIn("Settings > Actions > General > Workflow permissions", body)
+        self.assertIn("is not permitted to create or approve pull requests", body, "the refusal is quoted, so a reader sees why")
+        self.assertIn("a later scheduled firing of the month", body)
+        self.assertIn("cc @the-owner", body, "the owner is mentioned so that the issue is mail")
+        # the run says so where a run is read, in the two places a person looks
+        self.assertIn("::warning::Could not open the pull request", done.stdout)
+        summary = self.world.summary_text()
+        self.assertIn("Pull request not opened", summary)
+        self.assertIn("compare/main..." + BRANCH, summary)
+        self.assertIn("A person has been told through https://github.com/example/repo/issues/", summary)
+        # the pull request was tried with the label, then without it, before an issue was made
+        self.assertEqual(len(self.world.calls_of("pr create")), 2)
+        self.assertEqual(self.world.pull_requests(), [])
+
+    def test_the_issue_without_a_known_owner_mentions_nobody(self):
+        self.world.refuse("pr_create")
+        self.push_and_announce()
+        self.assertNotIn("cc @", next(iter(self.world.open_issues().values()))["body"])
+
+    def test_the_announcement_is_idempotent_one_issue_and_a_comment_on_each_refresh(self):
+        self.world.refuse("pr_create")
+        self.world.push_branch()
+        for _ in range(3):
+            self.assertEqual(self.world.announce().returncode, 0)
+        self.assertEqual(len(self.world.issues()), 1, "one open issue for the branch, never one per firing")
+        self.assertEqual(len(self.world.calls_of("issue create")), 1)
+        self.assertEqual(len(self.world.calls_of("issue edit")), 2)
+        self.assertEqual(self.world.issues()["100"]["comments"].count("Refreshed"), 2, "an edit alone notifies nobody; the comment does")
+
+    def test_what_announce_creates_is_what_the_guard_looks_for(self):
+        """The marker the issue is written with and the marker the next firing searches for are one string."""
+        self.world.refuse("pr_create")
+        self.push_and_announce()
+        done = self.world.decide()
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertEqual(self.world.outputs()["action"], "skip")
+        self.assertIn("open issue #100", done.stdout)
+
+    def test_an_issue_that_cannot_be_labelled_is_still_created(self):
+        self.world.refuse("pr_create")
+        self.world.refuse("issue_create_label")
+        done = self.push_and_announce()
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertEqual(len(self.world.open_issues()), 1)
+        self.assertEqual(len(self.world.calls_of("issue create")), 2)
+
+    def test_a_pull_request_that_already_exists_is_left_alone(self):
+        self.world.push_branch()
+        self.world.add_pull_request(12)
+        done = self.world.announce()
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertEqual(self.world.calls_of("pr create") + self.world.calls_of("issue create"), [])
+        self.assertIn("pull request #12", done.stdout)
+
+    def test_a_pull_request_refused_and_no_issue_possible_fails_the_run_and_says_where_to_open_it(self):
+        self.world.refuse("pr_create")
+        self.world.refuse("issue_create")
+        done = self.push_and_announce()
+        self.assertNotEqual(done.returncode, 0, "when nobody can be told the run itself must be red")
+        self.assertIn("::error::Could not open the pull request", done.stdout)
+        self.assertIn("compare/main..." + BRANCH, done.stdout)
+        self.assertIn("nobody could be told", self.world.summary_text())
+        self.assertEqual(self.world.issues(), {})
+
+    def test_an_issue_that_cannot_be_listed_fails_before_creating_a_second(self):
+        self.world.refuse("pr_create")
+        self.world.refuse("issue_list")
+        done = self.push_and_announce()
+        self.assertNotEqual(done.returncode, 0)
+        self.assertEqual(self.world.calls_of("issue create"), [])
+
+    def test_a_dispatched_runs_branch_is_announced_under_its_own_month_without_the_retry_sentence(self):
+        branch = "update/2026-12-14-4242"
+        self.world.refuse("pr_create")
+        self.world.push_branch(branch, "Update cycle 2026-12-14: HELD: a person must look")
+        done = self.world.announce(branch=branch)
+        self.assertEqual(done.returncode, 0, done.stdout)
+        issue = next(iter(self.world.open_issues().values()))
+        self.assertEqual(issue["title"], "Update cycle 2026-12: HELD: a person must look (no pull request could be opened)")
+        self.assertIn("<!-- update-cycle-branch: " + branch + " -->", issue["body"])
+        self.assertNotIn("a later scheduled firing of the month", issue["body"], "a person's dispatch is not the schedule's")
+
+    def test_the_verdict_is_read_from_the_branch_and_not_from_the_checkout(self):
+        self.world.refuse("pr_create")
+        self.world.push_branch(BRANCH, "Update cycle 2026-12-16: HELD: a person must look")
+        self.assertEqual(self.world.announce().returncode, 0)
+        self.assertIn("HELD: a person must look", next(iter(self.world.open_issues().values()))["title"])
+
+
+@NEEDS_BASH
+class ExitCodeGuardTests(_GuardCase):
+    def test_only_a_clean_or_a_held_exit_code_may_be_committed(self):
+        for code, ok in (("0", True), ("3", True), ("1", False), ("2", False), ("137", False), ("", False)):
+            with self.subTest(code=code):
+                done = self.world.run("check-exit", code)
+                self.assertEqual(done.returncode == 0, ok, done.stdout)
+                if not ok:
+                    self.assertIn("::error::the update cycle did not finish", done.stdout)
+                    self.assertIn("Nothing is committed or pushed", done.stdout)
+        self.assertIn("Update cycle crashed", self.world.summary_text())
+
+    def test_an_unknown_subcommand_is_refused(self):
+        self.assertEqual(self.world.run("frobnicate").returncode, 2)
+
+
+@NEEDS_BASH
+class MonthScenarioTests(_GuardCase):
+    """The firings of one month, played through the scripts the workflow calls, one row per scenario."""
+
+    def firing(self, day: int):
+        done = self.world.decide()
+        self.assertEqual(done.returncode, 0, f"the {day}th: {done.stdout}")
+        return self.world.outputs()["action"]
+
+    def first_firing_pushes(self, *, pull_request_allowed: bool):
+        """What the 'run' branch of the workflow does after the cycle: push the branch, then announce it."""
+        if not pull_request_allowed:
+            self.world.refuse("pr_create")
+        self.world.push_branch()
+        self.world.out.write_bytes(b"")
+        done = self.world.announce()
+        self.assertEqual(done.returncode, 0, done.stdout)
+
+    def test_the_16th_succeeds_and_opens_a_pull_request_so_the_17th_and_18th_do_nothing(self):
+        self.assertEqual(self.firing(16), "run")
+        self.first_firing_pushes(pull_request_allowed=True)
+        self.world.out.write_bytes(b"")
+        self.assertEqual((self.firing(17), self.firing(18)), ("skip", "skip"))
+        self.assertEqual(len(self.world.pull_requests()), 1)
+        self.assertEqual(self.world.issues(), {})
+
+    def test_the_16th_succeeds_but_the_pull_request_is_refused_and_an_issue_stops_the_two_retries_repeating_it(self):
+        self.assertEqual(self.firing(16), "run")
+        self.first_firing_pushes(pull_request_allowed=False)
+        self.assertEqual(len(self.world.open_issues()), 1)
+        self.assertEqual((self.firing(17), self.firing(18)), ("skip", "skip"))
+        self.assertEqual(len(self.world.issues()), 1, "still one issue: the retries did not make another")
+        self.assertEqual(self.world.pull_requests(), [])
+
+    def test_a_person_who_closes_the_issue_with_no_pull_request_is_told_again_by_the_next_firing(self):
+        self.first_firing_pushes(pull_request_allowed=False)
+        self.world.close_issue(100)
+        self.assertEqual(self.firing(17), "notify")
+        self.assertEqual(self.world.announce().returncode, 0)
+        self.assertEqual(sorted(self.world.open_issues()), ["101"])
+        self.assertEqual(self.firing(18), "skip")
+
+    def test_a_person_who_opens_the_pull_request_by_hand_ends_it(self):
+        self.first_firing_pushes(pull_request_allowed=False)
+        self.world.close_issue(100)
+        self.world.add_pull_request(55)
+        self.assertEqual((self.firing(17), self.firing(18)), ("skip", "skip"))
+
+    def test_the_16th_is_cancelled_after_the_push_so_the_17th_announces_without_running_the_cycle(self):
+        self.assertEqual(self.firing(16), "run")
+        self.world.push_branch()  # the run was cancelled before its announce step: a branch, and nobody told
+        self.world.out.write_bytes(b"")
+        self.assertEqual(self.firing(17), "notify")
+        done = self.world.announce()
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertEqual(len(self.world.pull_requests()), 1)
+        self.world.out.write_bytes(b"")
+        self.assertEqual(self.firing(18), "skip")
+
+    def test_the_16th_is_cancelled_after_the_push_and_the_repository_refuses_pull_requests(self):
+        """The retry's own refusal still reaches a person, once."""
+        self.world.push_branch()
+        self.world.refuse("pr_create")
+        self.assertEqual(self.firing(17), "notify")
+        self.assertEqual(self.world.announce().returncode, 0)
+        self.assertEqual(len(self.world.open_issues()), 1)
+        self.world.out.write_bytes(b"")
+        self.assertEqual(self.firing(18), "skip")
+
+    def test_the_16th_crashes_before_pushing_so_the_17th_runs_the_cycle_again(self):
+        self.assertEqual(self.firing(16), "run")
+        self.assertNotEqual(self.world.run("check-exit", "1").returncode, 0, "the crash fails the run, so it is mail")
+        self.world.out.write_bytes(b"")
+        self.assertEqual(self.firing(17), "run", "no branch was pushed, so nothing marks the month as done")
+        self.assertEqual(self.world.calls(), [], "and nothing was asked of GitHub")
+
+    def test_a_held_cycle_is_pushed_and_announced_like_a_clean_one_and_is_not_rerun(self):
+        self.assertEqual(self.firing(16), "run")
+        self.world.push_branch(BRANCH, "Update cycle 2026-12-16: HELD: a person must look")
+        self.assertEqual(self.world.announce().returncode, 0)
+        self.assertIn("--title Update cycle 2026-12-16: HELD: a person must look", self.world.calls_of("pr create")[0])
+        self.world.out.write_bytes(b"")
+        self.assertEqual(self.firing(17), "skip", "the held cycle is the month's one; a person re-runs it by dispatch")
+
+    def test_the_16th_delayed_so_that_the_17th_waits_behind_it_finds_its_finished_state(self):
+        """Concurrency runs one firing at a time, so the waiting 17th decides only after the 16th ended: here it ended with
+        the pull request refused and the issue made, and the 17th does nothing."""
+        self.first_firing_pushes(pull_request_allowed=False)
+        self.world.out.write_bytes(b"")
+        self.assertEqual(self.firing(17), "skip")
+
+    def test_two_firings_that_both_saw_no_branch_cannot_both_push_it(self):
+        """The workflow's concurrency group stops this from happening; if it ever did, the second push is rejected
+        (nothing here forces one) and that run goes red with the first run's branch intact."""
+        self.assertEqual(self.firing(16), "run")
+        self.world.push_branch()
+        before = self.world.git("ls-remote", "origin", "refs/heads/" + BRANCH).split()[0]
+        second = _World(Path(tempfile.mkdtemp(dir=str(self.world.root))))
+        second.git("remote", "set-url", "origin", _posix(self.world.origin))
+        second.git("checkout", "-q", "-b", BRANCH)
+        (second.work / "cycle.txt").write_bytes(b"the second firing's own cycle")
+        second.git("add", "cycle.txt")
+        second.git("commit", "-q", "-m", "Update cycle 2026-12-16: another")
+        with self.assertRaises(AssertionError) as raised:
+            second.git("push", "-q", "-u", "origin", BRANCH)
+        self.assertIn("rejected", str(raised.exception))
+        self.assertEqual(self.world.git("ls-remote", "origin", "refs/heads/" + BRANCH).split()[0], before, "the first branch is untouched")
+
+
+@NEEDS_BASH
+class PushStepExecutionTests(_GuardCase):
+    """The workflow's own `run:` block of the push step, read out of the YAML and executed against a local origin and the stub gh."""
+
+    def setUp(self):
+        super().setUp()
+        text = WORKFLOW.read_text(encoding="utf-8")
+        blocks = _run_blocks(_step(text, "git push -u origin"))
+        self.assertEqual(len(blocks), 1)
+        self.block = blocks[0]
+        self.world.seed_what_the_push_step_stages()
+
+    def test_a_cycle_that_crashed_pushes_nothing_announces_nothing_and_fails_the_run(self):
+        self.world.the_cycle_left(changed=True)
+        for code in ("1", "2", ""):
+            with self.subTest(exit=code):
+                done = self.world.run_push_step(self.block, code)
+                self.assertNotEqual(done.returncode, 0, done.stdout + done.stderr)
+                self.assertIn("::error::the update cycle did not finish", done.stdout)
+                self.assertFalse(self.world.remote_has())
+                self.assertEqual(self.world.calls(), [])
+                self.assertEqual(self.world.git("branch", "--show-current").strip(), "main", "the checkout was not even branched")
+
+    def test_a_held_cycle_is_committed_pushed_and_its_pull_request_opened_with_the_report_in_the_body(self):
+        self.world.the_cycle_left(changed=True, verdict="HELD: a person must look")
+        done = self.world.run_push_step(self.block, "3")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertTrue(self.world.remote_has())
+        subject = self.world.git("log", "-1", "--format=%s", BRANCH).strip()
+        self.assertRegex(subject, r"^Update cycle \d{4}-\d{2}-\d{2}: HELD: a person must look$")
+        self.assertEqual(self.world.pull_requests(), [f"100 {BRANCH} open same"])
+        body = (self.world.state / "prs.d" / "100.body").read_text(encoding="utf-8")
+        self.assertIn("Exit code of the cycle: 3 (0 clean, 3 held).", body)
+        self.assertIn("due: ['monthly_treasury_statement']", body)
+        self.assertEqual(self.world.issues(), {})
+
+    def test_a_clean_cycle_that_changed_nothing_pushes_no_branch_and_opens_nothing(self):
+        done = self.world.run_push_step(self.block, "0")  # the checkout is exactly main's: the cycle rewrote nothing
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("nothing changed this cycle; no pull request", done.stdout)
+        self.assertFalse(self.world.remote_has())
+        self.assertEqual(self.world.calls(), [])
+
+    def test_a_refused_pull_request_leaves_the_branch_pushed_one_issue_open_and_the_run_green(self):
+        self.world.the_cycle_left(changed=True)
+        self.world.refuse("pr_create")
+        done = self.world.run_push_step(self.block, "0")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertTrue(self.world.remote_has())
+        issue = next(iter(self.world.open_issues().values()))
+        self.assertIn("Update cycle 2026-12: " + VERDICT, issue["title"], "the month from the branch, the verdict from the commit the step made")
+        self.assertTrue(issue["body"].startswith("<!-- update-cycle-branch: " + BRANCH + " -->"))
+        self.assertIn("::warning::Could not open the pull request", done.stdout)
+        self.assertIn("Pull request not opened", self.world.summary_text())
+
+    def test_a_refused_pull_request_and_no_issue_leaves_the_branch_pushed_and_the_run_red(self):
+        self.world.the_cycle_left(changed=True)
+        self.world.refuse("pr_create")
+        self.world.refuse("issue_create")
+        done = self.world.run_push_step(self.block, "0")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertTrue(self.world.remote_has(), "the result is not lost: the branch is on the remote")
+        self.assertIn("::error::Could not open the pull request", done.stdout)
+
+    def test_a_second_push_of_the_months_branch_is_rejected_and_nothing_is_forced(self):
+        """Should two firings ever both run, the second one's push step fails on its push and leaves the first branch as it was."""
+        self.world.push_branch()
+        before = self.world.git("ls-remote", "origin", "refs/heads/" + BRANCH).split()[0]
+        self.world.the_cycle_left(changed=True)
+        done = self.world.run_push_step(self.block, "0")
+        self.assertNotEqual(done.returncode, 0, done.stdout)
+        self.assertIn("rejected", done.stderr)
+        self.assertEqual(self.world.git("ls-remote", "origin", "refs/heads/" + BRANCH).split()[0], before)
+        self.assertEqual(self.world.calls(), [], "no pull request or issue was made for the branch that lost")
+
+
+# ---------------------------------------------------------------------------
+# The workflow file itself: structure, in both directions.
+# ---------------------------------------------------------------------------
+
+def _steps_of(text: str) -> list[str]:
+    """The text of each step of the job, split on the `      - ` that opens a step (no YAML library needed)."""
+    body = text[text.index("    steps:\n") + len("    steps:\n"):]
+    chunks: list[list[str]] = []
+    for line in body.splitlines():
+        if line.startswith("      - "):
+            chunks.append([line])
+        elif chunks:
+            chunks[-1].append(line)
+    return ["\n".join(c) for c in chunks]
+
+
+def _step(text: str, needle: str) -> str:
+    found = [s for s in _steps_of(text) if needle in s]
+    assert len(found) == 1, f"{len(found)} steps contain {needle!r}"
+    return found[0]
+
+
+def _condition(step: str) -> str:
+    match = re.search(r"^\s+if: (.+)$", step, flags=re.MULTILINE)
+    return match.group(1).strip() if match else ""
+
+
+def _run_blocks(step_or_text: str) -> list[str]:
+    """Every `run:` of the text as the shell will see it (the block dedented, ${{ expressions }} replaced by a word)."""
+    lines = step_or_text.splitlines()
+    blocks = []
+    for index, line in enumerate(lines):
+        single = re.match(r"^\s+run: (?!\|)(.+)$", line)
+        if single:
+            blocks.append(single.group(1))
+            continue
+        opener = re.match(r"^(\s+)run: \|\s*$", line)
+        if not opener:
+            continue
+        indent = len(opener.group(1))
+        block = []
+        for follower in lines[index + 1:]:
+            if follower.strip() and len(follower) - len(follower.lstrip()) <= indent:
+                break
+            block.append(follower[indent + 2:] if follower.strip() else "")
+        blocks.append("\n".join(block))
+    return [re.sub(r"\$\{\{.*?\}\}", "EXPRESSION", b) for b in blocks]
+
+
+class WorkflowGuardStructureTests(unittest.TestCase):
+    """The workflow carries the guard's logic: a workflow without it fails these."""
+
+    def setUp(self):
+        self.text = WORKFLOW.read_text(encoding="utf-8")
+
+    def test_the_guard_runs_for_every_event_and_decides_before_anything_is_installed(self):
+        steps = _steps_of(self.text)
+        guard = _step(self.text, "id: guard")
+        self.assertIn("bash scripts/update_cycle_guard.sh decide", guard)
+        self.assertEqual(_condition(guard), "", "it runs for a dispatch too, which it sends straight to 'run'")
+        self.assertIn("GH_TOKEN: ${{ github.token }}", guard)
+        self.assertLess(steps.index(guard), steps.index(_step(self.text, "actions/setup-python")))
+        self.assertIn("fetch-depth: 0", _step(self.text, "actions/checkout"))
+
+    def test_every_step_that_runs_the_cycle_waits_for_the_guard_to_say_run(self):
+        for needle in ("actions/setup-python", "actions/setup-node", "Install the test and smoke dependencies", "id: cycle",
+                       "actions/upload-artifact", "git push -u origin"):
+            with self.subTest(step=needle):
+                self.assertIn("steps.guard.outputs.action == 'run'", _condition(_step(self.text, needle)))
+
+    def test_the_steps_that_must_not_be_skipped_by_an_earlier_failure_say_always(self):
+        for needle in ("actions/upload-artifact", "git push -u origin"):
+            self.assertTrue(_condition(_step(self.text, needle)).startswith("always() && "), needle)
+
+    def test_the_retry_that_finds_a_branch_nobody_was_told_of_announces_it_and_runs_nothing_else(self):
+        step = _step(self.text, "steps.guard.outputs.action == 'notify'")
+        self.assertEqual(_condition(step), "steps.guard.outputs.action == 'notify'")
+        self.assertIn("bash scripts/update_cycle_guard.sh announce", step)
+        self.assertIn("BRANCH: ${{ steps.guard.outputs.branch }}", step)
+        self.assertIn("GH_TOKEN: ${{ github.token }}", step)
+        for forbidden in ("update_cycle.py", "git push", "git commit", "git checkout", "git add"):
+            self.assertNotIn(forbidden, step, "a retry announces what exists; it neither rebuilds nor pushes")
+        self.assertNotIn("always()", step)
+
+    def test_the_push_step_refuses_a_crashed_cycle_before_it_commits_and_announces_after_it_pushes(self):
+        step = _step(self.text, "git push -u origin")
+        check, commit, push, announce = (step.index(s) for s in ("check-exit", "git commit", 'git push -u origin "$BRANCH"', "update_cycle_guard.sh announce"))
+        self.assertLess(check, commit)
+        self.assertLess(commit, push)
+        self.assertLess(push, announce)
+        self.assertIn('check-exit "$CYCLE_EXIT"', step)
+        self.assertIn("CYCLE_EXIT: ${{ steps.cycle.outputs.exit }}", step)
+        self.assertIn("set -e", step, "a refusal of the exit code, or of the push, ends the step")
+        # the branch it creates and pushes is the guard's, and the announcement needs the token and the branch
+        self.assertIn("BRANCH: ${{ steps.guard.outputs.branch }}", step)
+        self.assertIn("GH_TOKEN: ${{ github.token }}", step)
+        self.assertIn('git checkout -b "$BRANCH"', step)
+
+    def test_nothing_is_forced_nothing_reaches_main_and_no_secret_is_used(self):
+        for forbidden in ("--force", "push -f", "--force-with-lease", "push origin main", "HEAD:main", "HEAD:refs/heads/main", "secrets."):
+            self.assertNotIn(forbidden, self.text)
+            self.assertNotIn(forbidden, GUARD.read_text(encoding="utf-8"))
+        self.assertNotIn("git push", GUARD.read_text(encoding="utf-8"), "the script reads the remote and talks to GitHub; only the workflow pushes")
+        self.assertEqual(self.text.count("git push"), 1)
+
+    def test_firings_are_serialised_and_none_is_cancelled_while_it_runs(self):
+        self.assertIn("concurrency:\n  group: update-cycle\n  cancel-in-progress: false\n", self.text)
+
+    def test_the_job_may_write_issues_and_nothing_wider_than_it_needs(self):
+        block = self.text[self.text.index("\npermissions:\n"):self.text.index("\nconcurrency:")]
+        self.assertEqual(sorted(re.findall(r"^  ([a-z-]+): (\w+)$", block, flags=re.MULTILINE)),
+                         [("contents", "write"), ("issues", "write"), ("pull-requests", "write")])
+        self.assertNotIn("write-all", self.text)
+
+    def test_the_workflow_still_stages_the_whole_published_set_and_the_cycle_still_runs_in_hold_mode(self):
+        step = _step(self.text, "git push -u origin")
+        self.assertIn("git add -A tests/fixtures data data/audit docs output/graph.json", step)
+        self.assertIn("python scripts/update_cycle.py --hold", self.text)
+
+    def test_the_workflow_file_parses_and_names_what_the_tests_rely_on(self):
+        try:
+            import yaml
+        except ImportError:
+            self.skipTest("PyYAML is not installed here (the structural tests above read the text)")
+        parsed = yaml.safe_load(self.text)
+        steps = parsed["jobs"]["cycle"]["steps"]
+        by_id = {s.get("id"): s for s in steps if s.get("id")}
+        self.assertEqual(sorted(by_id), ["cycle", "guard"])
+        self.assertEqual(by_id["cycle"]["if"], "steps.guard.outputs.action == 'run'")
+        self.assertTrue(by_id["cycle"]["continue-on-error"])
+        notify = [s for s in steps if s.get("if") == "steps.guard.outputs.action == 'notify'"]
+        self.assertEqual(len(notify), 1)
+        self.assertEqual(notify[0]["run"], "bash scripts/update_cycle_guard.sh announce")
+        self.assertEqual(parsed["concurrency"], {"group": "update-cycle", "cancel-in-progress": False})
+        self.assertEqual(parsed["jobs"]["cycle"]["timeout-minutes"], 150)
+
+
+class TheRunnersFilesAreLineFeedOnlyTests(unittest.TestCase):
+    def test_a_carriage_return_would_break_the_script_on_the_runner(self):
+        """`bash` reads CRLF as part of every word; .gitattributes pins LF, and this pins that the files hold it."""
+        for path in (GUARD, WORKFLOW):
+            self.assertNotIn(b"\r", path.read_bytes(), path.name)
+
+
+@NEEDS_BASH
+class ShellSyntaxTests(unittest.TestCase):
+    """`bash -n` on the script and on every run block of the workflow (a ${{ expression }} stands in as a word)."""
+
+    def check(self, source: str, label: str) -> None:
+        done = subprocess.run([BASH, "-n"], input=source, capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(done.returncode, 0, f"{label}: {done.stderr}")
+
+    def test_the_script_parses(self):
+        self.check(GUARD.read_text(encoding="utf-8"), "scripts/update_cycle_guard.sh")
+
+    def test_every_run_block_of_the_workflow_parses(self):
+        blocks = _run_blocks(WORKFLOW.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(blocks), 5)
+        for number, block in enumerate(blocks):
+            with self.subTest(block=number):
+                self.check(block, f"run block {number}: {block[:60]!r}")
+
+    def test_the_block_extractor_reads_both_shapes_of_run(self):
+        sample = "      - name: a\n        run: echo one\n      - name: b\n        run: |\n          set -e\n          echo ${{ x }}\n\n          echo two\n      - name: c\n        uses: x\n"
+        self.assertEqual(_run_blocks(sample), ["echo one", "set -e\necho EXPRESSION\n\necho two"])
+
+
+@NEEDS_BASH
+class TheQueriesAreJqPrograms(unittest.TestCase):
+    """The two programs the guard hands to `gh --jq`, run through the jq binary where there is one. (The stub above
+    stands in for gh's own filtering and cannot check them; against the real gh they were run read-only, by hand.)"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.jq = shutil.which("jq")
+        if not cls.jq:
+            raise unittest.SkipTest("jq is not installed here")
+
+    def programs(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            world = _World(Path(tmp))
+            world.push_branch()
+            world.decide()
+            pr = world.calls_of("pr list")[0].split(" --jq ", 1)[1]
+            issue = world.calls_of("issue list")[0].split(" --jq ", 1)[1]
+        return pr, issue
+
+    def apply(self, program: str, document: str) -> str:
+        done = subprocess.run([self.jq, "-r", program], input=document, capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout.strip()
+
+    def test_the_pull_request_program_takes_the_first_pull_request_of_this_repository(self):
+        pr, _ = self.programs()
+        self.assertEqual(self.apply(pr, '[{"number": 4, "isCrossRepository": true}, {"number": 3, "isCrossRepository": false}]'), "3")
+        self.assertEqual(self.apply(pr, '[{"number": 4, "isCrossRepository": true}]'), "")
+        self.assertEqual(self.apply(pr, "[]"), "")
+
+    def test_the_issue_program_matches_only_this_branchs_marker(self):
+        _, issue = self.programs()
+        marker = "<!-- update-cycle-branch: " + BRANCH + " -->"
+        other = "<!-- update-cycle-branch: update/scheduled-2026-11 -->"
+        document = json.dumps([{"number": 5, "body": other + "\ntext"}, {"number": 6, "body": marker + "\ntext"}])
+        self.assertEqual(self.apply(issue, document), "6")
+        self.assertEqual(self.apply(issue, json.dumps([{"number": 5, "body": other}])), "")
+        self.assertEqual(self.apply(issue, "[]"), "")
 
 
 if __name__ == "__main__":

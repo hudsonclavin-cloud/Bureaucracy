@@ -17,7 +17,7 @@ import shutil
 import sys
 import unittest
 import uuid
-from datetime import date
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -36,7 +36,11 @@ from scripts.validate_published_graph import usaspending_violations  # noqa: E40
 
 TEST_TMP_ROOT = PROJECT_ROOT / "tests" / ".tmp"
 BASE_GRAPH = PROJECT_ROOT / "data" / "federal_gov_complete_1.json"
-TODAY = date(2026, 9, 17)
+# The gate's own "today" (UTC). It was the fixed 2026-09-17, the day the fixtures were first fetched, and the
+# update job re-fetches them (registry row usaspending_file_a, refetch_each_fixture_url): the first cycle that
+# swaps a changed file moves its meta's fetched_at, so a block built from it carries that later retrievedAt and
+# a fixed past "today" calls it a date in the future. The "future" corruptions below use 2099 for that reason.
+TODAY = datetime.now(timezone.utc).date()
 
 
 def _label(node):
@@ -288,7 +292,10 @@ class PeriodStaysInsideItsFiscalYearTests(unittest.TestCase):
         records, _ = usaspending.build_records(self.node_map, {"exec-dept-doi-blm": self.KEY}, dictionary=self.dictionary)
         usaspending.apply_usaspending_evidence(self.root, records, index_tree=index_tree)
         node = index_tree(self.root)[0]["exec-dept-doi-blm"]
-        later = date(2026, 12, 5)
+        # Today, not the fixed 2026-12-05 the outside case below names: the block's own retrievedAt is read from a
+        # fixture the update job re-fetches, and a fixed day before that fetch would add a "future" message here.
+        # The outside dates stay outside FY2026 whatever day it is; only "2026-12-05" needs today to be on or after it.
+        later = TODAY
 
         def problems(as_of):
             block = dict(node["usaspendingOutlays"], periodAsOf=as_of)
@@ -368,6 +375,14 @@ class GateTests(unittest.TestCase):
     def test_a_block_the_module_wrote_passes(self) -> None:
         for node in (self.usda, self.blm):
             self.assertEqual(usaspending_violations(node, node["usaspendingOutlays"], TODAY, _label), [])
+
+    def test_a_retrieval_date_is_refused_only_when_it_is_after_today(self) -> None:
+        # The update job re-fetches these fixtures, so the day a block was retrieved can be today and must pass;
+        # the 2099 case is the same corruption the "future" case below makes on periodAsOf, here on retrievedAt.
+        for retrieved, refused in ((TODAY.isoformat() + "T00:00:00Z", False), ("2099-01-01T00:00:00Z", True)):
+            block = dict(self.blm["usaspendingOutlays"], retrievedAt=retrieved)
+            problems = [p for p in usaspending_violations(self.blm, block, TODAY, _label) if "retrievedAt" in p]
+            self.assertEqual(bool(problems), refused, (retrieved, problems))
 
     def test_each_corruption_is_caught(self) -> None:
         cases = {

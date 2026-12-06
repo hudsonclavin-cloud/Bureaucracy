@@ -10,6 +10,39 @@
 # Several hosts refuse automated clients with an Akamai 403 and may refuse
 # GitHub's runners too; the script records such a source as unavailable this
 # cycle and carries on with the others.
+#
+# What a firing does (scripts/update_cycle_guard.sh decides it, and
+# tests/test_update_cycle.py runs that script against a local origin and a stub
+# `gh`). The schedule fires on the 16th, 17th and 18th so that a dropped or
+# crashed firing is retried, but only ONE scheduled cycle per calendar month runs
+# and is recorded. This month's branch is update/scheduled-YYYY-MM.
+#   * no such branch on the remote: run the cycle, push the branch, open the pull
+#     request.
+#   * the branch is there and a pull request (any state) or an open issue names
+#     it: do nothing.
+#   * the branch is there and neither does: the first firing pushed it and never
+#     announced it (the run was cancelled after the push, or the repository
+#     refuses pull requests from Actions and the issue could not be created).
+#     The cycle is NOT run again; the pull request is retried and, if the
+#     repository refuses it, ONE issue labelled update-cycle is kept open, which is
+#     what puts it in a person's mail: a green job and a warning in its summary
+#     reach nobody (the 2026-11-16 firing pushed its branch, could not open the
+#     pull request, said so only there, and no pull request was ever opened for it).
+#   * a cycle that crashed (an exit code other than 0 clean and 3 held) commits and
+#     pushes nothing and fails the run; the next firing finds no branch and runs it again.
+#   * scripts/update_cycle.py has a month guard of its own. It reads
+#     data/audit/update_cycles.json of the checked-out ref, which is main, so it
+#     cannot see a record that exists only on an unmerged update branch (that is
+#     the branch guard's case). It fires only when the month's pull request was
+#     merged and its branch deleted, and then it is harmless: nothing is run and
+#     nothing is staged, so no branch and no pull request follow.
+# Concurrency below serialises firings, so a later firing decides only after an
+# earlier one has finished and sees what it left (GitHub's documentation: one run
+# waits per group, and a newer waiting run replaces an older one).
+#
+# Opening pull requests needs Settings > Actions > General > Workflow permissions >
+# "Allow GitHub Actions to create and approve pull requests", which is the
+# repository owner's setting. Nothing here depends on it being on.
 name: update cycle (hold mode)
 
 on:
@@ -17,10 +50,16 @@ on:
     # the 16th to the 18th of each month, 09:17 UTC. The Monthly Treasury Statement
     # appears on the 8th business day, which is the 12th to the 14th in some months, so the
     # 16th is after it (the September statement, the fiscal year's close, appears later in
-    # October and a firing that finds nothing newer stays clean). GitHub dropped the event of
-    # 2026-11-16 (every earlier run was started by hand), so the two following days retry it:
-    # only ONE scheduled cycle per calendar month runs and is recorded (the branch guard below
-    # and `scripts/update_cycle.py`'s own month guard), so a retry never counts twice.
+    # October and a firing that finds nothing newer stays clean). GitHub started the event
+    # of 2026-11-16 about ten hours late (created 19:36Z for a 09:17Z cron; run 43941153197,
+    # the first run the schedule started; every earlier run was started by hand), so a late
+    # or skipped event is a real case, and the two following days retry it: only ONE
+    # scheduled cycle per calendar month runs and is recorded (the branch guard in
+    # scripts/update_cycle_guard.sh and `scripts/update_cycle.py`'s own month guard), so a
+    # retry never counts twice. While the repository forbids Actions to open pull requests,
+    # each scheduled cycle ends with a pushed branch and one open issue carrying the compare
+    # link, and its record counts toward the three only once a person has merged that branch
+    # into main (the streak is read from the checkout).
     - cron: "17 9 16-18 * *"
   workflow_dispatch:
     inputs:
@@ -32,6 +71,8 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  # the issue that says a pull request could not be opened (scripts/update_cycle_guard.sh)
+  issues: write
 
 concurrency:
   group: update-cycle
@@ -46,27 +87,24 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: A scheduled retry stops when this month's cycle already has its branch
+      - name: Decide what this firing does (a scheduled retry never runs a month's cycle twice)
         id: guard
-        if: github.event_name == 'schedule'
-        run: |
-          if git ls-remote --exit-code --heads origin "update/scheduled-$(date -u +%Y-%m)" >/dev/null 2>&1; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "This month's scheduled cycle already has its branch (update/scheduled-$(date -u +%Y-%m)); nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/update_cycle_guard.sh decide
 
       - uses: actions/setup-python@v5
-        if: steps.guard.outputs.skip != 'true'
+        if: steps.guard.outputs.action == 'run'
         with:
           python-version: "3.12"
 
       - uses: actions/setup-node@v4
-        if: steps.guard.outputs.skip != 'true'
+        if: steps.guard.outputs.action == 'run'
         with:
           node-version: "20"
 
       - name: Install the test and smoke dependencies
-        if: steps.guard.outputs.skip != 'true'
+        if: steps.guard.outputs.action == 'run'
         run: |
           python -m pip install --upgrade pip
           python -m pip install pytest
@@ -75,7 +113,7 @@ jobs:
 
       - name: Run the cycle in hold mode
         id: cycle
-        if: steps.guard.outputs.skip != 'true'
+        if: steps.guard.outputs.action == 'run'
         continue-on-error: true
         env:
           BUREAUCRACY_PIPELINE_UA: "bureaucracy-data-pipeline/1.0 (+https://github.com/hudsonclavin-cloud/Bureaucracy; scheduled update cycle)"
@@ -91,7 +129,7 @@ jobs:
           exit "$code"
 
       - name: Upload the report and the log
-        if: always() && steps.guard.outputs.skip != 'true'
+        if: always() && steps.guard.outputs.action == 'run'
         uses: actions/upload-artifact@v4
         with:
           name: update-cycle-report
@@ -101,19 +139,19 @@ jobs:
             docs/CHANGE_HISTORY.md
             data/audit/review_queue.json
 
-      - name: Open a pull request with the cycle's result
-        if: always() && steps.guard.outputs.skip != 'true'
+      - name: Push the cycle's result to a branch and open the pull request
+        if: always() && steps.guard.outputs.action == 'run'
         env:
           GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.guard.outputs.branch }}
+          CYCLE_EXIT: ${{ steps.cycle.outputs.exit }}
+          BODY_FILE: pr_body.md
         run: |
           set -e
+          # a cycle that crashed leaves a half-rebuilt tree and a stale report: push neither
+          bash scripts/update_cycle_guard.sh check-exit "$CYCLE_EXIT"
           git config user.name "update-cycle"
           git config user.email "update-cycle@users.noreply.github.com"
-          if [ "${{ github.event_name }}" = "schedule" ]; then
-            BRANCH="update/scheduled-$(date -u +%Y-%m)"
-          else
-            BRANCH="update/$(date -u +%Y-%m-%d)-${{ github.run_id }}"
-          fi
           git checkout -b "$BRANCH"
           # every tracked file under output/ must be listed (tests/test_update_cycle.py):
           # a new graph beside last cycle's CSV fails the publish gate
@@ -128,7 +166,7 @@ jobs:
           {
             echo "## Update cycle $(date -u +%Y-%m-%d) — ${VERDICT}"
             echo
-            echo "Exit code of the cycle: ${{ steps.cycle.outputs.exit }} (0 clean, 3 held)."
+            echo "Exit code of the cycle: ${CYCLE_EXIT} (0 clean, 3 held)."
             echo
             echo '```'
             python -c "import json;r=json.load(open('output/update_cycle_report.json'));print('due:',[d['id'] for d in r['due']]);[print('fetch',f.get('source'),f.get('outcome'),f.get('reason') or '') for f in r['fetches']];[print('step',s.get('name'),'exit',s.get('exit')) for s in r['steps']];print('reasons:',r['reasons']);print('review queue open:',r.get('reviewQueueOpen'))"
@@ -137,15 +175,13 @@ jobs:
             echo "The change history is in docs/CHANGE_HISTORY.md; the review queue in data/audit/review_queue.json."
             echo "Merging this pull request is the publish step (GitHub Pages serves main). Hold mode: a person decides."
           } > pr_body.md
-          gh label create update-cycle --color 5319e7 --description "Opened by the scheduled update cycle" 2>/dev/null || true
-          TITLE="Update cycle $(date -u +%Y-%m-%d): ${VERDICT}"
-          if ! gh pr create --title "$TITLE" --body-file pr_body.md --base main --head "$BRANCH" --label "update-cycle"; then
-            if ! gh pr create --title "$TITLE" --body-file pr_body.md --base main --head "$BRANCH"; then
-              # The branch is pushed. When the repository forbids Actions to open
-              # pull requests (Settings > Actions > General > Workflow
-              # permissions), say where to open it instead of failing the run.
-              URL="https://github.com/${{ github.repository }}/compare/main...${BRANCH}?expand=1"
-              echo "::warning::Could not open the pull request; open it from ${URL}"
-              { echo "### Pull request not opened"; echo; echo "The branch \`${BRANCH}\` is pushed. Open the pull request: ${URL}"; echo; echo "To let the job do this itself, enable *Allow GitHub Actions to create and approve pull requests* under Settings > Actions > General."; } >> "$GITHUB_STEP_SUMMARY"
-            fi
-          fi
+          # The branch is pushed. Where the repository forbids Actions to open pull requests this keeps
+          # one issue open instead (and fails only if that fails too): see scripts/update_cycle_guard.sh.
+          bash scripts/update_cycle_guard.sh announce
+
+      - name: Announce a branch the first firing pushed and never announced
+        if: steps.guard.outputs.action == 'notify'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.guard.outputs.branch }}
+        run: bash scripts/update_cycle_guard.sh announce

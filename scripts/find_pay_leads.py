@@ -26,7 +26,11 @@ agency that prints the title, with the pay plan and level or rate the export
 prints for it, so the owner can say "that one" (a reviewed row the pay modules
 would then re-check against the document) or "none of them" (a recorded
 decision, `data/curation/pay_lead_decisions.json`, which takes the post out of
-the open count with the reason beside it).
+the open count with the reason beside it). A recorded decision is not
+necessarily the owner's: the row's `basis` says who reviewed it, and the
+rows of 2026-12-01 each say "Reviewed by the assistant ... not by the owner".
+The counts below therefore say "closed by a recorded decision" and how many of
+those rows say the assistant reviewed them; deleting a row reopens its lead.
 
 A title printed only under agencies that are not this post's own is not a
 lead: `Chief of Staff` is printed under dozens of agencies, and the stamp
@@ -69,6 +73,9 @@ DECISIONS = PROJECT_ROOT / "data" / "curation" / "pay_lead_decisions.json"
 DOC = PROJECT_ROOT / "docs" / "PAY_LEADS.md"
 BLOCK_KIND = "title_printed_in_a_held_pay_document_without_a_row_reaching_this_post"
 DECISION_KINDS = ("not_this_post", "stamp_not_a_post_of_this_agency", "needs_a_reviewed_row")
+# How a row says it was reviewed by the assistant and not by the owner (every row of 2026-12-01 starts so). The
+# count is read off the rows' own basis, never assumed: a row the owner writes in other words is not counted here.
+ASSISTANT_REVIEW_MARK = "Reviewed by the assistant"
 
 
 class BadDecisions(ValueError):
@@ -209,6 +216,20 @@ def partition(leads: list[dict], decisions: dict[str, dict]) -> tuple[list[dict]
     return open_leads, decided, stale
 
 
+def assistant_reviewed(decided: list[dict]) -> list[dict]:
+    """The closed leads whose decision row says, in its own basis, that the assistant reviewed it and not the owner."""
+    return [l for l in decided if str(l["decision"].get("basis") or "").startswith(ASSISTANT_REVIEW_MARK)]
+
+
+def closed_by_phrase(decided: list[dict]) -> str:
+    """'closed by a recorded decision', and how many of those rows say the assistant, not the owner, reviewed them."""
+    by_assistant = len(assistant_reviewed(decided))
+    if not by_assistant:
+        return "closed by a recorded decision"
+    return (f"closed by a recorded decision ({by_assistant} of them reviewed by the assistant, not by the owner, "
+            "as each row's reason says)")
+
+
 def render(leads: list[dict], decisions: dict[str, dict], export: dict, unpriced_total: int) -> str:
     open_leads, decided, stale = partition(leads, decisions)
     awaiting = [l for l in open_leads if l.get("awaiting_row")]
@@ -225,9 +246,10 @@ def render(leads: list[dict], decisions: dict[str, dict], export: dict, unpriced
         "post's own parent. It is a question for a person, never a claim: the rules refuse to guess which of several "
         "organisations' office this is. Say \"that one\" and a reviewed row follows (the lead stays open, marked "
         "awaiting a row, until it exists); say \"none of them\" and the decision is recorded in "
-        "`data/curation/pay_lead_decisions.json` with the reason and closes the lead.",
+        "`data/curation/pay_lead_decisions.json` with the reason and closes the lead. A decision closes a lead "
+        "whoever reviewed it: each row's reason says who did (see Decided), and deleting a row reopens its lead.",
         "",
-        f"**{len(open_leads)} open** ({len(awaiting)} awaiting a reviewed row) · {len(decided)} decided · {len(leads)} "
+        f"**{len(open_leads)} open** ({len(awaiting)} awaiting a reviewed row) · {len(decided)} {closed_by_phrase(decided)} · {len(leads)} "
         f"leads in all · {unpriced_total} unpriced posts (the other {unpriced_total - len(leads)} are already tied to a "
         "printed row, or have no title of theirs printed under their own agency or under an organisation not already "
         "tied to another unit; a stamped title printed under other agencies is not a lead).",
@@ -282,8 +304,8 @@ def render_issue(leads: list[dict], decisions: dict[str, dict], export: dict, un
     out = [
         f"**{len(open_leads)} posts** (of {unpriced_total} unpriced) have a title the current Plum Book export prints under "
         f"their own agency, in an organisation the matching rules did not tie to them; {len(one)} of those name exactly one "
-        f"organisation, and {len(awaiting)} await a reviewed row you already said yes to. {len(decided)} are decided. These "
-        "are questions for you, not claims: say which post is which office and a reviewed row follows, or say none of them "
+        f"organisation, and {len(awaiting)} await a reviewed row you already said yes to. {len(decided)} {closed_by_phrase(decided)}. "
+        "The rest are questions for you, not claims: say which post is which office and a reviewed row follows, or say none of them "
         "and the decision is recorded.",
         "",
         "The full list, with every organisation that prints each title, is `docs/PAY_LEADS.md`. First "

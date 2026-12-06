@@ -2367,7 +2367,14 @@ US_CODE_STATED_RATE_SENTENCE = (
     "an expense allowance of $50,000 to assist in defraying expenses relating to or resulting from the "
     "discharge of his official duties."
 )
-US_CODE_STATED_RATE_YEAR = "2026"
+#: There is no year to mirror for this source. The section prints no year, and
+#: the record's `year` is the year it was READ in (us_code_stated_pay.py: the
+#: figure has stood since the 1999 amendment and the record claims no year of
+#: its own), so the check is that the block's year is the year of its own
+#: `readOn` (see `statutory_pay_violations`). A constant "2026" here would hold
+#: the build of any cycle run in 2027: simulated with the clock at 2027-01-16,
+#: the derive step read the section as of that date and the gate refused the
+#: block's year and effective date (found 2026-12-06).
 US_CODE_STATED_RATE_ROWS = {
     "exec-president": ("The President of the United States", "The President", "the president", "3 U.S.C. 102", 400_000.0),
 }
@@ -2406,7 +2413,7 @@ STATUTORY_PAY_SOURCES = {
     },
     "us_code_stated_rate": {
         "url": US_CODE_STATED_RATE_URL,
-        "year": US_CODE_STATED_RATE_YEAR,
+        "year": None,  # the year the section was read in: the block's own readOn, checked below
         "tiers": {tier: amount for (_n, _o, tier, _c, amount) in US_CODE_STATED_RATE_ROWS.values()},
         "footnotes": None,  # the record quotes the section's own sentence; checked below
         "id_prefix": "exec-",
@@ -7378,10 +7385,20 @@ def statutory_pay_violations(node, pay, today, label, tree_parents=None, type_by
     if not node_id.startswith(tuple(prefixes)):
         say("prices from {!r}, which names no post outside the {!r} branch".format(source, mirror["id_prefix"]))
 
-    if str(pay.get("year") or "") != mirror["year"]:
-        say("prices year {!r}, not {!r}".format(pay.get("year"), mirror["year"]))
-    if str(pay.get("effective") or "") != "{}-01-01".format(mirror["year"]):
-        say("dates the rate {!r}, not {!r}".format(pay.get("effective"), "{}-01-01".format(mirror["year"])))
+    expected_year = mirror["year"]
+    if expected_year is None:
+        # A source whose record takes the year it was READ in (the Code section prints
+        # none): the year is the year of the block's own readOn, which must be a past date.
+        read_on = str(pay.get("readOn") or "")
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", read_on) and read_on <= today:
+            expected_year = read_on[:4]
+        else:
+            say("claims a rate for the year it was read in without a past readOn date ({!r})".format(read_on))
+    if expected_year is not None:
+        if str(pay.get("year") or "") != expected_year:
+            say("prices year {!r}, not {!r}".format(pay.get("year"), expected_year))
+        if str(pay.get("effective") or "") != "{}-01-01".format(expected_year):
+            say("dates the rate {!r}, not {!r}".format(pay.get("effective"), "{}-01-01".format(expected_year)))
 
     tier = str(pay.get("seatTier") or "")
     member_seat = str(pay.get("method") or "") == US_CODE_MEMBER_SEAT_METHOD or isinstance(pay.get("memberSeat"), dict)
@@ -11256,6 +11273,7 @@ CHANGE_BUDGET_RULES_SIX = CHANGE_BUDGET_RULES_ORIGINAL + ("rebuilt_without_a_sta
 CHANGE_BUDGET_RULES = CHANGE_BUDGET_RULES_SIX + ("anchor_fiscal_year_changes",)
 CHANGE_BUDGET_SIXTH_RULE_FROM = "2026-10-25"
 CHANGE_BUDGET_SEVENTH_RULE_FROM = "2026-12-01"
+CHANGE_BUDGET_FISCAL_YEAR_RULE = "anchor_fiscal_year_changes"
 CHANGE_PAY_FIELDS = ("positionStatutoryPay", "positionSchedulePay", "positionPayRate", "positionGradePay", "positionCurrentPay",
                      "positionReportedPay", "positionDerivedPay", "positionTierPay", "positionTierReferencePay", "positionMilitaryPay")
 REVIEW_QUEUE_KINDS = ("budget_hold", "node_removed", "claim_withdrawn", "method_withdrawn", "sourced_figure_withdrawn",
@@ -11336,6 +11354,65 @@ def name_decisions_standing(nodes):
     return standing, stale
 
 
+_CHANGE_RECORD_DATE = re.compile(r"(\d{4})-(\d{2})(?:-(\d{2}))?(?:$|[T ])")
+
+
+def change_fiscal_year(record_date):
+    """Mirror of data_pipeline.changes.fiscal_year_of, stdlib only (tests/test_fiscal_year_rule_review.py pins them equal):
+    the federal fiscal year a record date falls in (October to December count to the next year), None unless it is a real date."""
+    if not isinstance(record_date, str):
+        return None
+    match = _CHANGE_RECORD_DATE.match(record_date.strip())
+    if match is None:
+        return None
+    year, month, day = int(match.group(1)), int(match.group(2)), match.group(3)
+    if not 1 <= month <= 12:
+        return None
+    if day is not None:
+        try:
+            datetime(year, month, int(day))
+        except ValueError:
+            return None
+    return year + (1 if month >= 10 else 0)
+
+
+def change_built_date(built_at):
+    """The UTC calendar date a history entry's builtAt names, or None when it is not an ISO timestamp. The date a rule set is
+    required from is the UTC date: an offset written into the timestamp moves it across midnight, and a string prefix would not."""
+    if not isinstance(built_at, str) or not re.match(r"\d{4}-\d{2}-\d{2}", built_at.strip()):
+        return None
+    text = built_at.strip()
+    try:
+        stamp = datetime.fromisoformat(text[:-1] + "+00:00" if text.endswith("Z") else text)
+    except ValueError:
+        return None
+    if stamp.tzinfo is not None:
+        stamp = stamp.astimezone(timezone.utc)
+    return stamp.date().isoformat()
+
+
+def change_fiscal_year_rule_violations(index, entry, rules):
+    """The seventh rule must follow from the anchors the entry itself records: a statement of a later fiscal year than the
+    one before it trips it, so an entry whose anchors cross a fiscal year and whose rule passes is a hold hidden, and an entry
+    whose rule tripped with anchors in one year must be tripped by the summary's own stated fiscal year contradicting its
+    record date (recorded as anchor.after.statedFiscalYear), or it is a hold with no cause on its face."""
+    anchor = entry.get("anchor") if isinstance(entry.get("anchor"), dict) else {}
+    before = anchor.get("before") if isinstance(anchor.get("before"), dict) else {}
+    after = anchor.get("after") if isinstance(anchor.get("after"), dict) else {}
+    fy_before, fy_after = change_fiscal_year(before.get("recordDate")), change_fiscal_year(after.get("recordDate"))
+    rollover = fy_before is not None and fy_after is not None and fy_before != fy_after
+    stated = after.get("statedFiscalYear")
+    contradicted = isinstance(stated, int) and not isinstance(stated, bool) and fy_after is not None and stated != fy_after
+    tripped = next((bool(r.get("tripped")) for r in rules if isinstance(r, dict) and r.get("rule") == CHANGE_BUDGET_FISCAL_YEAR_RULE), False)
+    if rollover and not tripped:
+        return ["change history entry {}: its anchors move from fiscal year {} ({}) to fiscal year {} ({}) and {} did not trip".format(
+            index, fy_before, before.get("recordDate"), fy_after, after.get("recordDate"), CHANGE_BUDGET_FISCAL_YEAR_RULE)]
+    if tripped and not (rollover or contradicted):
+        return ["change history entry {}: {} tripped with anchors that stay in one fiscal year ({} to {}) and no stated fiscal year that contradicts them".format(
+            index, CHANGE_BUDGET_FISCAL_YEAR_RULE, before.get("recordDate"), after.get("recordDate"))]
+    return []
+
+
 def change_history_violations(graph, graph_path, label, queue_path=REVIEW_QUEUE_PATH):
     out = []
     history_path = Path(graph_path).parent / CHANGE_HISTORY_FILENAME
@@ -11358,15 +11435,27 @@ def change_history_violations(graph, graph_path, label, queue_path=REVIEW_QUEUE_
         rules = budget.get("rules") if isinstance(budget, dict) else None
         carried = {r.get("rule") for r in rules if isinstance(r, dict)} if isinstance(rules, list) else set()
         # An entry recorded before the sixth rule existed (2026-10-25) carries the
-        # original five and no other; every later entry carries all six.
-        built = str(entry.get("builtAt") or "")[:10]
-        required = (set(CHANGE_BUDGET_RULES) if built >= CHANGE_BUDGET_SEVENTH_RULE_FROM
+        # original five and no other; one recorded before the seventh (2026-12-01)
+        # carries six; every later entry carries all seven. The date is the UTC
+        # date of builtAt, and an entry whose builtAt is not a timestamp cannot
+        # claim to be old: it is refused, and held to every rule meanwhile.
+        built = change_built_date(entry.get("builtAt"))
+        if built is None and "builtAt" in entry:
+            out.append("change history entry {} has no readable builtAt timestamp ({!r})".format(i, entry.get("builtAt")))
+        # `fiscalYear` in an anchor is written by the code that carries the seventh rule and by nothing older (the committed
+        # history has it on exactly the entries that carry seven rules): an entry that has it was written by seven-rule code,
+        # whatever date it gives itself, and cannot be passed off as an older six-rule one.
+        anchor_sides = [entry.get("anchor", {}).get(side) for side in ("before", "after")] if isinstance(entry.get("anchor"), dict) else []
+        by_seven_rule_code = any(isinstance(a, dict) and ("fiscalYear" in a or "statedFiscalYear" in a) for a in anchor_sides)
+        required = (set(CHANGE_BUDGET_RULES) if built is None or by_seven_rule_code or built >= CHANGE_BUDGET_SEVENTH_RULE_FROM
                     else set(CHANGE_BUDGET_RULES_SIX) if built >= CHANGE_BUDGET_SIXTH_RULE_FROM else set(CHANGE_BUDGET_RULES_ORIGINAL))
         if not isinstance(rules, list) or not (required <= carried <= set(CHANGE_BUDGET_RULES)):
             out.append("change history entry {} does not carry every budget rule".format(i))
         elif budget.get("held") != any(bool(r.get("tripped")) for r in rules):
             out.append("change history entry {}: held disagrees with its rules".format(i))
-        if isinstance(entry.get("builtAt"), str) and entry["builtAt"][:10] > datetime.now(timezone.utc).date().isoformat():
+        elif CHANGE_BUDGET_FISCAL_YEAR_RULE in carried:
+            out.extend(change_fiscal_year_rule_violations(i, entry, rules))
+        if built is not None and built > datetime.now(timezone.utc).date().isoformat():
             out.append("change history entry {} is dated in the future".format(i))
     latest = history[0] if isinstance(history[0], dict) else {}
     nodes = [n for n, _ in walk(graph)]
