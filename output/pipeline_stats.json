@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-06T20:14:36.754665+00:00",
+  "timestamp": "2026-12-06T20:20:34.140718+00:00",
   "mode": "offline_regeneration",
   "note": "Rebuilt from the curated base graph and the Treasury anchor already published; no crawler ran. See scripts/regenerate_published_graph.py.",
   "nodes_before": 5498,
