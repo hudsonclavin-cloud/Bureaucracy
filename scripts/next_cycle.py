@@ -49,14 +49,15 @@ TERMINAL_PAY_REASONS = ("not_federally_paid",)
 
 def open_pay_leads(graph: dict) -> int:
     """Posts the current Plum export prints under their own agency that a person has not yet decided
-    (scripts/find_pay_leads.py). No AI and no network; 0 when the export cannot be read."""
+    (scripts/find_pay_leads.py). No AI and no network. An export that cannot be read stops the measurement:
+    reporting 0 open leads would tell the loop the pay work is done when nothing was looked at."""
     try:
         export = leads_mod.load_plum_export()
         node_map, parent_map = leads_mod.index_tree(graph)
         table = leads_mod.load_alias_table(node_map=node_map, parent_map=parent_map)
         found = leads_mod.find_leads(graph, export, table)
-    except leads_mod.Unreadable:
-        return 0
+    except leads_mod.Unreadable as error:
+        raise SystemExit(f"the pay reach cannot be measured: the current Plum export is unreadable ({error})")
     return len(leads_mod.partition(found, leads_mod.load_decisions())[0])
 
 

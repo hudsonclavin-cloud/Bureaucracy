@@ -1498,8 +1498,11 @@ try {
   // — below a cent, or beneath a unit whose net outlays are negative.
   const belowPrecision = allNodes.find((n) => n.cost_validation === "allocation_below_precision" && !/position/i.test(n.type || ""))
     || allNodes.find((n) => n.cost_validation === "allocation_below_precision");
-  // Not one headed by a sourced figure of another kind (checked on its own above).
-  const poolNegative = allNodes.find((n) => n.cost_validation === "treasury_pool_negative" && !sourcedKindOf(n));
+  // Not one headed by a sourced figure of another kind (checked on its own above), and an organisation,
+  // not a post: a post may be headlined by a salary or an employer, and the panel then leads with that and
+  // says "no cost known" instead of "Not available". Which node comes first changes with the statement
+  // (the first months of a fiscal year net more units below zero, and the first such node was a priced post).
+  const poolNegative = allNodes.find((n) => n.cost_validation === "treasury_pool_negative" && !sourcedKindOf(n) && !/position/i.test(n.type || ""));
   const unavailableNode = belowPrecision || poolNegative;
   check("some node is published unavailable for a stated reason", Boolean(unavailableNode), "none");
   if (unavailableNode) {

@@ -52,12 +52,23 @@ class PayGapIsTheDefinitionOfDonesTests(unittest.TestCase):
         open_now, _decided, _stale = fpl.partition(found, committed)
         # the committed decisions close some leads (each with its reason): reach is what stays open, never a literal
         self.assertEqual(before, len(open_now))
-        self.assertGreater(before, 0)
         self.assertEqual(len(open_now) + len(_decided), len(found))
+        if not open_now:
+            # every lead is decided: the goal state. Nothing is left to close, so only the count is pinned.
+            self.assertEqual(before, 0)
+            return
         first = open_now[0]
         with mock.patch.object(fpl, "load_decisions") as decisions:
             decisions.return_value = dict(committed, **{first["nodeId"]: {"nodeId": first["nodeId"], "name": first["name"], "kind": "not_this_post", "basis": "test"}})
             self.assertEqual(next_cycle.open_pay_leads(graph), before - 1)
+
+    def test_an_unreadable_export_stops_the_measurement_instead_of_reporting_no_open_leads(self):
+        import find_pay_leads as fpl
+        with mock.patch.object(fpl, "load_plum_export", side_effect=fpl.Unreadable("digest does not match")):
+            with self.assertRaises(SystemExit) as stopped:
+                next_cycle.open_pay_leads({})
+        self.assertIn("cannot be measured", str(stopped.exception))
+        self.assertIn("digest does not match", str(stopped.exception))
 
     def test_a_post_with_neither_a_blank_nor_a_terminal_reason_is_a_gap(self):
         rows = [{"reason": "unreached", "blank": None}, {"reason": "unreached", "blank": {"checked": 6}},

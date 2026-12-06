@@ -345,7 +345,7 @@ class PublishedTests(unittest.TestCase):
             "node count misreported": dict(mutate_history=lambda h: h[0]["nodes"].__setitem__("after", 1)),
             "anchor misreported": dict(mutate_history=lambda h: h[0]["anchor"]["after"].__setitem__("recordDate", "1999-01-31")),
             "pay claims misreported": dict(mutate_history=lambda h: h[0]["pay"].__setitem__("claimsAfter", 0)),
-            "held disagrees with the rules": dict(mutate_history=lambda h: h[0]["budget"].__setitem__("held", True)),
+            "held disagrees with the rules": dict(mutate_history=lambda h: h[0]["budget"].__setitem__("held", not h[0]["budget"]["held"])),
             "a rule dropped": dict(mutate_history=lambda h: h[0]["budget"]["rules"].pop()),
             "latest entry trimmed": dict(mutate_history=lambda h: h[0].__setitem__("trimmed", True)),
             "future build": dict(mutate_history=lambda h: h[0].__setitem__("builtAt", "2099-01-01T00:00:00Z")),
