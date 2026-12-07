@@ -5,6 +5,7 @@ and the workflow that brings the leads to the owner carries no model, no secret 
 from __future__ import annotations
 
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -144,6 +145,16 @@ def assistant_rows(rows):
     return [r for r in rows if str(r.get("basis") or "").startswith(fpl.ASSISTANT_REVIEW_MARK)]
 
 
+_ASSISTANT_DECIDED = re.compile(r"\b(?:by|from) the assistant\b|\bthe assistant (?:reviewed|decided|closed|checked|concluded)\b|\bassistant-reviewed\b", re.IGNORECASE)
+
+
+def says_the_assistant_decided(basis):
+    """A basis that says the ASSISTANT made the decision. The bare word is not that: an Assistant Secretary, an Assistant
+    Attorney General or 'the Office of the Assistant Secretary for Policy' is a post or an office, and an owner's row about
+    one must be allowed."""
+    return bool(_ASSISTANT_DECIDED.search(basis))
+
+
 def assistant_rows_without_the_disclaimer(rows):
     """The node ids of assistant-reviewed rows whose basis does not also say the owner did not review them."""
     return [r["nodeId"] for r in assistant_rows(rows) if "not by the owner" not in r["basis"]]
@@ -192,6 +203,16 @@ class DecisionTests(unittest.TestCase):
             self.assertIn(row["kind"], fpl.DECISION_KINDS)
             self.assertTrue(str(row.get("basis") or "").strip())
 
+    def test_the_phrase_that_marks_the_assistants_closure_is_not_the_word_assistant(self):
+        for owner in ("The owner says the export's row is filed under the Office of the Assistant Secretary for Policy, a different office.",
+                      "Deputy Assistant Attorney General is the post the row prints; this one is under the Criminal Division.",
+                      "Closed because ASSISTANT SECRETARY FOR ADMINISTRATION AND MANAGEMENT is another post."):
+            self.assertFalse(says_the_assistant_decided(owner), owner)
+        for assistant in ("Reviewed by the assistant on 2026-12-01 (not by the owner): the printed row is another office's.",
+                          "Closed by the assistant after reading the export.", "The assistant reviewed it; the owner did not.",
+                          "an assistant-reviewed closure", "Taken from the assistant's review."):
+            self.assertTrue(says_the_assistant_decided(assistant), assistant)
+
     def test_a_closed_lead_says_who_reviewed_it_and_never_reads_as_the_owners_decision(self):
         """The 34 closures of 2026-12-01 were the assistant's review, and their rows say so ('not by the owner').
         Only a row that opens with the assistant's mark is held to that wording and counted as the assistant's: the first
@@ -204,7 +225,7 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(fpl.ASSISTANT_REVIEW_MARK, "Reviewed by the assistant")
         for row in committed.values():
             basis = str(row.get("basis") or "")
-            if "assistant" in basis.lower():
+            if says_the_assistant_decided(basis):
                 self.assertTrue(basis.startswith("Reviewed by the assistant"), f"{row['nodeId']} says the assistant decided it and would be counted as the owner's")
         mine = assistant_rows(committed.values())
         self.assertEqual(len(mine), ASSISTANT_ROWS, "the assistant-reviewed rows are the 34 of 2026-12-01; an owner's row is not one")

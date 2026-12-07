@@ -377,9 +377,11 @@ class GateEntryTests(unittest.TestCase):
         # the same when the build before it has no readable record date: there is no rollover to see, and the contradiction stands
         no_before = entry_for("soon", "2026-10-31", after_stated="2026")
         self.assertTrue(rule_of(no_before)["tripped"])
+        self.assertEqual(self.violations([no_before], "fiscal year"), [], "the honest entry is accepted: the contradiction explains the trip")
         hidden_no_before = copy.deepcopy(no_before)
         rule_of(hidden_no_before)["tripped"] = False
-        # an unreadable previous date trips the lost-anchor rule too, so the entry stays held for that one: only the yearly rule is hidden
+        # an unreadable previous date also trips `anchor_period_goes_backwards` (the two dates compare as text, and "2026-10-31" sorts
+        # before "soon"), so the entry stays held for that rule: only the yearly one is hidden
         hidden_no_before["budget"]["held"] = any(r["tripped"] for r in hidden_no_before["budget"]["rules"])
         found = self.violations([hidden_no_before], "fiscal year")
         self.assertEqual(len(found), 1); self.assertIn("contradicts", found[0])

@@ -31,7 +31,7 @@
 >    the workflow opens it, but by GitHub's documented behaviour (not observed here) a pull request opened with the
 >    workflow's own token does not trigger `tests.yml`, so it would carry no `tests` check; the cycle's report records the
 >    suite, gate and smoke results it ran itself.
-> 3. *The first statement of fiscal year 2027.* The December cycle is expected to be held for a person (a designed hold).
+> 3. *The move into fiscal year 2027.* The December cycle is expected to be held for a person (a designed hold).
 >    Merging its branch is the approval, and it is what makes the site's headline costs the new year's first months (one
 >    if the cycle takes October's statement, two if November's) unless the alternative is built first (§36.3): keep the last COMPLETED fiscal year as the headline with the new year beside
 >    it. That choice is open. The branch must be merged before the January firing, or January meets the same rollover
@@ -163,7 +163,7 @@ on any JS change).
   not on `main`.* CURATION.md §30.
 
 - **Export, 2026-10-22.** `scripts/export_flat_csv.py` writes `output/nodes.csv`
-  (one row per node, 52 columns, figures the nodes' own); the "Download" card
+  (one row per node, 55 columns, figures the nodes' own); the "Download" card
   offers it with both graph copies, the change history, the registry and the
   base graph; the gate checks the CSV beside the graph. All four reader
   features of the definition of done are built. CURATION.md §31.

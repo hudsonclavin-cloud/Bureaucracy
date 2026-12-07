@@ -71,7 +71,7 @@ python scripts/derive_us_code_stated_pay_evidence.py --dry-run   # an office's s
 python scripts/report_unpriced_positions.py --dry-run        # every position with no pay claim, and the prompt pack that covers all of them
 python scripts/report_cost_coverage.py --dry-run             # every node in exactly one cost class, and the route that would move each; writes docs/COST_COVERAGE.md
 python scripts/report_evidence_coverage.py --dry-run         # every current organisation in exactly one evidence class; the definition of done's criterion 3 gap as one number; writes docs/EVIDENCE_COVERAGE.md
-python scripts/export_flat_csv.py --dry-run                 # the flat CSV of every node with its figures and sources (one row per node, 52 columns); writes output/nodes.csv, which the Download card offers
+python scripts/export_flat_csv.py --dry-run                 # the flat CSV of every node with its figures and sources (one row per node, 55 columns); writes output/nodes.csv, which the Download card offers
 python scripts/update_cycle.py --plan                       # what the registry says is due and how each would be fetched; --hold runs the whole cycle (fetch, derive, rebuild, reports, gate, suite, smoke, budget) and never publishes; --offline skips the fetch; exit 3 = held
 python scripts/build_change_history.py --dry-run            # what this build changed against the committed graph, and the change budget's verdict (exit 3 = held); --record appends output/change_history.json, rewrites data/audit/review_queue.json and docs/CHANGE_HISTORY.md
 python scripts/report_source_registry.py --dry-run           # every source's cycle, the copy in use and what is due (data/source_registry.json re-derived against the graph); --due prints the update job's list; writes docs/SOURCE_REGISTRY.md
@@ -6280,7 +6280,7 @@ re-fetching its listings would drop the claims built on them.
 
 ### Export and download (`scripts/export_flat_csv.py`, since 2026-10-22)
 
-`output/nodes.csv` is one row per node in tree order, 52 columns, each read
+`output/nodes.csv` is one row per node in tree order, 55 columns, each read
 off the node's published fields: the cost as published (blank, never zero,
 where none is), the sourced figures of other kinds with period and URL, the
 pay headline in the panel's own order with its document count, existence and

@@ -203,7 +203,7 @@ class WhereTheOldDesignIsStillDescribedTests(unittest.TestCase):
 
     def test_the_sections_written_on_2026_10_22_say_what_replaced_them(self):
         curation = re.sub(r"\s+", " ", (ROOT / "CURATION.md").read_text(encoding="utf-8"))
-        self.assertIn("*Superseded 2026-12-06 by §36.1–§36.2 on one point: the workflow does not open the pull request.*", curation)
+        self.assertIn("*Superseded 2026-12-06 by §36.1–§36.2 on one point: the workflow cannot open the pull request while the repository forbids Actions to.*", curation)
         self.assertIn("Superseded by §36.1: the schedule's first cycle ran on 2026-11-16, ten hours after its cron time", curation)
         handoff = re.sub(r"\s+", " ", (ROOT / "HANDOFF.md").read_text(encoding="utf-8"))
         self.assertIn("*Superseded 2026-12-06 (CURATION.md §36.1–§36.2): the workflow cannot open the pull request", handoff)

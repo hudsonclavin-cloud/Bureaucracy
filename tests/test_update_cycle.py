@@ -390,6 +390,8 @@ class WorkflowTests(unittest.TestCase):
         staged = next(line for line in text.splitlines() if line.strip().startswith("git add -A ")).split()
         published = sorted(p.relative_to(PROJECT_ROOT).as_posix() for p in (PROJECT_ROOT / "output").iterdir()
                            if p.suffix in (".json", ".csv"))
+        if not (shutil.which("git") and (PROJECT_ROOT / ".git").exists()):
+            _missing_tool("needs git and a checkout of the repository to list the tracked files", _running_in_ci())
         tracked = subprocess.run(["git", "-C", str(PROJECT_ROOT), "ls-files", "--", "output"], check=True,
                                  capture_output=True, text=True, encoding="utf-8").stdout.split()
         self.assertEqual([name for name in published if name in tracked and name not in staged], [])
@@ -1598,8 +1600,9 @@ def _step_env(step: str) -> dict[str, str]:
 
 def _trigger_keys(text: str) -> list[str]:
     """The keys directly under the workflow's top-level `on:` (no YAML library needed, so it runs where PyYAML is not installed).
-    A key may be quoted ("pull_request_target": is as legal as the bare word) and the block indented by any width; the form with
-    its triggers inline (`on: [push]`, `on: push`, `on: {push: {}}`) is not read at all, which fails the step that asks."""
+    A key may be quoted ("pull_request_target": is as legal as the bare word) and the block indented by any width. Any spelling
+    it cannot read raises instead of returning a list that looks complete: the triggers inline (`on: [push]`, `on: push`,
+    `on: {push: {}}`), a sequence, a flow collection or a merge key (`<<: *anchor`) or an explicit key (`? push`) in the block."""
     lines = text.splitlines()
     start = next(i for i, line in enumerate(lines) if re.match(r"""^["']?on["']?:\s*$""", line))
     keys = []
@@ -1614,8 +1617,9 @@ def _trigger_keys(text: str) -> list[str]:
         if len(line) - len(line.lstrip(" ")) != indent:
             continue
         found = re.match(r"""^\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z_][A-Za-z0-9_-]*))\s*:""", line)
-        if found:
-            keys.append(next(g for g in found.groups() if g))
+        if not found:
+            raise ValueError(f"a trigger line this reader cannot read: {line.strip()!r}")
+        keys.append(next(g for g in found.groups() if g))
     return keys
 
 
@@ -1760,6 +1764,13 @@ class WorkflowGuardStructureTests(unittest.TestCase):
         for inline in ("on: [push]\njobs:\n  a: {}\n", "on: push\njobs:\n  a: {}\n", "on: {push: {}}\njobs:\n  a: {}\n"):
             with self.assertRaises(StopIteration, msg=inline):
                 _trigger_keys(inline)
+        # nor is any shape inside the block that is not a plain `key:` line: each of these is legal YAML naming triggers a reader
+        # that skipped it would not list (the PyYAML cross-check is not there where PyYAML is not installed)
+        for odd in ("on:\n  - push\n  - schedule\njobs:\n  a: {}\n", "on:\n  [push, schedule]\njobs:\n  a: {}\n",
+                    "on:\n  <<: *triggers\n  workflow_dispatch:\njobs:\n  a: {}\n", "on:\n  ? push\n  : {}\n  schedule:\njobs:\n  a: {}\n",
+                    "on:\n  {push: {}, schedule: []}\njobs:\n  a: {}\n"):
+            with self.assertRaises(ValueError, msg=odd):
+                _trigger_keys(odd)
 
     def test_every_path_the_push_step_stages_is_a_directory_or_a_tracked_file(self):
         """One path that exists nowhere makes git refuse the whole add. The line is no longer allowed to swallow that

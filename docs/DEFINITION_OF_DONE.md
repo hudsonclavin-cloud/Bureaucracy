@@ -321,7 +321,7 @@ All four were chosen.
 | **Every figure explains itself** | every figure on the panel and in the directory names its source, period and kind in words | largely met; keep the smoke check asserting it |
 | **Totals add up visibly** | a measured unit's panel shows the sum in criterion 4(b): what each child contributes, what is estimated, what is not attributed | built 2026-10-22: `treasury_sum` on 57 measured units, the panel's "How the total adds up" block (CURATION.md §27) |
 | **Change history** | a reader can see what changed since the last update: figures that moved, nodes added or replaced, claims withdrawn, and why | built 2026-10-22: `output/change_history.json` from `scripts/build_change_history.py`, the "What changed" card and the panel's per-node lines (CURATION.md §29) |
-| **Export / download** | a reader can download the graph and a flat CSV of nodes and figures, with the sources, from the site | built 2026-10-22: `output/nodes.csv` (`scripts/export_flat_csv.py`, 52 columns) and the "Download" card offering it, both graph copies, the change history and the registry (CURATION.md §31) |
+| **Export / download** | a reader can download the graph and a flat CSV of nodes and figures, with the sources, from the site | built 2026-10-22: `output/nodes.csv` (`scripts/export_flat_csv.py`, 55 columns) and the "Download" card offering it, both graph copies, the change history and the registry (CURATION.md §31) |
 
 ---
 

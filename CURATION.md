@@ -7358,8 +7358,8 @@ never pushes to `main` and never force-pushes; `tests/test_update_cycle.py`
 pins both and that every derive script the repository has is in the job's
 list.
 
-*Superseded 2026-12-06 by §36.1–§36.2 on one point: the workflow does not open the
-pull request.* The run pushes the
+*Superseded 2026-12-06 by §36.1–§36.2 on one point: the workflow cannot open the
+pull request while the repository forbids Actions to.* The run pushes the
 branch (`update/<date>-<run id>` for the 2026-11-16 cycle and for a cycle a person
 starts; `update/scheduled-YYYY-MM` for a scheduled one in the pull request 15
 tree), prints the compare link and, in that tree, keeps one open issue labelled
@@ -7393,7 +7393,7 @@ the site. `graph.json` has been public since the site went up and was never
 offered; there was no CSV.
 
 `scripts/export_flat_csv.py` writes `output/nodes.csv` beside the graph: one row
-per node in tree order, 52 columns, every one read off the node's own published
+per node in tree order, 55 columns (52 until the headcount source and payroll columns of 2026-11-03), every one read off the node's own published
 fields and nothing computed that the panel does not already say — the cost as
 published (status, figure, basis, the Treasury row and FiscalData URL for a
 measured line, the validation word for a withheld one; blank where the graph
@@ -8193,8 +8193,8 @@ the rehearsal was run) showed three things:
   record of the checked-out ref, which is `main`: it cannot see a record that exists only on an unmerged update
   branch, so it is not what stops a retry in that state. It is a second line of defence, reached only when no pull
   request names the month's branch and `main` nonetheless carries the month's record (merged by another route), and
-  harmless then (nothing runs, nothing is staged); its own comment still says it fires when the month's pull request
-  was merged and its branch deleted, which the guard now decides first. `tests/test_update_cycle.py` runs every row of
+  harmless then (nothing runs, nothing is staged); its own comment used to say it fires when the month's pull request
+  was merged and its branch deleted, which the guard now decides first, and was rewritten in the same change. `tests/test_update_cycle.py` runs every row of
   the decision table against a local bare repository and a stub `gh`; it has never run against GitHub, and the
   workflow itself has not fired since the change.
 - The push step's `git add -A` line used to end `2>/dev/null || true`: one listed path that exists nowhere makes git
@@ -8279,8 +8279,9 @@ old code: no hold on the new year, no retry on the 17th and 18th. December's bra
 six rules dated after 2026-12-01, which the gate of the pull request 15 tree refuses (§36.2, §36.5 item 6).
 
 **What the rehearsals used.** Two rehearsals were made, both on OCTOBER 2026's statement, the newest the API held on
-2026-12-06 (record date 2026-10-31; still the newest when asked at 23:18 UTC that day): one before the 2026-11-16 cycle
-(its date is not recorded) and the one of 2026-12-06 whose two suite failures `09a6407` fixed. The scheduled run of
+2026-12-06 (record date 2026-10-31; still the newest when asked at 23:18 UTC that day): a rehearsal of the 2026-11-16 cycle made
+while the schedule was believed never to have fired (the message of `4101281`; its date is not recorded) and the one of
+2026-12-06 whose two suite failures `09a6407` fixed. The scheduled run of
 2026-11-16 was not a rehearsal of anything: it fetched no statement (its record and report show the anchor at 2026-09-30
 before and after; the fetches listed are the OPM landing page and the DOJ chart). The cycle of 2026-12-16 will most
 likely fetch NOVEMBER's. The rule treats it the same way, but its own figures (header sums, netting, the suite's pins) have
@@ -8306,10 +8307,9 @@ leap year's own boundary (2028-09-30 to 2028-10-31) read as the date they name; 
 across the boundary trips both this rule and `anchor_period_goes_backwards`; the first entry of an empty history is
 recorded at the top and `build_change_history.py --record` returns 3 after the entry is on disk. Every `builtAt` the
 history of `output/change_history.json` has held ends `+00:00`, so the gate's prefix comparison was right for every entry
-it holds. The number of distinct `"builtAt"` values `git log -p -- output/change_history.json` shows depends on which refs the
-checkout has (13, 15 and 17 in three checkouts of this repository on 2026-12-06, the extra values all ending `+00:00`
-too), and entries are trimmed from the file as it grows, so no count is cited here and none is pinned; an earlier
-version of this sentence said 11. A held entry whose rules all say `tripped: false`
+it holds. The number of distinct `"builtAt"` values `git log -p -- output/change_history.json` shows depends on the commit it is
+asked at and on which refs the checkout has, and entries are trimmed from the file as it grows, so no count is cited here
+and none is pinned (the values all end `+00:00`); an earlier version of this sentence said 11. A held entry whose rules all say `tripped: false`
 was already refused (`held` must equal the rules' own verdict). A month's retry cannot record a second scheduled cycle:
 the workflow's branch guard and the script's month guard both key on the UTC month, and a designed hold is a recorded
 scheduled cycle like any other; `clean_streak` skips a designed hold and a cycle a person started, and a held scheduled
@@ -8381,10 +8381,10 @@ cycle without the new field still breaks the run.
 A second, independent review of the work in §36.5 (the rule, `scripts/update_cycle.py`, the gate's change-history checks and
 their tests) found the places below where a claim in §36.5, or a test that was meant to pin one, said more than it held.
 Each finding was reproduced on the code at 41640b1 before anything was changed. Fixes 1, 2, 3, 6, 7 and 8 each have a test
-that fails on that code and passes now (12 test functions fail on 41640b1's sources, and five subtests of a thirteenth);
+that fails on that code and passes now (12 test functions fail on 41640b1's sources, one of them through five failing subtests);
 fixes 4, 5 and 9 add tests of behaviour the old code already had, which fail only if that behaviour is removed, so they were
-checked by mutation instead. Every test was then mutated: 32 mutants of the code, listed under "Measured", were all
-killed, and a skeptic's pass over the finished patch found six more that survived, which §36.6's last paragraph says are
+checked by mutation instead. Every test was then mutated: 31 mutants of the code, listed under "Measured", were all
+killed, and a skeptic's pass over the finished patch found six more that survived, which "A third look" below says are
 killed now.
 
 **Wrong, and fixed.**
@@ -8478,8 +8478,8 @@ killed now.
    `kept` for the record, no request for its address, and a request for every other fixture's. With the skip removed it
    fails.
 
-**Measured.** `tests/test_fiscal_year_rule_review.py` went from 29 to 40 tests; `tests/test_us_code_stated_pay.py` from 19 to
-21; `tests/test_update_cycle.py` gained a class of two and one tightened test. The 32 mutants, each one edit (a few
+**Measured.** `tests/test_fiscal_year_rule_review.py` went from 29 to 40 tests (41 with "A third look"); `tests/test_us_code_stated_pay.py` from 19 to
+21; `tests/test_update_cycle.py` gained a class of two and one tightened test. The 31 mutants, each one edit (a few
 span more than one line) and each killed: the gate's date pattern without its end anchor and with `\d` for `[0-9]`, the same two in the
 module, a day check that accepts every day, month 10 unreadable; the rollover as `>` and as `<`; the sixth rule's day at
 10-24 and 10-26, the seventh's at 11-30 and 12-02; the contradicted-and-not-tripped check, the fiscal-year consistency check
