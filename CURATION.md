@@ -8529,6 +8529,44 @@ run there can tell them apart.
   was once there.
 
 
+### 36.7 What was verified, and what was not (2026-12-06 and 2026-12-07)
+
+Three rounds of independent review stand behind §36.1–§36.6 (the first fixes, then three implementers each attacked by a
+skeptic, then three reviewers of the last commit); each defect any of them found is either fixed and pinned or listed as not
+changed. This section is only what was run at the end, on fresh clones of the branch's commits, with no environment variable
+set and no tool installed for the purpose, on Windows with Python 3.13.
+
+- **The full suite**, on a fresh clone of `ca73092`: 2,815 passed, 3 skipped (two of them the `jq` tests, which skip where `jq`
+  is not installed), 14,549 subtests, 0 failures, 21 minutes 33 seconds. The commits after it changed tests and prose, and
+  one test module's clock (below); the files they touched and every test that reads the edited documents were run again on
+  the tree they were committed in.
+- **The publish gate** (`scripts/validate_published_graph.py`) on the regenerated graph: passed, all checks clean.
+- **The browser smoke check** (`scripts/frontend_smoke.mjs`, headless Chrome) on a fresh clone: `ok: true`, no failures. The
+  served files are identical between that commit and the last.
+- **A rehearsal of the scheduled cycle of 2026-12-16**, `GITHUB_EVENT_NAME=schedule python scripts/update_cycle.py --hold
+  --offline --no-smoke` on a fresh clone to which October 2026's real statement (record date 2026-10-31, from FiscalData) was
+  added: the first run held the cycle and recorded `designedHold: false`, because the suite step failed beside the yearly rule
+  (which is the behaviour §36.2 asks for: a failure beside the rule is nobody's design). The failure was a defect of this
+  change, found only because the rehearsal ran at 01:32 UTC on a machine five hours west of it: the derive step for the
+  President's salary (3 U.S.C. 102) stamps the UTC date (since §36.6 item 8), the gate's own clock is the UTC date, and
+  `tests/test_us_code_stated_pay.py` still asked the LOCAL date whether that stamp was past, which it is not for the hours
+  between UTC midnight and local midnight. The test module now reads the UTC date and a test pins that the module, the derive
+  default and the gate read one clock (the local-clock version of the module fails it). The second run: on commit `95c3c26` it ended `HELD BY DESIGN: the anchor moves into a new fiscal year; a person approves the change of year`. The regenerate, gate and test-suite steps exited 0 (the suite inside the cycle in 1,291.9 seconds), the change-budget step exited 3 with only `anchor_fiscal_year_changes` tripped (anchor 2026-09-30 to 2026-10-31), the reasons list held only "the change budget held the build", and the record it wrote reads `trigger: schedule`, `mode: hold`, `clean: false`, `held: true`, `designedHold: true`, which neither counts toward nor breaks the clean streak.
+- **Not rehearsed:** the cycle of 2026-12-16 on November's statement, which was not published on 2026-12-06 (the newest
+  record date FiscalData held was 2026-10-31), and the cycle of 2027-01-16 on December's. A statement of fiscal year 2027
+  from the second month is the same transition for the rule (a skipped month is one rollover, §36.4), but its own figures
+  (header sums, netting, the suite's pins on them) have not been through the suite.
+- **Not run on GitHub:** the workflow, the guard and the push step (they were run against a local bare `origin` and a stub
+  `gh`, §36.2), `pay_leads.yml`, and the suite on the runners' images (the new tests were run on real Linux, WSL, during review
+  and on Windows here). The two `jq`-semantics tests were not executed anywhere; the same programs were run under `gh`'s
+  embedded `jq` against real data. What GitHub does with a notification, a pull request opened by the workflow's own token, or a
+  deleted head branch behind `gh pr list --state all` was read from its documentation and not observed.
+- **Clocks.** Everything the scheduled job reads is UTC, and the job runs on a UTC runner. On a machine WEST of UTC the hours
+  between UTC midnight and local midnight now follow the UTC date in the derive step for the President's salary and in the gate;
+  the other derive scripts still stamp the local date, which is never later than the UTC date there. East of UTC the other
+  derive scripts could stamp a date the gate calls not yet past for the hours between local and UTC midnight (§36.6, "Not
+  changed"); passing `--read-on` by hand avoids it.
+
 ## 37. Thirty-four pay leads closed as "not this post" (2026-12-01)
 
 The owner gave the pay leads a deadline of one o'clock that day, so only the cases that needed no judgement about WHICH
