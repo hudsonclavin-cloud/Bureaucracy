@@ -49,7 +49,10 @@ TEST_TMP_ROOT = Path(__file__).resolve().parent / ".tmp"
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 GRAPH = PROJECT_ROOT / "output" / "graph.json"
 ROOT_ID = "the-constitution-of-the-united-states"
-TODAY = date.today().isoformat()
+# The gate's own clock is the UTC date (`validate_published_graph.main`), and so is the derive script's default `--read-on`: a block
+# stamped in the hours between UTC midnight and local midnight of a machine west of UTC carries tomorrow's LOCAL date, and a test
+# that asked the local clock whether that date is past failed for those hours (found by the rehearsal of 2026-12-06, 19:00-24:00 EST).
+TODAY = datetime.now(timezone.utc).date().isoformat()
 READ_YEAR = 2026  # the year most tests read the section in; the gate takes the year from each block's own readOn
 
 
@@ -427,6 +430,20 @@ class DeriveScriptTests(unittest.TestCase):
 
 
 class PublishedGraphTests(unittest.TestCase):
+    def test_the_tests_the_derive_default_and_the_gate_read_one_clock(self):
+        """All three say 'today' as the UTC date. With the local date in one of them the published graph, built by a derive step
+        run after UTC midnight and checked before local midnight on a machine west of UTC, failed its own gate test."""
+        import re as _re
+
+        derive = (Path(__file__).resolve().parents[1] / "scripts" / "derive_us_code_stated_pay_evidence.py").read_text(encoding="utf-8")
+        gate = (Path(__file__).resolve().parents[1] / "scripts" / "validate_published_graph.py").read_text(encoding="utf-8")
+        self.assertIn('"--read-on", default=datetime.now(timezone.utc).date().isoformat()', derive)
+        self.assertNotIn("date.today()", derive)
+        self.assertIn("today = datetime.now(timezone.utc).date().isoformat()", gate)
+        # and so does this module's own TODAY (read from the source: a comparison of dates would need the two clocks to disagree)
+        self.assertIn("\nTODAY = datetime.now(timezone.utc).date().isoformat()\n", Path(__file__).read_text(encoding="utf-8"))
+        self.assertIsNotNone(_re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", TODAY))
+
     @unittest.skipUnless(GRAPH.exists(), "no published graph")
     def test_the_president_is_priced_on_the_published_graph(self):
         node_map, _ = index_tree(json.loads(GRAPH.read_text(encoding="utf-8")))
