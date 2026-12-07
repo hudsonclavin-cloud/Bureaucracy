@@ -125,7 +125,8 @@ BUDGET_RULES = (RULE_NODE_COUNT, RULE_MEASURED_SAME_STATEMENT, RULE_PAY_WITHDRAW
 BUDGET_RULES_ORIGINAL = BUDGET_RULES[:5]
 BUDGET_RULES_SIX = BUDGET_RULES[:6]
 #: `YYYY-MM-DD` or `YYYY-MM`, then end of text or a time part (`T` or a space): the only shapes a record date is read in.
-_RECORD_DATE = re.compile(r"(\d{4})-(\d{2})(?:-(\d{2}))?(?:$|[T ])")
+#: ASCII digits only: `\d` would also read Arabic-Indic or full-width digits as a date, which no statement prints.
+_RECORD_DATE = re.compile(r"([0-9]{4})-([0-9]{2})(?:-([0-9]{2}))?(?:$|[T ])")
 
 
 def fiscal_year_of(record_date: Any) -> int | None:
@@ -155,7 +156,8 @@ def stated_fiscal_year(value: Any) -> int | None:
     if isinstance(value, bool) or not isinstance(value, (str, int)):
         return None
     text = str(value).strip()
-    return int(text) if len(text) == 4 and text.isdigit() else None
+    # ASCII only: a year with a superscript two in it is `.isdigit()` and `int()` raises on it, and full-width digits are not a year a statement prints
+    return int(text) if len(text) == 4 and text.isascii() and text.isdigit() else None
 
 QUEUE_KINDS = (
     "budget_hold", "node_removed", "claim_withdrawn", "method_withdrawn", "sourced_figure_withdrawn",
@@ -405,7 +407,15 @@ def diff_graphs(before: dict[str, Any], after: dict[str, Any], *, built_at: str 
     # itself does not hold a build whose own anchor is consistent.)
     stated_after = anchor_a["statedFiscalYear"]
     contradicted = stated_after is not None and fy_after is not None and stated_after != fy_after
-    if rollover and fy_after > fy_before:
+    if rollover and contradicted:
+        # Both at once: the record dates cross a fiscal year AND the summary states a year that is not the record date's. A
+        # statement whose own fields disagree is not a clean change of year, so the detail says the contradiction and does not
+        # call this the first build of a fiscal year (and `scripts/update_cycle.py designed_hold` does not excuse it).
+        detail = (f"the record dates move from fiscal year {fy_before} (statement of {anchor_b['recordDate']}) to fiscal year {fy_after} "
+                  f"(statement of {anchor_a['recordDate']}), but the budget summary states fiscal year {stated_after} while the statement of "
+                  f"{anchor_a['recordDate']} falls in fiscal year {fy_after}: the anchor's own fields disagree, so this is not read as a clean "
+                  "change of fiscal year, and the fiscal year its figures belong to is not read from either; a person looks")
+    elif rollover and fy_after > fy_before:
         detail = (f"the anchor moved from fiscal year {fy_before} (statement of {anchor_b['recordDate']}) to fiscal year {fy_after} "
                   f"(statement of {anchor_a['recordDate']}): every measured cost is a fiscal-year-to-date figure, so {len(measured_moved)} "
                   "measured costs restarted with the year and do not compare with the figures before; a person approves the first build of a fiscal year")

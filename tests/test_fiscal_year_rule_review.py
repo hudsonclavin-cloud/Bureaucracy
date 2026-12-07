@@ -10,6 +10,7 @@ must leave alone."""
 
 from __future__ import annotations
 
+import calendar
 import copy
 import io
 import json
@@ -63,6 +64,20 @@ FISCAL_YEAR_READINGS = {
     # not a calendar date: no fiscal year, never a guessed one
     "2027-02-29": None, "2026-13-01": None, "2026-00-10": None, "2026-09-31": None, "2026-99": None,
     "2026-1x": None, "20261031": None, "10/31/2026": None, "bad": None, "": None, None: None, 20261031: None,
+    # near misses of the shapes above, each one a lax reader (no end anchor, a prefix match, a wide digit class) would take for a date
+    "2026-10-31abc": None, "2026-10-31-": None, "2026-10-310": None, "2026-10-3": None, "2026-1-31": None, "2026-10-": None,
+    "2026-10-31Z": None, "26-10-31": None, "02026-10-31": None, "2026/10/31": None, "2026-10-31.5": None, "2026--10-31": None,
+    # whitespace around a date is not part of it; a time part after it is
+    "\t2026-10-31\n": 2027, "2026-10-31 ": 2027, "2026-10-31T23:59": 2027, "2026-09-30 00:00:00": 2026,
+    # not ASCII digits: Arabic-Indic, full-width, superscript
+    "\u0662\u0660\u0662\u0666-\u0661\u0660-\u0663\u0661": None,
+    "\uff12\uff10\uff12\uff16-\uff11\uff10-\uff13\uff11": None,
+    "2026-10-3\u00b9": None, "2026-\u0661\u0660-31": None,
+    # a day or a month that does not exist, in a leap year and out of one, and a century year that is not a leap year
+    "2026-10-00": None, "2026-10-32": None, "2026-02-29": None, "2028-02-30": None, "2100-02-29": None, "2000-02-29": 2000,
+    "2026-00": None, "2026-13": None, "0000-01-01": None, "2026-12-31": 2027, "2026-01-01": 2026,
+    # not a string at all
+    True: None, False: None, 2026: None, 2026.1031: None, b"2026-10-31": None,
 }
 
 
@@ -74,6 +89,42 @@ class FiscalYearReadingTests(unittest.TestCase):
     def test_the_gates_stdlib_reading_is_the_modules_for_every_input(self):
         for text in FISCAL_YEAR_READINGS:
             self.assertEqual(gate.change_fiscal_year(text), ch.fiscal_year_of(text), repr(text))
+            self.assertEqual(gate.change_fiscal_year(text), FISCAL_YEAR_READINGS[text], repr(text))
+        for odd in ([], {}, ["2026-10-31"], {"recordDate": "2026-10-31"}, object(), (2026, 10, 31)):
+            self.assertIsNone(ch.fiscal_year_of(odd)); self.assertIsNone(gate.change_fiscal_year(odd))
+
+    def test_the_two_readings_agree_with_the_calendar_on_a_generated_corpus(self):
+        """Every month 00..13 and every day 00..32 of a non-leap year, a leap year and a century that is not one, each with the
+        endings a feed or a stats file writes and the endings that are junk. The expected reading is the standard library's own
+        calendar, written here separately from both readers, so a reader that drifts (an end anchor lost, a prefix match, a
+        looser digit class) differs from it and from the other reader on some input."""
+        junk = ("x", "-", "Z", "0", "9", "/", "-1", ".5")
+        timed = ("T00:00:00Z", " 23:59:59", "T23:59:59.999999+00:00")
+        checked = 0
+        for year in (2027, 2028, 2100):
+            for month in range(0, 14):
+                for day in range(0, 33):
+                    real = 1 <= month <= 12 and 1 <= day <= calendar.monthrange(year, month)[1]
+                    expected = year + (1 if month >= 10 else 0) if real else None
+                    base = f"{year}-{month:02d}-{day:02d}"
+                    for text, want in [(base, expected)] + [(base + e, expected) for e in timed] + [(base + e, None) for e in junk]:
+                        self.assertEqual(ch.fiscal_year_of(text), want, repr(text))
+                        self.assertEqual(gate.change_fiscal_year(text), want, repr(text))
+                        checked += 1
+                bare = f"{year}-{month:02d}"
+                bare_want = year + (1 if month >= 10 else 0) if 1 <= month <= 12 else None
+                for text, want in [(bare, bare_want)] + [(bare + e, None) for e in junk]:
+                    self.assertEqual(ch.fiscal_year_of(text), want, repr(text))
+                    self.assertEqual(gate.change_fiscal_year(text), want, repr(text))
+                    checked += 1
+        self.assertGreater(checked, 15000)
+
+    def test_a_stated_year_is_four_ascii_digits_in_both_readers(self):
+        inputs = ("2026", 2027, " 2026 ", "2026\n", "FY2027", "2026.0", "26", "", None, True, False, 0, 999, 10000, -202, 20261, 2026.0, b"2026",
+                  "202\u00b2", "\u0662\u0660\u0662\u0666", "\uff12\uff10\uff12\uff16", "20 26", "+202")
+        expected = [2026, 2027, 2026, 2026] + [None] * (len(inputs) - 4)
+        self.assertEqual([ch.stated_fiscal_year(v) for v in inputs], expected)
+        self.assertEqual([gate.change_stated_fiscal_year(v) for v in inputs], expected)
 
     def test_the_statement_a_fiscal_year_is_stated_for_is_read_only_as_four_digits(self):
         self.assertEqual([ch.stated_fiscal_year(v) for v in ("2026", 2027, " 2026 ", "FY2027", "2026.0", "26", "", None, True, 20261)],
@@ -264,12 +315,136 @@ class GateEntryTests(unittest.TestCase):
         for before, after in (("2026-09-30", "2026-09-30"), (None, "2026-10-31"), ("2026-10-31", None)):
             self.assertEqual(self.violations([entry_for(before, after)], "fiscal year"), [], (before, after))
 
+    def violations_on(self, graph, entries, *needles):
+        """`change_history_violations` of `graph` against `entries`; every message when no needle is given."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "graph.json").write_text("{}", encoding="utf-8")
+            (tmp / "change_history.json").write_text(json.dumps(entries), encoding="utf-8")
+            found = gate.change_history_violations(graph, tmp / "graph.json", gate.label, tmp / "no_queue.json")
+        return [v for v in found if any(n in v for n in needles)] if needles else found
+
+    def test_the_sixth_and_seventh_rule_are_required_from_their_own_utc_day_and_not_a_second_before(self):
+        # the sixth rule's day is 2026-10-25: an entry of the last second before it needs five rules, of the first second after it six
+        self.assertEqual(self.violations([self.five_rule_entry("2026-10-24T23:59:59Z")], "budget rule"), [])
+        self.assertTrue(self.violations([self.five_rule_entry("2026-10-25T00:00:00Z")], "budget rule"))
+        self.assertTrue(self.violations([self.five_rule_entry("2026-12-01T00:00:00Z")], "budget rule"))
+        self.assertEqual(self.violations([self.six_rule_entry("2026-10-25T00:00:00Z")], "budget rule"), [])
+        self.assertEqual(self.violations([self.six_rule_entry("2026-11-30T23:59:59Z")], "budget rule"), [])
+        # the seventh rule's day is 2026-12-01: the last second before it still needs six, the first after it seven
+        self.assertTrue(self.violations([self.six_rule_entry("2026-12-01T00:00:00Z")], "budget rule"))
+        seven = entry_for("2026-08-31", "2026-08-31", built_at="2026-12-01T00:00:00Z")
+        self.assertEqual(self.violations([seven], "budget rule"), [])
+        self.assertEqual(self.violations([entry_for("2026-08-31", "2026-08-31", built_at="2026-10-24T23:59:59Z")], "budget rule"), [],
+                         "an earlier entry that carries MORE rules than its day required is not wrong")
+
+    def test_a_statement_older_than_the_one_before_it_is_an_honest_entry_and_its_rule_cannot_be_hidden(self):
+        # a change of fiscal year BACKWARDS is a change of year: the rule trips, the gate accepts the entry that says so, and an
+        # entry that hides it is refused, exactly as a forward one is (the rollover is a change of year in either direction)
+        backwards = entry_for("2026-10-31", "2026-09-30")
+        self.assertTrue(rule_of(backwards)["tripped"]); self.assertTrue(rule_of(backwards, ch.RULE_ANCHOR_BACKWARDS)["tripped"])
+        self.assertEqual(self.violations([backwards], "fiscal year", "held disagrees"), [])
+        hidden = copy.deepcopy(backwards)
+        rule_of(hidden)["tripped"] = False  # the backwards rule still holds the build, so `held` stays consistent
+        self.assertEqual(self.violations([hidden], "held disagrees"), [])
+        self.assertEqual(len(self.violations([hidden], "fiscal year")), 1)
+
+    def test_a_statement_that_contradicts_its_own_year_cannot_be_recorded_as_passing(self):
+        # the module trips the rule when the summary's stated year is not the record date's; an entry recording that contradiction
+        # and a passing rule is a hold hidden (the other direction of the check above)
+        honest = entry_for("2026-09-30", "2026-09-30", after_stated="2027")
+        self.assertTrue(rule_of(honest)["tripped"])
+        self.assertEqual(self.violations([honest], "fiscal year"), [])
+        hidden = copy.deepcopy(honest)
+        rule_of(hidden)["tripped"] = False; hidden["budget"]["held"] = False
+        found = self.violations([hidden], "fiscal year")
+        self.assertEqual(len(found), 1); self.assertIn("contradicts", found[0])
+        # a rollover that is ALSO contradicted, recorded as passing, is refused once (the rollover is the plainer reason)
+        both = entry_for("2026-09-30", "2026-10-31", after_stated="2026")
+        self.assertTrue(rule_of(both)["tripped"])
+        hidden_both = copy.deepcopy(both)
+        rule_of(hidden_both)["tripped"] = False; hidden_both["budget"]["held"] = False
+        self.assertEqual(len(self.violations([hidden_both], "fiscal year")), 1)
+        # a stated year that agrees with the date is no contradiction and needs no trip
+        agreeing = entry_for("2026-10-31", "2026-11-30", before_stated="2027", after_stated="2027")
+        self.assertFalse(rule_of(agreeing)["tripped"])
+        self.assertEqual(self.violations([agreeing], "fiscal year", "records fiscalYear", "is not an integer"), [])
+
+    def test_the_fiscal_years_an_anchor_records_must_be_its_own_dates_and_integers(self):
+        honest = entry_for("2026-09-30", "2026-10-31", before_stated="2026", after_stated="2027")
+        self.assertEqual(self.violations([honest], "records fiscalYear", "is not an integer", "fiscal year"), [])
+        for side, key, value, needle in (("after", "fiscalYear", 2026, "records fiscalYear"), ("before", "fiscalYear", 2027, "records fiscalYear"),
+                                         ("after", "fiscalYear", "2027", "records fiscalYear"), ("after", "fiscalYear", None, "records fiscalYear"),
+                                         ("after", "statedFiscalYear", "2027", "is not an integer"), ("after", "statedFiscalYear", True, "is not an integer"),
+                                         ("after", "statedFiscalYear", 2027.0, "is not an integer"), ("after", "statedFiscalYear", [2027], "is not an integer")):
+            edited = copy.deepcopy(honest)
+            edited["anchor"][side][key] = value
+            self.assertTrue(self.violations([edited], needle), (side, key, value))
+        # a record date that is not a date has no fiscal year, and the key may say null
+        no_date = entry_for("2026-09-30", "soon")
+        self.assertIsNone(no_date["anchor"]["after"]["fiscalYear"])
+        self.assertEqual(self.violations([no_date], "records fiscalYear", "is not an integer"), [])
+        # an entry of older code, which carries neither key, is not asked to
+        older = copy.deepcopy(honest)
+        for side in ("before", "after"):
+            older["anchor"][side].pop("fiscalYear"); older["anchor"][side].pop("statedFiscalYear")
+        self.assertEqual(self.violations([older], "records fiscalYear", "is not an integer"), [])
+
+    def test_the_latest_entry_carries_the_fiscal_years_this_graph_states(self):
+        after_graph = tiny("2026-10-31", "2027")
+        entry = ch.diff_graphs(tiny("2026-09-30", "2026"), after_graph, built_at="2026-12-02T09:20:00+00:00")
+        self.assertEqual(self.violations_on(after_graph, [entry]), [], "an entry written for this very graph is accepted whole")
+        # the entry's year-of-date, or its stated year, is not what this graph's summary carries
+        for key, value in (("fiscalYear", 2026), ("statedFiscalYear", 2026), ("statedFiscalYear", None)):
+            edited = copy.deepcopy(entry)
+            edited["anchor"]["after"][key] = value
+            found = self.violations_on(after_graph, [edited], "anchor.after." + key)
+            self.assertEqual(len(found), 1, (key, value))
+        # a graph whose summary says another year than the entry recorded: the entry is another build's
+        moved = tiny("2026-10-31", "2026")
+        self.assertEqual(len(self.violations_on(moved, [entry], "anchor.after.statedFiscalYear")), 1)
+        no_stated = tiny("2026-10-31")
+        self.assertEqual(len(self.violations_on(no_stated, [entry], "anchor.after.statedFiscalYear")), 1)
+        # only the LATEST entry describes this graph: an older one is not held to it
+        older = ch.diff_graphs(tiny("2026-08-31", "2026"), tiny("2026-09-30", "2026"), built_at="2026-12-01T09:20:00+00:00")
+        self.assertEqual(self.violations_on(after_graph, [entry, older], "anchor.after.fiscalYear", "anchor.after.statedFiscalYear"), [])
+        # an entry of older code, with neither key, is not asked for them
+        legacy = copy.deepcopy(entry)
+        for key in ("fiscalYear", "statedFiscalYear"):
+            legacy["anchor"]["after"].pop(key)
+        self.assertEqual(self.violations_on(after_graph, [legacy], "anchor.after.fiscalYear", "anchor.after.statedFiscalYear"), [])
+
+    def test_the_history_is_newest_first_with_no_two_builds_at_one_instant(self):
+        def built(text):
+            return entry_for("2026-08-31", "2026-08-31", built_at=text)
+        a, b, c = built("2026-12-01T06:58:18.621507+00:00"), built("2026-11-03T19:49:46.722821+00:00"), built("2026-10-26T05:54:29.567687+00:00")
+        self.assertEqual(self.violations([a, b, c], "newest first"), [])
+        newer_tail = built("2026-12-02T08:00:00+00:00")
+        for name, history in (("a swapped pair", [b, a, c]), ("the oldest first", [c, b, a]), ("a repeated build", [a, a, c]),
+                              ("a newer entry left at the tail", [a, b, c, newer_tail]), ("a repeat deep in the list", [a, b, c, c])):
+            self.assertTrue(self.violations(history, "newest first"), name)
+        # compared as instants, not as strings: Z and +00:00 and fractions and offsets spell instants differently
+        whole, fraction = built("2026-12-01T06:58:18Z"), built("2026-12-01T06:58:18.621507+00:00")
+        self.assertEqual(self.violations([fraction, whole], "newest first"), [], "a fraction of a second later is newer, whatever the suffix sorts as")
+        self.assertTrue(self.violations([whole, fraction], "newest first"))
+        offset, utc_later = built("2026-12-01T00:30:00+05:00"), built("2026-11-30T20:00:00Z")  # 2026-11-30 19:30 UTC against 20:00 UTC
+        self.assertEqual(self.violations([utc_later, offset], "newest first"), [])
+        self.assertTrue(self.violations([offset, utc_later], "newest first"))
+        self.assertTrue(self.violations([built("2026-12-01T00:30:00Z"), built("2026-12-01T05:30:00+05:00")], "newest first"), "one instant in two spellings")
+        # an entry with no readable build time is refused by its own message and does not hide a disorder among the others
+        unreadable = built("garbage")
+        self.assertTrue(self.violations([a, unreadable, b], "builtAt"))
+        self.assertEqual(self.violations([a, unreadable, b, c], "newest first"), [])
+        self.assertTrue(self.violations([b, unreadable, a], "newest first"))
+        # one entry, however it is stamped, has nothing to be ordered against
+        self.assertEqual(self.violations([a], "newest first"), [])
+
     def test_the_committed_history_is_accepted_by_all_of_it(self):
         history_path = ch.HISTORY_PATH
         if not history_path.is_file():
             self.skipTest("no committed history")
         history = json.loads(history_path.read_text(encoding="utf-8"))
-        found = self.violations(history, "builtAt", "budget rule", "fiscal year", "held disagrees")
+        found = self.violations(history, "builtAt", "budget rule", "fiscal year", "held disagrees", "newest first", "records fiscalYear", "is not an integer")
         self.assertEqual(found, [])
         # the committed spellings are all ones the gate reads as a date
         for entry in history:
@@ -315,6 +490,26 @@ class AttributionTests(unittest.TestCase):
         self.write_history([entry_for("2026-08-31", "2026-09-30")])
         self.assertEqual(uc.tripped_budget_rules(), [])
 
+    def test_an_entry_is_this_runs_only_when_the_regenerate_step_wrote_a_new_stamp(self):
+        before, after = "2026-11-16T19:37:59.619883+00:00", "2026-12-16T09:30:00.123456+00:00"
+        mine = entry_for("2026-09-30", "2026-10-31", built_at=after)
+        previous = entry_for("2026-08-31", "2026-09-30", built_at=before)
+        # the regenerate step moved the stamp from `before` to `after`, and the history step recorded the entry under it: this run's
+        self.write_history([mine, previous]); self.write_stats(after)
+        self.assertEqual(uc.tripped_rules_of(uc.this_builds_entry(before)), [ch.RULE_FISCAL_YEAR_CHANGES])
+        self.assertEqual(uc.tripped_rules_of(uc.this_builds_entry(None)), [ch.RULE_FISCAL_YEAR_CHANGES], "there was no stamp before: the one now is new")
+        # the stamp did not move (the regenerate step failed and wrote none): whatever tops the history was recorded by an earlier
+        # build, and a fresh checkout holds exactly that pair, the stats file and the entry under one stamp
+        self.write_history([previous]); self.write_stats(before)
+        self.assertIsNone(uc.this_builds_entry(before))
+        self.assertEqual(uc.tripped_rules_of(uc.latest_budget_entry(before)), [], "the entry is real; it is only not this run's")
+        # no stamp readable now, before or after: nothing ties any entry to this run
+        (self.root / "output" / "pipeline_stats.json").unlink()
+        self.assertIsNone(uc.this_builds_entry(None)); self.assertIsNone(uc.this_builds_entry(before))
+        # a stamp that moved but whose entry was never written (the history step died) is nobody's
+        self.write_history([previous]); self.write_stats(after)
+        self.assertIsNone(uc.this_builds_entry(before))
+
     def test_the_builds_timestamp_is_read_from_the_stats_file_the_history_step_reads(self):
         self.assertIsNone(uc.build_timestamp())
         self.write_stats("2026-12-16T09:30:00.123456+00:00")
@@ -353,6 +548,40 @@ class DesignedHoldTests(unittest.TestCase):
         backwards = entry_for("2026-10-31", "2026-09-30")
         self.assertFalse(uc.designed_hold(True, self.FY, self.HELD, backwards))
         self.assertFalse(uc.designed_hold(True, ["anchor_period_goes_backwards", *self.FY], self.HELD, backwards))
+
+    def test_a_statement_whose_stated_year_contradicts_its_date_is_not_excused_though_its_dates_cross_a_year(self):
+        # The real October 2026 shape: the statement of 2026-10-31 falls in fiscal year 2027 and says so, the build before it was
+        # in 2026. That, and nothing else, is the hold by design.
+        october = entry_for("2026-09-30", "2026-10-31", before_stated="2026", after_stated="2027")
+        self.assertEqual([r["rule"] for r in october["budget"]["rules"] if r["tripped"]], self.FY)
+        self.assertTrue(uc.designed_hold(True, self.FY, self.HELD, october))
+        self.assertIn("a person approves the first build of a fiscal year", rule_of(october)["detail"])
+        # The same dates with a summary that STATES the year just ended: the rule tripped for two reasons and one of them is that
+        # the statement disagrees with itself. Not a new year, and no excuse.
+        contradicted = entry_for("2026-09-30", "2026-10-31", before_stated="2026", after_stated="2026")
+        self.assertEqual([r["rule"] for r in contradicted["budget"]["rules"] if r["tripped"]], self.FY)
+        self.assertEqual(contradicted["anchor"]["after"]["fiscalYear"], 2027)
+        self.assertEqual(contradicted["anchor"]["after"]["statedFiscalYear"], 2026)
+        self.assertFalse(uc.designed_hold(True, self.FY, self.HELD, contradicted))
+        # and the entry says it: the contradiction is named, and it is not called the first build of a fiscal year
+        detail = rule_of(contradicted)["detail"]
+        self.assertIn("states fiscal year 2026", detail); self.assertIn("falls in fiscal year 2027", detail)
+        self.assertIn("a person looks", detail)
+        for claim in ("a person approves the first build of a fiscal year", "restarted with the year"):
+            self.assertNotIn(claim, detail)
+        # a stated year that is unreadable when the diff was made (none, empty, not four digits) is not a contradiction
+        for stated in (None, "", "FY2027", "27"):
+            self.assertTrue(uc.designed_hold(True, self.FY, self.HELD, entry_for("2026-09-30", "2026-10-31", after_stated=stated)), repr(stated))
+        # an entry edited so that its stated year is anything but the date's own integer is not excused either
+        for odd in ("2027", 2027.0, True, [2027], 2026):
+            edited = entry_for("2026-09-30", "2026-10-31", after_stated="2027")
+            edited["anchor"]["after"]["statedFiscalYear"] = odd
+            self.assertFalse(uc.designed_hold(True, self.FY, self.HELD, edited), repr(odd))
+        # a statement older than the one before it AND contradicted names both, and is no more excused than before
+        both = entry_for("2026-10-31", "2026-09-30", after_stated="2027")
+        self.assertIn("states fiscal year 2027", rule_of(both)["detail"])
+        self.assertFalse(uc.designed_hold(True, self.FY, self.HELD, both))
+        self.assertNotIn("first build of a fiscal year", rule_of(both)["detail"])
 
 
 class HistoryScriptTests(unittest.TestCase):
@@ -476,6 +705,17 @@ class StreakInterplayTests(unittest.TestCase):
         ran.assert_not_called(); fetched.assert_not_called()
         # a retry in the NEXT month is that month's own cycle
         self.assertIsNone(uc.scheduled_cycle_of_month(cycles, "2027-01"))
+        # a person's cycle in a month is not the schedule's: asked about the month that holds ONLY a dispatch, the answer is none
+        # (a retry that took it for the schedule's would stop that month's real cycle from ever running), before or after the
+        # scheduled one in a month that holds both
+        dispatch = {"startedAt": "2027-01-04T10:00:00Z", "trigger": "workflow_dispatch", "mode": "hold", "clean": True}
+        manual = {"startedAt": "2027-01-05T10:00:00Z", "trigger": "manual", "mode": "hold", "clean": True}
+        untriggered = {"startedAt": "2027-01-06T10:00:00Z", "mode": "hold", "clean": True}
+        for only_a_person in ([dispatch], [manual], [untriggered], [dispatch, manual, untriggered]):
+            self.assertIsNone(uc.scheduled_cycle_of_month(only_a_person, "2027-01"), only_a_person)
+        scheduled = dict(self.clean, startedAt="2027-01-16T09:19:00Z")
+        self.assertIs(uc.scheduled_cycle_of_month([dispatch, scheduled], "2027-01"), scheduled)
+        self.assertIs(uc.scheduled_cycle_of_month([scheduled, dispatch], "2027-01"), scheduled)
 
 
 class RehearsalTests(unittest.TestCase):
@@ -484,18 +724,24 @@ class RehearsalTests(unittest.TestCase):
     be tied to the entry this run wrote."""
 
     BUILT_AT = "2026-12-16T09:30:00.123456+00:00"
+    PREVIOUS = "2026-11-16T19:37:59.619883+00:00"
 
-    def rehearse(self, *, history, stats_timestamp, budget_exit=3, other_exits=None, trigger="schedule"):
+    def rehearse(self, *, history, stats_timestamp, budget_exit=3, other_exits=None, trigger="schedule", stats_before=PREVIOUS):
+        """`stats_before` is the stamp the checkout holds in output/pipeline_stats.json (the previous build's, committed with its history
+        entry); `stats_timestamp` is the one a regenerate step that SUCCEEDS writes there. A regenerate that exits non-zero (give
+        it in `other_exits`) writes nothing, as the real one does."""
         other_exits = other_exits or {}
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "output").mkdir(); (root / "data" / "audit").mkdir(parents=True)
             (root / "output" / "change_history.json").write_text(json.dumps(history), encoding="utf-8")
-            (root / "output" / "pipeline_stats.json").write_text(json.dumps({"timestamp": stats_timestamp}), encoding="utf-8")
+            (root / "output" / "pipeline_stats.json").write_text(json.dumps({"timestamp": stats_before}), encoding="utf-8")
 
             def stub(cmd, **kwargs):
                 text = " ".join(str(c) for c in cmd)
                 code = budget_exit if "build_change_history.py" in text else next((v for k, v in other_exits.items() if k in text), 0)
+                if "regenerate_published_graph.py" in text and code == 0:
+                    (root / "output" / "pipeline_stats.json").write_text(json.dumps({"timestamp": stats_timestamp}), encoding="utf-8")
                 return {"command": text[:40], "exit": code, "seconds": 0.0, "tail": ""}
 
             graph = {"id": "root", "name": "Root", "type": "Foundation", "__budgetSummary": {"record_date": "2026-09-30"}, "children": []}
@@ -533,6 +779,26 @@ class RehearsalTests(unittest.TestCase):
         self.assertTrue(report["verdict"].startswith("HELD: a person must look"))
         self.assertIsNone(cycles[0]["budgetRulesTripped"]); self.assertFalse(cycles[0]["designedHold"])
         self.assertEqual(uc.clean_streak([dict(StreakInterplayTests.clean), *cycles]), 0, "a held scheduled cycle nobody can excuse breaks the run")
+
+    def test_a_failed_regeneration_leaves_the_previous_builds_entry_unattributed(self):
+        # A fresh checkout holds the stats file and the top history entry of the PREVIOUS build under one stamp (the workflow commits
+        # them together). The regenerate step fails and writes no new stamp, so the history step records nothing new and the entry on
+        # top is still that build's: it must not be read as this one's, or this cycle would report the rules the previous build
+        # tripped and the previous build's yearly hold would look like this run's.
+        previous = entry_for("2026-09-30", "2026-10-31", built_at=self.PREVIOUS)  # the yearly rule alone: a hold by design if it were this run's
+        code, report, cycles = self.rehearse(history=[previous], stats_timestamp=self.BUILT_AT, stats_before=self.PREVIOUS,
+                                             other_exits={"regenerate_published_graph.py": 1})
+        self.assertEqual(code, 3)
+        self.assertIn("regenerate the graph exited 1", report["reasons"])
+        self.assertIsNone(report["budgetRulesTripped"], "the entry on top is another build's")
+        self.assertFalse(report["designedHold"])
+        self.assertTrue(report["verdict"].startswith("HELD: a person must look"))
+        self.assertIsNone(cycles[0]["budgetRulesTripped"]); self.assertFalse(cycles[0]["designedHold"])
+        self.assertEqual(uc.clean_streak([dict(StreakInterplayTests.clean), *cycles]), 0)
+        # the same run with a regenerate that succeeds writes a new stamp and the entry recorded under it is this run's
+        mine = entry_for("2026-09-30", "2026-10-31", built_at=self.BUILT_AT)
+        code, report, _ = self.rehearse(history=[mine, previous], stats_timestamp=self.BUILT_AT, stats_before=self.PREVIOUS)
+        self.assertEqual(report["budgetRulesTripped"], [ch.RULE_FISCAL_YEAR_CHANGES]); self.assertTrue(report["designedHold"])
 
     def test_an_unreadable_history_holds_the_cycle_and_excuses_nothing(self):
         code, report, cycles = self.rehearse(history={"not": "a list"}, stats_timestamp=self.BUILT_AT)

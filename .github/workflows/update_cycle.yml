@@ -15,27 +15,37 @@
 # tests/test_update_cycle.py runs that script against a local origin and a stub
 # `gh`). The schedule fires on the 16th, 17th and 18th so that a dropped or
 # crashed firing is retried, but only ONE scheduled cycle per calendar month runs
-# and is recorded. This month's branch is update/scheduled-YYYY-MM.
-#   * no such branch on the remote: run the cycle, push the branch, open the pull
-#     request.
-#   * the branch is there and a pull request (any state) or an open issue names
-#     it: do nothing.
-#   * the branch is there and neither does: the first firing pushed it and never
-#     announced it (the run was cancelled after the push, or the repository
-#     refuses pull requests from Actions and the issue could not be created).
-#     The cycle is NOT run again; the pull request is retried and, if the
-#     repository refuses it, ONE issue labelled update-cycle is kept open, which is
+# and is recorded. This month's branch is update/scheduled-YYYY-MM. For a firing
+# of the schedule, in this order:
+#   * a pull request of this repository whose head is the month's branch exists,
+#     in ANY state: do nothing, whether or not the branch is still on the remote.
+#     A person has been told and decided (closed it, or merged it and deleted the
+#     branch), and the cycle is not run again behind their back. A person who
+#     wants a re-run of that month starts one by hand (workflow_dispatch), which
+#     always runs, on a branch of its own name.
+#   * no such pull request, the branch is on the remote and an open issue names it:
+#     do nothing.
+#   * no such pull request, the branch is there and no open issue names it: the
+#     first firing pushed it and never announced it (the run was cancelled after
+#     the push, or the repository refuses pull requests from Actions and the issue
+#     could not be created). The cycle is NOT run again; the pull request is
+#     retried and, if the repository refuses it, ONE issue labelled update-cycle
+#     is kept open, which, by GitHub's documented behaviour (not observed here), is
 #     what puts it in a person's mail: a green job and a warning in its summary
 #     reach nobody (the 2026-11-16 firing pushed its branch, could not open the
 #     pull request, said so only there, and no pull request was ever opened for it).
+#   * no pull request and no branch: run the cycle, push the branch, open the
+#     pull request.
 #   * a cycle that crashed (an exit code other than 0 clean and 3 held) commits and
 #     pushes nothing and fails the run; the next firing finds no branch and runs it again.
 #   * scripts/update_cycle.py has a month guard of its own. It reads
 #     data/audit/update_cycles.json of the checked-out ref, which is main, so it
 #     cannot see a record that exists only on an unmerged update branch (that is
-#     the branch guard's case). It fires only when the month's pull request was
-#     merged and its branch deleted, and then it is harmless: nothing is run and
-#     nothing is staged, so no branch and no pull request follow.
+#     the branch guard's case). It is a second line of defence: the pull request
+#     test above comes first, so it is reached only when no pull request names the
+#     month's branch and main nonetheless carries the month's record (merged by
+#     another route). It is harmless then: nothing is run and nothing is staged, so
+#     no branch and no pull request follow.
 # Concurrency below serialises firings, so a later firing decides only after an
 # earlier one has finished and sees what it left (GitHub's documentation: one run
 # waits per group, and a newer waiting run replaces an older one).
@@ -154,8 +164,10 @@ jobs:
           git config user.email "update-cycle@users.noreply.github.com"
           git checkout -b "$BRANCH"
           # every tracked file under output/ must be listed (tests/test_update_cycle.py):
-          # a new graph beside last cycle's CSV fails the publish gate
-          git add -A tests/fixtures data data/audit docs output/graph.json output/graph.min.json output/nodes.csv output/expanded_nodes.json output/expanded_edges.json output/candidate_nodes.json output/change_history.json output/update_cycle_report.json output/pipeline_stats.json 2>/dev/null || true
+          # a new graph beside last cycle's CSV fails the publish gate. Every path named here must
+          # exist and be tracked: git refuses the whole add for one that does not, and the step
+          # then fails (set -e) instead of ending as "nothing changed" with the cycle's result lost
+          git add -A tests/fixtures data data/audit docs output/graph.json output/graph.min.json output/nodes.csv output/expanded_nodes.json output/expanded_edges.json output/candidate_nodes.json output/change_history.json output/update_cycle_report.json output/pipeline_stats.json
           if git diff --cached --quiet; then
             echo "nothing changed this cycle; no pull request"
             exit 0

@@ -12,8 +12,9 @@ import shutil
 import unittest
 import uuid
 from contextlib import redirect_stdout
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 from data_pipeline.exporter.build_graph import build_graph, index_tree
 from data_pipeline.verification import financial_evidence as fe
@@ -313,6 +314,44 @@ class GateTests(unittest.TestCase):
         problems = statutory_pay_violations(node, pay, "2027-01-15", _label)
         self.assertTrue(any("without a past readOn date" in v for v in problems), problems)
 
+    def test_a_block_cannot_claim_to_have_read_the_section_before_it_was_retrieved(self):
+        # The year is the year of readOn, and readOn only had to be a past date: a block could say it read the section years before
+        # the retrieval its own checkedAt records and carry the year and effective date that go with it. A reading cannot precede
+        # the retrieval it reads from, so the date of checkedAt is the earliest readOn the gate accepts.
+        node, pay = self._block_read_on(f"{READ_YEAR}-10-05")
+        retrieved = str(pay["checkedAt"])[:10]
+        self.assertEqual(retrieved, "2026-10-05", "the committed fixture's own fetch date")
+
+        def block(read_on, **extra):
+            return {**pay, "readOn": read_on, "year": read_on[:4], "effective": f"{read_on[:4]}-01-01", **extra}
+
+        def refused_for_the_retrieval(faked, today=TODAY):
+            return [v for v in statutory_pay_violations(node, faked, max(today, retrieved), _label) if "puts the retrieval on" in v]
+
+        self.assertEqual([], statutory_pay_violations(node, pay, TODAY, _label))
+        for read_on in (retrieved, "2026-10-06", "2026-12-01", "2027-01-16"):
+            with self.subTest(accepted=read_on):
+                self.assertEqual([], statutory_pay_violations(node, block(read_on), max(TODAY, read_on), _label))
+        # the day the retrieval was counts (the retrieval is a timestamp, the reading a date); the day before does not
+        for read_on in ("2026-10-04", "2026-01-01", "2025-12-31", "2020-05-05", "2000-01-01"):
+            with self.subTest(refused=read_on):
+                found = refused_for_the_retrieval(block(read_on))
+                self.assertEqual(1, len(found), found)
+                self.assertIn(read_on, found[0]); self.assertIn(retrieved, found[0])
+                # the year and the effective date agree with the read date, so this is the only thing wrong with the block
+                self.assertEqual([found[0]], [v for v in statutory_pay_violations(node, block(read_on), max(TODAY, retrieved), _label)])
+        # a section re-fetched later: the later retrieval moves the earliest reading with it
+        refetched = {**pay, "checkedAt": "2027-01-16T08:00:00Z"}
+        self.assertEqual([], statutory_pay_violations(node, {**refetched, "readOn": "2027-01-16", "year": "2027", "effective": "2027-01-01"}, "2027-03-17", _label))
+        self.assertEqual(1, len(refused_for_the_retrieval({**refetched, "readOn": "2027-01-15", "year": "2027", "effective": "2027-01-01"}, "2027-03-17")))
+        self.assertEqual(1, len(refused_for_the_retrieval({**refetched, "readOn": "2026-12-31", "year": "2026", "effective": "2026-01-01"}, "2027-03-17")))
+        # a retrieval date that is no date is the retrieval check's own complaint, not a second one about the reading
+        for checked in ("", "soon", "2026", None):
+            faked = {**pay, "checkedAt": checked}
+            found = statutory_pay_violations(node, faked, TODAY, _label)
+            self.assertTrue(any("past retrieval date" in v for v in found), (checked, found))
+            self.assertEqual([], [v for v in found if "puts the retrieval on" in v], checked)
+
     def test_a_tier_row_claiming_to_name_the_office_is_refused(self):
         # Only a Code section stating the rate may say its source names the
         # office; a Schedule 6 record that said so would be lying.
@@ -332,6 +371,31 @@ class DeriveScriptTests(unittest.TestCase):
         self.tmp = TEST_TMP_ROOT / f"stated-derive-{uuid.uuid4().hex}"
         self.tmp.mkdir(parents=True, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def test_the_default_read_date_is_the_utc_date_the_retrieval_stamp_is_written_in(self) -> None:
+        # The section's retrieval stamp is UTC (`fetched_at`, with a Z) and the gate refuses a reading dated before it. At 19:30 on
+        # 2026-10-05 in a zone eight hours west of UTC it is already 2026-10-06 03:30 in UTC: a reading dated by the LOCAL day would
+        # precede a retrieval made in that same hour (the committed section was retrieved on the UTC day 2026-10-05).
+        class Evening(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                instant = datetime(2026, 10, 6, 3, 30, tzinfo=timezone.utc)
+                return instant.astimezone(tz) if tz is not None else instant.astimezone(timezone(timedelta(hours=-8))).replace(tzinfo=None)
+
+        base = self.tmp / "base.json"
+        base.write_text(json.dumps(_base_tree()), encoding="utf-8")
+        out_path = self.tmp / "us_code_stated_pay_evidence.json"
+        with mock.patch.object(derive_us_code_stated_pay_evidence, "datetime", Evening), redirect_stdout(io.StringIO()):
+            code = derive_us_code_stated_pay_evidence.main(["d", "--base-graph", str(base), "--out", str(out_path)])
+        self.assertEqual(code, 0)
+        written = json.loads(out_path.read_text(encoding="utf-8"))
+        self.assertEqual("2026-10-06", written["source"]["readOn"], "the UTC day, not the local day 2026-10-05")
+        record = written["nodes"]["exec-president"]
+        self.assertEqual(("2026-10-06", "2026", "2026-01-01"), (record["readOn"], record["year"], record["periodAsOf"]))
+        # a date given by hand is used as given
+        with redirect_stdout(io.StringIO()):
+            derive_us_code_stated_pay_evidence.main(["d", "--base-graph", str(base), "--out", str(out_path), "--read-on", "2026-10-05"])
+        self.assertEqual("2026-10-05", json.loads(out_path.read_text(encoding="utf-8"))["source"]["readOn"])
 
     def test_dry_run_writes_nothing_and_the_gate_passes_on_a_graph_carrying_only_this_evidence(self) -> None:
         base = self.tmp / "base.json"

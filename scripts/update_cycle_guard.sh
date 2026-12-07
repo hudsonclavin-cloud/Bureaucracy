@@ -7,12 +7,30 @@
 #
 #   update_cycle_guard.sh decide        Writes action=run|skip|notify, branch=... and
 #                                       reason=... to $GITHUB_OUTPUT.
-#       run     no scheduled branch for this month yet (or the firing was not the schedule's):
-#               run the cycle.
-#       skip    the month's branch is on the remote AND a pull request (any state) or an open
-#               issue names it: somebody has been told; do nothing.
-#       notify  the branch is on the remote and neither exists: the first firing pushed it and
-#               never announced it. The cycle is NOT run again; announce is.
+#       A firing that is not the schedule's (workflow_dispatch) always says run, on a branch of its
+#       own name: a person's dispatch neither waits for nor blocks the month's scheduled cycle, and it
+#       is how a person asks for a re-run of a month that has already been dealt with.
+#       For a firing of the schedule the month's branch is update/scheduled-YYYY-MM, and, in this order:
+#
+#         pull request   branch on the   open issue    action
+#         (any state)    remote          naming it
+#         -------------  --------------  ------------  ------
+#         yes            either          -             skip
+#         no             yes             yes           skip
+#         no             yes             no            notify
+#         no             no              -             run
+#
+#       skip    somebody has been told and decided. A pull request of THIS repository (a fork's with the
+#               same branch name does not count) whose head is the month's branch, in ANY state, settles
+#               it, whether or not the branch is still on the remote: a person who closed that pull
+#               request, or merged it, and deleted the branch has decided, and the cycle must not be run
+#               again behind their back (announce would find the old pull request, say nothing and leave
+#               a green run and an orphan branch). Or the branch is on the remote and an open issue
+#               labelled update-cycle carries its marker.
+#       notify  the branch is on the remote and neither a pull request nor an open issue names it: the
+#               first firing pushed it and never announced it. The cycle is NOT run again; announce is.
+#       run     no pull request of the month's branch and no branch on the remote: no cycle of the month
+#               has pushed a result. Run the cycle.
 #   update_cycle_guard.sh announce      $BRANCH is on the remote. Open the pull request; where
 #                                       the repository forbids that, keep ONE issue open for
 #                                       the branch (create it, or edit it and add a comment),
@@ -26,7 +44,7 @@
 #
 # A failed lookup stops the step with an error rather than guessing: an unreadable remote or an API
 # that will not answer must never read as "nobody has been told" (a duplicate) or "somebody has"
-# (a silence), and a red run is itself an email.
+# (a silence), and a red run is itself an email (by GitHub's documented behaviour, not observed here).
 
 set -u
 
@@ -104,13 +122,23 @@ cmd_decide() {
   fi
   branch="$(scheduled_branch)"
   valid_branch "$branch" || return 1
+  # Pull requests first: one of this repository's, in any state, settles the month whether or not its branch
+  # is still on the remote (see the table above).
+  pr="$(pull_request_of "$branch")" || {
+    say "::error::could not list the pull requests of $branch (gh exited $?); not guessing whether one exists"
+    return 1
+  }
+  if [ -n "$pr" ]; then
+    decided skip "$branch" "pull request #$pr names $branch (any state, and whether or not the branch is still on the remote: a closed or merged one means a person was told and decided; a re-run needs a manual dispatch)"
+    return 0
+  fi
   # The full ref, so that a branch of another name ending the same way is never taken for this month's.
   git ls-remote --exit-code --heads origin "refs/heads/$branch" > /dev/null 2>&1
   rc=$?
   case "$rc" in
     0) ;;
     2)
-      decided run "$branch" "this month's branch $branch is not on the remote, so no cycle of the month has pushed a result"
+      decided run "$branch" "this month's branch $branch is not on the remote and no pull request names it, so no cycle of the month has pushed a result"
       return 0
       ;;
     *)
@@ -118,14 +146,6 @@ cmd_decide() {
       return 1
       ;;
   esac
-  pr="$(pull_request_of "$branch")" || {
-    say "::error::could not list the pull requests of $branch (gh exited $?); not guessing whether one exists"
-    return 1
-  }
-  if [ -n "$pr" ]; then
-    decided skip "$branch" "this month's cycle already pushed $branch and pull request #$pr names it (any state: a closed one was a person's decision)"
-    return 0
-  fi
   issue="$(open_issue_of "$branch")" || {
     say "::error::could not list the open issues of $branch (gh exited $?); not guessing whether one exists"
     return 1
@@ -163,7 +183,8 @@ issue_text() { # branch verdict month compare reason
   fi
 }
 
-# One open issue per branch: create it, or edit it and add a comment (an edit alone notifies nobody).
+# One open issue per branch: create it, or edit it and add a comment (by GitHub's documented behaviour, not
+# observed here, an edit alone notifies nobody, and a comment does).
 keep_one_issue_open() { # branch month verdict compare reason
   local title body n url
   title="Update cycle $2: $3 (no pull request could be opened)"

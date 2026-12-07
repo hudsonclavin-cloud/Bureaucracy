@@ -134,6 +134,21 @@ def decision(lead, kind="not_this_post", **extra):
     return {"nodeId": lead["nodeId"], "name": lead["name"], "kind": kind, "basis": "a reason", **extra}
 
 
+# The closures of 2026-12-01 (CURATION.md section 37) are the assistant's review and say so. The number is pinned on
+# purpose: a row the owner records later is in the owner's own words, is not one of these, and does not move it.
+ASSISTANT_ROWS = 34
+
+
+def assistant_rows(rows):
+    """The decision rows whose own basis opens with the assistant's mark: the only rows held to the disclaimer."""
+    return [r for r in rows if str(r.get("basis") or "").startswith(fpl.ASSISTANT_REVIEW_MARK)]
+
+
+def assistant_rows_without_the_disclaimer(rows):
+    """The node ids of assistant-reviewed rows whose basis does not also say the owner did not review them."""
+    return [r["nodeId"] for r in assistant_rows(rows) if "not by the owner" not in r["basis"]]
+
+
 @unittest.skipUnless(GRAPH.exists(), "no published graph")
 class DecisionTests(unittest.TestCase):
     def setUp(self):
@@ -179,24 +194,47 @@ class DecisionTests(unittest.TestCase):
 
     def test_a_closed_lead_says_who_reviewed_it_and_never_reads_as_the_owners_decision(self):
         """The 34 closures of 2026-12-01 were the assistant's review, and their rows say so ('not by the owner').
-        The document and the issue body must not present a closure as the owner's: they count the rows whose own
-        reason says the assistant reviewed them, and a row in other words is not counted as one."""
+        Only a row that opens with the assistant's mark is held to that wording and counted as the assistant's: the first
+        decision the owner records, in the owner's own words, is allowed, closes its lead like any other and is not
+        counted as a review by the assistant. The document and the issue body count the rows whose own reason says the
+        assistant reviewed them."""
         committed = fpl.load_decisions()
         self.assertTrue(committed, "the committed decisions are what this test reads")
-        for row in committed.values():
-            self.assertTrue(row["basis"].startswith(fpl.ASSISTANT_REVIEW_MARK), row["nodeId"])
-            self.assertIn("not by the owner", row["basis"], row["nodeId"])
+        mine = assistant_rows(committed.values())
+        self.assertEqual(len(mine), ASSISTANT_ROWS, "the assistant-reviewed rows are the 34 of 2026-12-01; an owner's row is not one")
+        self.assertEqual(assistant_rows_without_the_disclaimer(committed.values()), [])
         open_leads, decided, _ = fpl.partition(self.s.leads, committed)
-        self.assertEqual(len(fpl.assistant_reviewed(decided)), len(decided))
+        n_decided, n_assistant = len(decided), len(fpl.assistant_reviewed(decided))
+        self.assertEqual(n_assistant, len(mine), "every assistant-reviewed row still closes its lead")
+        self.assertGreaterEqual(n_decided, n_assistant)
         unpriced = 3221
         doc = fpl.render(self.s.leads, committed, self.s.export, unpriced)
         issue = fpl.render_issue(self.s.leads, committed, self.s.export, unpriced, limit=3)
-        phrase = f"{len(decided)} closed by a recorded decision ({len(decided)} of them reviewed by the assistant, not by the owner"
+        phrase = f"{n_decided} closed by a recorded decision ({n_assistant} of them reviewed by the assistant, not by the owner"
         self.assertIn(phrase, doc)
         self.assertIn(phrase, issue)
         self.assertNotIn(" decided · ", doc, "the headline no longer says 'decided' with no reviewer")
         self.assertNotIn(" are decided.", issue)
-        # a row written in other words (the owner's own) is closed but not counted as the assistant's
+
+        # the owner's first decision, added to the committed rows: allowed, closes its lead, and is not counted as the assistant's
+        fresh = next(l for l in self.s.leads if l["nodeId"] not in committed)
+        owners = decision(fresh, basis="The owner looked at this post and says the printed row is another office's.")
+        self.assertEqual(assistant_rows([owners]), [], "an owner-worded row is not the assistant's")
+        with_owner = {**committed, fresh["nodeId"]: owners}
+        self.assertEqual(len(assistant_rows(with_owner.values())), ASSISTANT_ROWS)
+        self.assertEqual(assistant_rows_without_the_disclaimer(with_owner.values()), [], "the disclaimer is required of the assistant's rows only")
+        _, decided_with, stale_with = fpl.partition(self.s.leads, with_owner)
+        self.assertEqual((len(decided_with), len(fpl.assistant_reviewed(decided_with)), stale_with), (n_decided + 1, n_assistant, []))
+        self.assertIn(f"{n_decided + 1} closed by a recorded decision ({n_assistant} of them reviewed by the assistant, not by the owner",
+                      fpl.render(self.s.leads, with_owner, self.s.export, unpriced))
+
+        # and the rule binds an assistant row that loses its disclaimer, however the rest of the file reads
+        one = next(iter(mine))
+        gutted = dict(with_owner, **{one["nodeId"]: dict(one, basis=fpl.ASSISTANT_REVIEW_MARK + " on 2026-12-01: x")})
+        self.assertEqual(assistant_rows_without_the_disclaimer(gutted.values()), [one["nodeId"]])
+        self.assertEqual(assistant_rows_without_the_disclaimer([{"nodeId": "a", "basis": "Reviewed by the assistant, not by the owner: x"}]), [])
+
+        # a row written in other words, mixed with an assistant's, is closed but not counted as the assistant's
         first, second = self.s.leads[0], self.s.leads[1]
         mixed = {first["nodeId"]: decision(first, basis="Reviewed by the assistant on 2026-12-01, not by the owner: x"),
                  second["nodeId"]: decision(second, basis="the owner looked at it")}

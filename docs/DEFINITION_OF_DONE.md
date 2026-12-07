@@ -352,11 +352,17 @@ None counts. Each cycle records what started it (`trigger`), and the clean
 streak counts only cycles the SCHEDULE started, so a person's dispatch neither
 adds to it nor breaks it. The schedule's first cycle ran on 2026-11-16: GitHub
 created the event at 19:36Z, ten hours after its 09:17Z cron time, and the cycle
-finished clean in hold mode and pushed `update/2026-11-16-43941153197`; it could
+finished clean in hold mode (its record in `data/audit/update_cycles.json` says
+`clean` true and `held` false; the verdict sentence is in
+`output/update_cycle_report.json` and the branch's commit subject, CURATION.md
+§36.1) and pushed `update/2026-11-16-43941153197`; it could
 not open a pull request, so its record sat on that branch alone. Merge `48b72ff`
 carries it into the pull request 15 tree; GitHub's `main` did not have it on
 2026-12-06 (three records, none from the schedule). **1 of 3 is recorded; it counts
-for the streak on `main` once that tree is merged there.** (Earlier
+for the streak on `main` once that tree is merged there.** The cycle of 2026-12-16 is
+expected to be a designed hold (the first statement of fiscal year 2027), which
+neither counts nor breaks the run, so the third clean scheduled cycle is expected on
+2027-02-16 (CURATION.md §36.4). (Earlier
 versions of this paragraph said the event never fired; CURATION.md §36.1.) The reading of "three consecutive monthly cycles" used is the
 strict-but-cheaper one: three scheduled hold-mode cycles before the owner's
 switch to `--publish`; the owner delegated whether it means three more after
@@ -486,7 +492,7 @@ settle publishes automatically, and everything that needs judgement is held.
 | 4a | Lists | every list unit reconciled | every unmatched entry disposed, 21 of 21 curated names resolved; 14 of the 16 real units added 2026-10-26 (CURATION.md §32.1) | 0 (2026-11-02: DAU added; ESA recorded `former_body` on both lists, CURATION.md §33.1) |
 | 4b | Money traced | every measured parent sums visibly | 57 of 57 measured units with parts show the sum; not attributed 0 (2026-10-22) | $3.15tn beneath 22 units (September statement) is still apportioned to estimated children, now named |
 | R | Reader | four features | 4 of 4 (figures explain themselves; totals add up visibly; change history; export/download) | — |
-| 5 | Self-update | 3 clean automatic cycles | job and hold-mode workflow (the 16th to the 18th; one scheduled cycle per month) built 2026-10-22, retries added 2026-12-01; five runs on GitHub's runner started by hand (2026-10-22 to 2026-10-28) and one started by the schedule: 2026-11-16, ten hours after its cron time, clean in hold mode, branch `update/2026-11-16-43941153197` pushed and no pull request opened (Actions may not open them; its record is in the pull request 15 tree by merge `48b72ff` and was not on GitHub's `main` on 2026-12-06); the first statement of a fiscal year is held by `anchor_fiscal_year_changes` (CURATION.md §36) and a cycle held by that rule alone counts toward nothing; **1 SCHEDULED cycle recorded of 3, counting on `main` once that record is merged there** — a cycle a person started proves the job works and is not counted | two more clean scheduled cycles, then the owner's switch to --publish; earliest 2027-01-16 if the record is on `main` before the cycle due 2026-12-16 and that cycle is clean, 2027-02-16 if it is held by the fiscal-year rule |
+| 5 | Self-update | 3 clean automatic cycles | job and hold-mode workflow (the 16th to the 18th; one scheduled cycle per month) built 2026-10-22, retries added 2026-12-01; five runs on GitHub's runner started by hand (2026-10-22 to 2026-10-28) and one started by the schedule: 2026-11-16, ten hours after its cron time, clean in hold mode, branch `update/2026-11-16-43941153197` pushed and no pull request opened (Actions may not open them; its record is in the pull request 15 tree by merge `48b72ff` and was not on GitHub's `main` on 2026-12-06); the first statement of a fiscal year is held by `anchor_fiscal_year_changes` (CURATION.md §36) and a cycle held by that rule alone counts toward nothing; **1 SCHEDULED cycle recorded of 3, counting on `main` once that record is merged there** — a cycle a person started proves the job works and is not counted | two more clean scheduled cycles, then the owner's switch to --publish; expected 2027-02-16: the 2026-11-16 record must be on `main` before the cycle due 2026-12-16, which should be a designed hold (the first statement of fiscal year 2027; it neither counts nor breaks the run) whose branch is merged before January's firing (CURATION.md §36.4); 2027-01-16 only if December were a clean cycle |
 | 6 | Freshness | registry + overdue flag | registry (28 sources) + overdue flag built 2026-10-22; in the build of 2026-12-06: 21 current, 4 newer edition expected (the Treasury statement, USAspending File B, the House statement of disbursements, Federal Workforce Data), 1 overdue (the AUSA pay chart, re-read 2026-11-16 and still dated by the chart's own 2025-01-12), 2 closed (FedScope closed when Federal Workforce Data became the headline headcount, CURATION.md §35); the statuses move with the day | the job that acts on "due" (criterion 5); cadences to tune |
 | 7 | Conflicts | review queue + change log | queue (60 open on 2026-12-06) and change log built 2026-10-22; withdrawals recorded with the document and why; the change budget has seven rules (six since 2026-10-25, a build that read no statement is held; the seventh, since 2026-12-01, holds the first statement of a fiscal year) | the job that writes both each cycle (criterion 5) |
 

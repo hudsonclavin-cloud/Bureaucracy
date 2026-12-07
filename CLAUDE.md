@@ -6239,17 +6239,23 @@ six-rule entry recorded before 2026-12-01). A scheduled cycle held by that rule 
 neither counts toward nor breaks the clean streak; it is `designedHold` only when the entry for THIS build says so and
 its anchors really cross into a later fiscal year (`update_cycle.designed_hold`). The scheduled run of 2026-11-16 itself
 did run, ten hours late
-(GitHub created the event at 19:36Z for a 09:17Z cron; run 43941153197): it finished clean, recorded the first of the three
+(GitHub created the event at 19:36Z for a 09:17Z cron; run 43941153197): it finished clean (its `update_cycles.json` record
+says `clean` true and `held` false; the verdict sentence is in `output/update_cycle_report.json` and the branch's commit
+subject, `CURATION.md` §36.1), recorded the first of the three
 clean scheduled cycles and pushed `update/2026-11-16-43941153197`, but opened no pull request because the repository
 forbids Actions to open them, so its record sat on that branch alone. Merge `48b72ff` carries it into the pull request 15
 tree; on 2026-12-06 GitHub's `main` did not have it (`gh api` on `data/audit/update_cycles.json` at `main`: three records,
 none from the schedule). A scheduled cycle counts only once its record is merged into `main`, because the streak is read
-from the checkout's `update_cycles.json`. The workflow
+from the checkout's `update_cycles.json`. The change budget also compares each build with the graph committed at `main`, so
+the held cycle of the first month of a fiscal year has to be merged before the next firing, or that firing meets the same
+rollover and is a designed hold too (`CURATION.md` §36.4: with December held by design and merged, the third clean
+scheduled cycle is expected on 2027-02-16). The workflow
 fires on the 16th to 18th, so a skipped or late event is retried; only one scheduled cycle per calendar month runs.
 `scripts/update_cycle_guard.sh decide` skips a firing only when the month's branch `update/scheduled-YYYY-MM` is on the
 remote AND a pull request (any state) or an open `update-cycle` issue names it; a branch with neither is announced, not
 re-run, and where the repository forbids Actions to open pull requests `announce` keeps one issue open (the job itself
-stays green, so the issue is the mail; `issues: write`), and a cycle that crashed pushes nothing and fails the run
+stays green, so the issue is what is meant to reach a person: by GitHub's documented behaviour, not observed here, a new
+issue notifies and an edited body does not; `issues: write`), and a cycle that crashed pushes nothing and fails the run
 (`CURATION.md` §36.2; run against a local origin and a stub `gh` by `tests/test_update_cycle.py`, never against GitHub).
 The script's own month guard reads `main`'s record, so it cannot see a record on an unmerged branch. The statement's
 registry lag is 15 days with a 35-day margin. Not decided, the owner's: whether the headline should stay the last COMPLETED fiscal year with the new

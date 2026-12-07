@@ -17,6 +17,32 @@
 > of printed programme lines still apportioned to estimated children (criterion 4b) is not worked; analysis from a
 > stopped session is not kept.
 >
+> **What the owner must do or decide (2026-12-06; everything here is already recorded in CURATION.md or was found by the
+> reviews of pull request 15, and none of it is decided by this repository).**
+> 1. *Merge pull request 15 before 2026-12-16.* It carries the 2026-11-16 record, which counts for the streak only once it
+>    is on `main`, and the fiscal-year rule, the retries and the guard, none of which `main` has (checked 2026-12-06: its
+>    workflow's cron is the 16th only). A scheduled run uses the default branch's workflow and code (GitHub's documented
+>    behaviour, not tested here), so a December firing before the merge would run the old code without the hold, and the
+>    history entry its branch carried (six rules, dated after 2026-12-01) is one the gate of the pull request 15 tree
+>    refuses (CURATION.md §36.4, §36.2).
+> 2. *The repository setting "Allow GitHub Actions to create and approve pull requests"* (Settings, Actions, General,
+>    Workflow permissions) is off, and is the owner's to turn on (§32.3). Off, each scheduled cycle ends with an `update/`
+>    branch, a compare link in the job summary and one open `update-cycle` issue, and a person opens the pull request. On,
+>    the workflow opens it, but by GitHub's documented behaviour (not observed here) a pull request opened with the
+>    workflow's own token does not trigger `tests.yml`, so it would carry no `tests` check; the cycle's report records the
+>    suite, gate and smoke results it ran itself.
+> 3. *The first statement of fiscal year 2027.* The December cycle is expected to be held for a person (a designed hold).
+>    Merging its branch is the approval, and it is what makes the site's headline costs one month of the new year unless
+>    the alternative is built first (§36.3): keep the last COMPLETED fiscal year as the headline with the new year beside
+>    it. That choice is open. The branch must be merged before the January firing, or January meets the same rollover
+>    against `main`'s old graph and is a designed hold as well; with that merged the third clean scheduled cycle is
+>    expected on 2027-02-16 (§36.4).
+> 4. *Units FWD files under another name* (CURATION.md §35.3): FWD's August 2026 table lists the codes of BSEE and the
+>    Defense Acquisition University as "MARINE MINERALS ADMINISTRATION" and "WARFIGHTING ACQUISITION UNIVERSITY" and prints
+>    nothing under BOEM's; the graph keeps their March 2025 FedScope counts under the old names and no review-queue entry
+>    says so. Rename, alias or leave: the owner's call.
+> 5. *The 75 open pay leads* (docs/PAY_LEADS.md) are the owner's answers; the assistant closed 34 and said so.
+>
 > **Updated 2026-11-03.** Everything below is the state at 2026-10-12 and is out of date in its numbers. The
 > current state is `docs/DEFINITION_OF_DONE.md`'s finish-line table, `docs/NEXT_CYCLE.md` and `CURATION.md`
 > §28–§35. What changed since: criterion 2 was **redefined** on 2026-11-03 (every post is priced, carries a
@@ -128,8 +154,13 @@ on any JS change).
   `output/update_cycle_report.json`; `--publish` refused until three clean
   held cycles) and `.github/workflows/update_cycle.yml` (16th of each month
   and on demand, hold mode, opens a pull request; merging publishes). No
-  scheduled cycle had run when this was written; the first ran on 2026-11-16
-  (CURATION.md §36.1). CURATION.md §30.
+  scheduled cycle had run when this was written. *Superseded 2026-12-06
+  (CURATION.md §36.1–§36.2): the workflow cannot open the pull request, it
+  pushes a branch and a person opens it from the compare link, and merging is
+  still the publish step; in the pull request 15 tree it fires on the 16th to the
+  18th with one cycle per month (`main`'s workflow still fires on the 16th only).
+  The first scheduled cycle ran on 2026-11-16, ten hours late, and its record is
+  not on `main`.* CURATION.md §30.
 
 - **Export, 2026-10-22.** `scripts/export_flat_csv.py` writes `output/nodes.csv`
   (one row per node, 52 columns, figures the nodes' own); the "Download" card

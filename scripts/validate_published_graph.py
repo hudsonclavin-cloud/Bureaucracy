@@ -7392,6 +7392,12 @@ def statutory_pay_violations(node, pay, today, label, tree_parents=None, type_by
         read_on = str(pay.get("readOn") or "")
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", read_on) and read_on <= today:
             expected_year = read_on[:4]
+            # ... and not before the section was retrieved: the block's own checkedAt is the retrieval, and a reading cannot
+            # precede it, so a block cannot claim an earlier year than the one it was retrieved in (that retrieval date is
+            # the block's own claim; it is checked above for being a past date, and not tied to the fixture's fetch record)
+            retrieved = str(pay.get("checkedAt") or "")[:10]
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", retrieved) and read_on < retrieved:
+                say("claims to have read the section on {} but its own checkedAt puts the retrieval on {}".format(read_on, retrieved))
         else:
             say("claims a rate for the year it was read in without a past readOn date ({!r})".format(read_on))
     if expected_year is not None:
@@ -11354,7 +11360,7 @@ def name_decisions_standing(nodes):
     return standing, stale
 
 
-_CHANGE_RECORD_DATE = re.compile(r"(\d{4})-(\d{2})(?:-(\d{2}))?(?:$|[T ])")
+_CHANGE_RECORD_DATE = re.compile(r"([0-9]{4})-([0-9]{2})(?:-([0-9]{2}))?(?:$|[T ])")  # ASCII digits only, as in data_pipeline.changes
 
 
 def change_fiscal_year(record_date):
@@ -11376,41 +11382,69 @@ def change_fiscal_year(record_date):
     return year + (1 if month >= 10 else 0)
 
 
-def change_built_date(built_at):
-    """The UTC calendar date a history entry's builtAt names, or None when it is not an ISO timestamp. The date a rule set is
-    required from is the UTC date: an offset written into the timestamp moves it across midnight, and a string prefix would not."""
-    if not isinstance(built_at, str) or not re.match(r"\d{4}-\d{2}-\d{2}", built_at.strip()):
+def change_stated_fiscal_year(value):
+    """Mirror of data_pipeline.changes.stated_fiscal_year, stdlib only (tests/test_fiscal_year_rule_review.py pins them equal):
+    the fiscal year a budget summary states, when it is exactly four ASCII digits."""
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        return None
+    text = str(value).strip()
+    return int(text) if len(text) == 4 and text.isascii() and text.isdigit() else None
+
+
+def change_built_stamp(built_at):
+    """The UTC instant a history entry's builtAt names, or None when it is not an ISO timestamp (a stamp with no offset is read as UTC)."""
+    if not isinstance(built_at, str) or not re.match(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", built_at.strip()):
         return None
     text = built_at.strip()
     try:
         stamp = datetime.fromisoformat(text[:-1] + "+00:00" if text.endswith("Z") else text)
     except ValueError:
         return None
-    if stamp.tzinfo is not None:
-        stamp = stamp.astimezone(timezone.utc)
-    return stamp.date().isoformat()
+    if stamp.tzinfo is None:
+        return stamp.replace(tzinfo=timezone.utc)
+    return stamp.astimezone(timezone.utc)
+
+
+def change_built_date(built_at):
+    """The UTC calendar date a history entry's builtAt names, or None when it is not an ISO timestamp. The date a rule set is
+    required from is the UTC date: an offset written into the timestamp moves it across midnight, and a string prefix would not."""
+    stamp = change_built_stamp(built_at)
+    return None if stamp is None else stamp.date().isoformat()
 
 
 def change_fiscal_year_rule_violations(index, entry, rules):
-    """The seventh rule must follow from the anchors the entry itself records: a statement of a later fiscal year than the
-    one before it trips it, so an entry whose anchors cross a fiscal year and whose rule passes is a hold hidden, and an entry
-    whose rule tripped with anchors in one year must be tripped by the summary's own stated fiscal year contradicting its
-    record date (recorded as anchor.after.statedFiscalYear), or it is a hold with no cause on its face."""
+    """The seventh rule must follow from the anchors the entry itself records, in both directions: a statement of another
+    fiscal year than the one before it trips it, and so does a summary whose stated fiscal year contradicts its own record date
+    (recorded as anchor.after.statedFiscalYear). An entry whose anchors cross a year, or contradict themselves, and whose rule
+    passes is a hold hidden; one whose rule tripped with neither is a hold with no cause on its face. The fiscal years an anchor
+    records beside its record date must be that date's own, and the stated year an integer or null, as the build writes them."""
     anchor = entry.get("anchor") if isinstance(entry.get("anchor"), dict) else {}
     before = anchor.get("before") if isinstance(anchor.get("before"), dict) else {}
     after = anchor.get("after") if isinstance(anchor.get("after"), dict) else {}
     fy_before, fy_after = change_fiscal_year(before.get("recordDate")), change_fiscal_year(after.get("recordDate"))
     rollover = fy_before is not None and fy_after is not None and fy_before != fy_after
     stated = after.get("statedFiscalYear")
-    contradicted = isinstance(stated, int) and not isinstance(stated, bool) and fy_after is not None and stated != fy_after
+    stated_is_a_year = isinstance(stated, int) and not isinstance(stated, bool)
+    contradicted = stated_is_a_year and fy_after is not None and stated != fy_after
     tripped = next((bool(r.get("tripped")) for r in rules if isinstance(r, dict) and r.get("rule") == CHANGE_BUDGET_FISCAL_YEAR_RULE), False)
+    out = []
+    for side, record in (("before", before), ("after", after)):
+        if "fiscalYear" in record and record["fiscalYear"] != change_fiscal_year(record.get("recordDate")):
+            out.append("change history entry {}: anchor.{} records fiscalYear {!r}, but its record date {!r} falls in fiscal year {!r}".format(
+                index, side, record["fiscalYear"], record.get("recordDate"), change_fiscal_year(record.get("recordDate"))))
+    if stated is not None and not stated_is_a_year:
+        out.append("change history entry {}: anchor.after.statedFiscalYear {!r} is not an integer or null, so the stated year was not read as the build reads it".format(
+            index, stated))
     if rollover and not tripped:
-        return ["change history entry {}: its anchors move from fiscal year {} ({}) to fiscal year {} ({}) and {} did not trip".format(
-            index, fy_before, before.get("recordDate"), fy_after, after.get("recordDate"), CHANGE_BUDGET_FISCAL_YEAR_RULE)]
+        out.append("change history entry {}: its anchors move from fiscal year {} ({}) to fiscal year {} ({}) and {} did not trip".format(
+            index, fy_before, before.get("recordDate"), fy_after, after.get("recordDate"), CHANGE_BUDGET_FISCAL_YEAR_RULE))
+    elif contradicted and not tripped:
+        out.append("change history entry {}: its stated fiscal year {} contradicts its record date {} (fiscal year {}) and {} did not trip".format(
+            index, stated, after.get("recordDate"), fy_after, CHANGE_BUDGET_FISCAL_YEAR_RULE))
     if tripped and not (rollover or contradicted):
-        return ["change history entry {}: {} tripped with anchors that stay in one fiscal year ({} to {}) and no stated fiscal year that contradicts them".format(
-            index, CHANGE_BUDGET_FISCAL_YEAR_RULE, before.get("recordDate"), after.get("recordDate"))]
-    return []
+        out.append("change history entry {}: {} tripped with anchors that stay in one fiscal year ({} to {}) and no stated fiscal year that contradicts them".format(
+            index, CHANGE_BUDGET_FISCAL_YEAR_RULE, before.get("recordDate"), after.get("recordDate")))
+    return out
 
 
 def change_history_violations(graph, graph_path, label, queue_path=REVIEW_QUEUE_PATH):
@@ -11457,6 +11491,15 @@ def change_history_violations(graph, graph_path, label, queue_path=REVIEW_QUEUE_
             out.extend(change_fiscal_year_rule_violations(i, entry, rules))
         if built is not None and built > datetime.now(timezone.utc).date().isoformat():
             out.append("change history entry {} is dated in the future".format(i))
+    # Newest first, no two builds at one instant: the entry the gate checks against the graph is the first, and the update job
+    # attributes a hold to the first, so a history that is out of order (a swapped pair, a repeated build, a newer entry left at the
+    # tail) would check and blame the wrong build. Compared as instants, not strings: the stamps are written with Z, +00:00 and fractions.
+    stamped = [(i, change_built_stamp(entry.get("builtAt"))) for i, entry in enumerate(history) if isinstance(entry, dict)]
+    stamped = [(i, stamp) for i, stamp in stamped if stamp is not None]
+    for (newer_index, newer), (older_index, older) in zip(stamped, stamped[1:]):
+        if not newer > older:
+            out.append("change history entry {} (built {}) is not newer than entry {} (built {}): the history is newest first, with no two entries of one instant".format(
+                newer_index, history[newer_index].get("builtAt"), older_index, history[older_index].get("builtAt")))
     latest = history[0] if isinstance(history[0], dict) else {}
     nodes = [n for n, _ in walk(graph)]
     measured = sum(1 for n in nodes if str(n.get("cost_status") or "") in ("official", "root_total"))
@@ -11468,6 +11511,15 @@ def change_history_violations(graph, graph_path, label, queue_path=REVIEW_QUEUE_
         "pay.claimsAfter": ((latest.get("pay") or {}).get("claimsAfter"), posts_priced),
         "anchor.after.recordDate": (((latest.get("anchor") or {}).get("after") or {}).get("recordDate"), anchor),
     }
+    # The fiscal years the latest entry records beside its record date are the graph's own: the year of the record date it carries,
+    # and the year its summary states. Compared only where the entry has the key (an entry of older code has neither).
+    latest_anchor = latest.get("anchor") if isinstance(latest.get("anchor"), dict) else {}
+    latest_after = latest_anchor.get("after") if isinstance(latest_anchor.get("after"), dict) else {}
+    summary = graph.get("__budgetSummary") if isinstance(graph.get("__budgetSummary"), dict) else {}
+    if "fiscalYear" in latest_after:
+        after["anchor.after.fiscalYear"] = (latest_after["fiscalYear"], change_fiscal_year(anchor))
+    if "statedFiscalYear" in latest_after:
+        after["anchor.after.statedFiscalYear"] = (latest_after["statedFiscalYear"], change_stated_fiscal_year(summary.get("fiscal_year")))
     for key, (recorded, actual) in after.items():
         if recorded != actual:
             out.append("the latest change history entry says {} = {!r}; this graph has {!r}".format(key, recorded, actual))

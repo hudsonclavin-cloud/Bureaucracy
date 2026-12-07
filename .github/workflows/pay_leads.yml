@@ -3,9 +3,11 @@
 # No AI, no secrets, no network beyond GitHub itself. It runs scripts/find_pay_leads.py,
 # which reads the committed graph and the committed Plum Book export and lists, per
 # unpriced post, every organisation of the post's own agency that prints its title.
-# The result is ONE open issue. The first run creates it (which notifies the owner); each later
-# run rewrites its body and adds a short comment with the counts, because editing a body alone
-# notifies nobody. No pull request is made, so the "Allow GitHub Actions to create and approve
+# The result is ONE open issue. The first run creates it; each later run rewrites its body and
+# adds a short comment with the counts. By GitHub's documented behaviour (not observed here) a
+# new issue notifies the people watching the repository and editing a body alone notifies
+# nobody, which is why a comment is added; whether the owner's own settings deliver either has
+# not been observed. No pull request is made, so the "Allow GitHub Actions to create and approve
 # pull requests" setting is not needed here. Nothing is committed or pushed. It has not yet run
 # on GitHub: a workflow can only be started from the default branch, so it runs once it is merged.
 #

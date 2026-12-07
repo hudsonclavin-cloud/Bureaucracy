@@ -436,6 +436,20 @@ def latest_budget_entry(built_at: str | None = None) -> dict[str, Any] | None:
     return entry
 
 
+def this_builds_entry(stamp_before: str | None) -> dict[str, Any] | None:
+    """The history entry THIS run's build recorded, or None when the run cannot show it recorded one.
+
+    `stamp_before` is the stats timestamp read just before the regenerate step. A regenerate that succeeds writes a new stamp and
+    the history step records the entry under it; one that fails writes none, and a fresh checkout holds the stats file and the
+    top history entry of the PREVIOUS build under the very same stamp (the workflow commits both together), so the entry's stamp
+    equalling the stats' would attribute the previous build's rules to this one. An unchanged stamp, or none readable, therefore
+    means this build recorded nothing."""
+    stamp = build_timestamp()
+    if stamp is None or stamp == stamp_before:
+        return None
+    return latest_budget_entry(stamp)
+
+
 def tripped_rules_of(entry: dict[str, Any] | None) -> list[str] | None:
     """The change budget rules an entry tripped, by name: an empty list when it tripped none, None when there is no entry
     (not the same fact, and the second is never an excuse for a hold)."""
@@ -455,15 +469,22 @@ def designed_hold(held: bool, tripped: list[str] | None, reasons: list[str], ent
 
     Held on purpose, for a person (changes.RULE_FISCAL_YEAR_CHANGES); every other hold means somebody must look. It takes the
     rule alone in the entry THIS build recorded, no other reason the cycle was held, and anchors that really cross a fiscal
-    year forward: a statement whose stated year contradicts its record date trips the same rule and is not a rollover."""
+    year forward and agree with themselves: a statement whose stated year contradicts its record date trips the same rule and
+    is not a clean rollover, even when its record dates also cross a year (the entry's `statedFiscalYear`, when it has one,
+    must be the fiscal year of the record date)."""
     if not held or tripped != [RULE_FISCAL_YEAR_CHANGES] or reasons != [BUDGET_HELD_REASON]:
         return False
     try:
         before = fiscal_year_of(entry["anchor"]["before"]["recordDate"])  # type: ignore[index]
-        after = fiscal_year_of(entry["anchor"]["after"]["recordDate"])  # type: ignore[index]
-    except (KeyError, TypeError):
+        after_anchor = entry["anchor"]["after"]  # type: ignore[index]
+        after = fiscal_year_of(after_anchor["recordDate"])
+        stated = after_anchor.get("statedFiscalYear")
+    except (KeyError, TypeError, AttributeError):
         return False
-    return before is not None and after is not None and after > before
+    if before is None or after is None or not after > before:
+        return False
+    # unreadable at diff time (None) is not a contradiction; anything else must be the very year the record date falls in
+    return stated is None or (isinstance(stated, int) and not isinstance(stated, bool) and stated == after)
 
 
 def cycle_month(record: dict[str, Any]) -> str | None:
@@ -564,6 +585,7 @@ def main(argv: list[str] | None = None) -> int:
     rebuild_from = new_statement or newest_committed_statement()
     if rebuild_from is not None:
         regen += ["--treasury-rows", str(rebuild_from)]
+    stamp_before_regenerate = build_timestamp()
     step("regenerate the graph", regen)
     for script in REPORT_STEPS:
         step(f"report {script}", [PYTHON, str(PROJECT_ROOT / "scripts" / script)])
@@ -581,7 +603,7 @@ def main(argv: list[str] | None = None) -> int:
     elif budget["exit"] != 0:
         report["held"] = True
         report["reasons"].append(f"the change history step exited {budget['exit']}")
-    budget_entry = latest_budget_entry(build_timestamp())
+    budget_entry = this_builds_entry(stamp_before_regenerate)
     report["budgetRulesTripped"] = tripped_rules_of(budget_entry)
     step("gate", [PYTHON, str(PROJECT_ROOT / "scripts" / "validate_published_graph.py")])
     if not args.no_tests:

@@ -11,10 +11,17 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+for extra in (ROOT, ROOT / "scripts"):
+    if str(extra) not in sys.path:
+        sys.path.insert(0, str(extra))
+
+from data_pipeline import changes as ch  # noqa: E402
+from scripts import update_cycle as uc  # noqa: E402
 PROSE = ("CURATION.md", "CLAUDE.md", "HANDOFF.md", "docs/DEFINITION_OF_DONE.md", ".github/workflows/update_cycle.yml")
 
 # a sentence that says the run did not happen or was dropped by GitHub
@@ -70,6 +77,148 @@ class ScheduledRunFactTests(unittest.TestCase):
         workflow = (ROOT / ".github" / "workflows" / "update_cycle.yml").read_text(encoding="utf-8")
         self.assertIn("about ten hours late", workflow)
         self.assertIn("only once a", workflow)
+
+
+def section(text: str, start: str, end: str) -> str:
+    """The text from one heading up to the next named heading."""
+    return text[text.index(start): text.index(end)]
+
+
+class WhatTheCycleHistoryHoldsTests(unittest.TestCase):
+    """CURATION.md 36.1 says what `data/audit/update_cycles.json` records and where the verdict sentence lives."""
+
+    def test_the_history_records_the_flags_and_not_the_verdict_sentence(self):
+        cycles = json.loads((ROOT / "data" / "audit" / "update_cycles.json").read_text(encoding="utf-8"))
+        first = next(c for c in cycles if c.get("trigger") == "schedule")
+        self.assertIn("clean", first)
+        self.assertIn("held", first)
+        self.assertNotIn("verdict", first, "the verdict sentence is the report's, so a text must not cite the history for it")
+        self.assertEqual(first["mode"], "hold")
+        self.assertEqual(first["reasons"], [])
+
+    def test_the_texts_cite_the_report_and_the_commit_for_the_verdict_and_the_history_for_the_flags(self):
+        curation = (ROOT / "CURATION.md").read_text(encoding="utf-8")
+        found = section(curation, "### 36.1 What was found", "### 36.2 What was built")
+        self.assertIn("not the verdict sentence", found)
+        verdict = found.index("1 of 3 clean scheduled held cycles once this one is recorded")
+        near = re.sub(r"\s+", " ", found[max(0, verdict - 300): verdict + 400])
+        self.assertIn("output/update_cycle_report.json", near)
+        self.assertIn("cb54ac1", near)
+        # the other texts that say it finished clean say where that is recorded
+        for name in ("CLAUDE.md", "docs/DEFINITION_OF_DONE.md"):
+            text = re.sub(r"\s+", " ", (ROOT / name).read_text(encoding="utf-8"))
+            self.assertIn("`clean` true and `held` false", text, name)
+            self.assertIn("output/update_cycle_report.json", text, name)
+
+    def test_the_list_of_documents_that_said_it_never_fired_names_claude_md_and_the_guard_covers_it(self):
+        self.assertIn("CLAUDE.md", PROSE)
+        found = section((ROOT / "CURATION.md").read_text(encoding="utf-8"), "### 36.1 What was found", "### 36.2 What was built")
+        self.assertIn("Earlier versions of this section, of CLAUDE.md, of HANDOFF.md", re.sub(r"\s+", " ", found))
+
+
+class TheStreakTheTextsDescribeTests(unittest.TestCase):
+    """The expected dates and the January condition in CURATION.md 36.4 are read off the code, so they are pinned to it."""
+
+    clean = {"mode": "hold", "clean": True, "held": False, "trigger": "schedule"}
+    designed = {"mode": "hold", "clean": False, "held": True, "trigger": "schedule", "designedHold": True,
+                "budgetRulesTripped": [ch.RULE_FISCAL_YEAR_CHANGES]}
+    held_otherwise = dict(designed, designedHold=False, reasons=["the change budget held the build", "test suite exited 1"])
+
+    def test_with_december_held_by_design_january_is_the_second_clean_cycle_and_february_the_third(self):
+        nov, dec, jan, feb = self.clean, self.designed, self.clean, self.clean
+        self.assertEqual(uc.clean_streak([nov]), 1)
+        self.assertEqual(uc.clean_streak([nov, dec]), 1, "a designed hold neither counts nor breaks the run")
+        self.assertEqual(uc.clean_streak([nov, dec, jan]), 2)
+        self.assertEqual(uc.clean_streak([nov, dec, jan, feb]), 3)
+        # 2027-01-16 would be the third only if December were a clean cycle
+        self.assertEqual(uc.clean_streak([nov, self.clean, jan]), 3)
+        # a December held for anything but the yearly rule alone ends the count
+        self.assertEqual(uc.clean_streak([nov, self.held_otherwise]), 0)
+        self.assertEqual(uc.clean_streak([nov, self.held_otherwise, jan]), 1)
+        # a record that is not on main is not in the file the next run reads: nothing counts, nothing breaks
+        self.assertEqual(uc.clean_streak([]), 0)
+        self.assertEqual(uc.clean_streak([dec, jan, feb]), 2)
+
+    def test_the_budget_compares_a_build_with_the_committed_graph_so_an_unmerged_december_leaves_january_a_rollover(self):
+        def tiny(record_date):
+            return {"id": "root", "name": "Root", "type": "Foundation", "cost_status": "root_total", "resolved_total_amount": 1000.0,
+                    "__budgetSummary": {"government_total_outlay_amount": 1000.0, "record_date": record_date}, "children": []}
+
+        def trips(before, after):
+            entry = ch.diff_graphs(tiny(before), tiny(after), built_at="2027-01-16T09:20:00+00:00")
+            return next(r for r in entry["budget"]["rules"] if r["rule"] == ch.RULE_FISCAL_YEAR_CHANGES)["tripped"]
+
+        # December's statement against main's graph when December's branch was merged: the year did not change
+        self.assertFalse(trips("2026-11-30", "2026-12-31"))
+        # against main's graph when it was not (still the September anchor): the same rollover again
+        self.assertTrue(trips("2026-09-30", "2026-12-31"))
+        # the BEFORE graph is the committed one at the checked-out ref, which on a runner is main's
+        build = (ROOT / "scripts" / "build_change_history.py").read_text(encoding="utf-8")
+        self.assertRegex(build, r'"--before-ref",\s*default="HEAD"')
+        self.assertRegex(build, r'def committed_graph\(ref: str = "HEAD"\)')
+        cycle = (ROOT / "scripts" / "update_cycle.py").read_text(encoding="utf-8")
+        self.assertIn('"build_change_history.py"), "--record"]', cycle)
+        self.assertNotIn('"--before"', cycle)
+
+    def test_the_texts_say_what_the_streak_gives(self):
+        curation = (ROOT / "CURATION.md").read_text(encoding="utf-8")
+        when = re.sub(r"\s+", " ", section(curation, "### 36.4 What would change this", "### 36.5 "))
+        self.assertIn("2027-02-16", when)
+        self.assertIn("**January needs December's branch merged.**", when)
+        self.assertIn("2027-01-16 would be the third only if December were a clean cycle", when)
+        self.assertIn("If GitHub is late or skips the 16th again", when)
+        self.assertNotIn("drops the 16th again", when)
+        self.assertNotIn("if December's is held the count stays at one", when)
+        # the rehearsals used October's statement; the cycle of 2026-12-16 will most likely fetch November's
+        self.assertIn("OCTOBER 2026's statement", when)
+        self.assertIn("will most likely fetch NOVEMBER's", when)
+        self.assertIn("2026-10-31", when)
+        dod = (ROOT / "docs" / "DEFINITION_OF_DONE.md").read_text(encoding="utf-8")
+        row = next(line for line in dod.splitlines() if line.startswith("| 5 | Self-update"))
+        self.assertIn("expected 2027-02-16", row)
+        self.assertNotIn("earliest 2027-01-16", row)
+
+    def test_the_two_tests_36_3_names_no_longer_pin_a_figure_of_the_september_statement(self):
+        aliases = (ROOT / "tests" / "test_treasury_row_aliases.py").read_text(encoding="utf-8")
+        self.assertIn("def committed_statement", aliases)
+        self.assertNotIn("92_903_788_398", aliases)
+        weights = (ROOT / "tests" / "test_post_dollar_weights.py").read_text(encoding="utf-8")
+        self.assertIn('dol.get("treasury_pool_negative")', weights)
+        self.assertNotIn("statement_file", weights, "it reads the graph's own sums, which is what 36.3 says")
+        curation = re.sub(r"\s+", " ", section((ROOT / "CURATION.md").read_text(encoding="utf-8"), "### 36.3 ", "### 36.4 "))
+        self.assertIn("neither of the two this paragraph used to name is pinned to September's figures now", curation)
+
+
+class WhereTheOldDesignIsStillDescribedTests(unittest.TestCase):
+    """The 2026-10-22 design (the workflow opens the pull request; no scheduled cycle has run) is kept where it was
+    written and marked superseded, and the owner's open items are listed in one place."""
+
+    def test_the_sections_written_on_2026_10_22_say_what_replaced_them(self):
+        curation = re.sub(r"\s+", " ", (ROOT / "CURATION.md").read_text(encoding="utf-8"))
+        self.assertIn("*Superseded 2026-12-06 by §36.1–§36.2 on one point: the workflow does not open the pull request.*", curation)
+        self.assertIn("Superseded by §36.1: the schedule's first cycle ran on 2026-11-16, ten hours after its cron time", curation)
+        handoff = re.sub(r"\s+", " ", (ROOT / "HANDOFF.md").read_text(encoding="utf-8"))
+        self.assertIn("*Superseded 2026-12-06 (CURATION.md §36.1–§36.2): the workflow cannot open the pull request", handoff)
+        self.assertIn("ten hours late, and its record is not on `main`.*", handoff)
+
+    def test_the_owner_s_list_names_each_thing_the_text_and_the_reviews_found(self):
+        handoff = re.sub(r"\s+", " ", (ROOT / "HANDOFF.md").read_text(encoding="utf-8"))
+        owner = handoff[handoff.index("What the owner must do or decide (2026-12-06"): handoff.index("**Updated 2026-11-03.**")]
+        for needle in ("Merge pull request 15 before 2026-12-16", "2026-11-16 record", "Allow GitHub Actions to create and approve pull requests",
+                       "does not trigger `tests.yml`", "documented behaviour", "the alternative is built first (§36.3)", "before the January firing",
+                       "2027-02-16", "MARINE MINERALS ADMINISTRATION", "75 open pay leads"):
+            self.assertIn(needle, owner)
+
+    def test_what_github_does_with_a_notification_is_stated_as_documented_and_not_observed(self):
+        pay_leads = re.sub(r"[#\s]+", " ", (ROOT / ".github" / "workflows" / "pay_leads.yml").read_text(encoding="utf-8"))
+        self.assertIn("By GitHub's documented behaviour (not observed here)", pay_leads)
+        self.assertNotIn("(which notifies the owner)", pay_leads)
+        claude = re.sub(r"\s+", " ", (ROOT / "CLAUDE.md").read_text(encoding="utf-8"))
+        self.assertIn("by GitHub's documented behaviour, not observed here, a new issue notifies and an edited body does not", claude)
+        self.assertNotIn("so the issue is the mail", claude)
+        curation = re.sub(r"\s+", " ", (ROOT / "CURATION.md").read_text(encoding="utf-8"))
+        self.assertIn("by GitHub's documented behaviour, not observed here, a new issue is what puts it in a person's mail", curation)
+        self.assertIn("by GitHub's documented behaviour (not observed here), editing a body notifies nobody", curation)
 
 
 class RegistryNumbersTheProseCitesTests(unittest.TestCase):
