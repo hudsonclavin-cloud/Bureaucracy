@@ -387,22 +387,46 @@ def clean_streak(cycles: list[dict[str, Any]]) -> int:
     schedule keeping its appointment, so it neither counts nor — being a record
     of something other than the schedule — breaks the run: only a scheduled
     cycle that was held does. A record from before the trigger was recorded has
-    none and is not counted.
+    none and is not counted. Three MONTHLY cycles means consecutive calendar months
+    (UTC, by `startedAt`): a month with no scheduled cycle between two counted
+    records breaks the run, and a second record in one month counts once. A record
+    with no parseable `startedAt` is judged by order alone.
     """
     streak = 0
+    newer_month: int | None = None  # year * 12 + month of the scheduled record just counted
     for record in reversed(cycles):
         if record.get("trigger") != SCHEDULED_TRIGGER:
             continue
         if record.get("designedHold"):
             # The first statement of a fiscal year is held for a person ON PURPOSE (changes.RULE_FISCAL_YEAR_CHANGES):
             # every measured cost restarts with the year. A cycle held by that rule and nothing else says the job
-            # worked, so it neither counts nor breaks the run, as a cycle a person started does not.
+            # worked, so it neither counts nor breaks the run, as a cycle a person started does not. Its month still
+            # keeps the run consecutive: the schedule did keep that appointment.
+            designed_month = _month_index(record.get("startedAt"))
+            if designed_month is not None and (newer_month is None or designed_month < newer_month):
+                newer_month = designed_month
             continue
+        month = _month_index(record.get("startedAt"))
+        if newer_month is not None and month is not None:
+            if month == newer_month:
+                continue  # a second scheduled record in one month is not a second month
+            if newer_month - month > 1:
+                break  # a calendar month with no scheduled cycle: the run is not consecutive
         if record.get("mode") == "hold" and record.get("clean"):
             streak += 1
         else:
             break
+        if month is not None:
+            newer_month = month
     return streak
+
+
+def _month_index(started_at: Any) -> int | None:
+    """year * 12 + month (UTC) of a record's `startedAt`; None when it reads as no date."""
+    try:
+        return int(str(started_at)[0:4]) * 12 + int(str(started_at)[5:7])
+    except (TypeError, ValueError):
+        return None
 
 
 BUDGET_HELD_REASON = "the change budget held the build"

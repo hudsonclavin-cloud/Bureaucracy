@@ -229,6 +229,21 @@ class StreakTests(unittest.TestCase):
         self.assertEqual(uc.CLEAN_CYCLES_BEFORE_PUBLISH, 3)
         self.assertEqual(uc.clean_streak([{"mode": "publish", "clean": True, "trigger": "schedule"}, clean]), 1)
 
+    def test_the_run_must_be_consecutive_calendar_months(self):
+        def rec(day, **kw):
+            return dict({"mode": "hold", "clean": True, "trigger": "schedule", "startedAt": day + "T09:00:00Z"}, **kw)
+        nov, dec, jan, feb = rec("2026-11-16"), rec("2026-12-16"), rec("2027-01-16"), rec("2027-02-16")
+        self.assertEqual(uc.clean_streak([nov, dec, jan]), 3)
+        self.assertEqual(uc.clean_streak([nov, jan, feb]), 2, "a month with no scheduled cycle breaks the run")
+        self.assertEqual(uc.clean_streak([nov, rec("2026-11-17"), dec]), 2, "two records in one month count once")
+        self.assertEqual(uc.clean_streak([rec("2026-12-31"), rec("2027-01-01")]), 2, "year boundary is adjacent")
+        undated = {"mode": "hold", "clean": True, "trigger": "schedule"}
+        self.assertEqual(uc.clean_streak([undated, nov, dec]), 3, "an undated record is judged by order alone")
+        yearly = rec("2026-12-16", clean=False, held=True, designedHold=True,
+                     budgetRulesTripped=["anchor_fiscal_year_changes"])
+        self.assertEqual(uc.clean_streak([nov, yearly, jan]), 2, "a designed-hold month keeps the run consecutive")
+        self.assertEqual(uc.clean_streak([nov, jan]), 1, "without that record Dec is simply missing")
+
     def test_a_cycle_held_only_by_the_yearly_rule_neither_counts_nor_breaks_the_run(self):
         clean = {"mode": "hold", "clean": True, "trigger": "schedule"}
         yearly = {"mode": "hold", "clean": False, "held": True, "trigger": "schedule", "designedHold": True,

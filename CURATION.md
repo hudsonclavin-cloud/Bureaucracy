@@ -8569,7 +8569,7 @@ set and no tool installed for the purpose, on Windows with Python 3.13.
 
 ## 37. Thirty-four pay leads closed as "not this post" (2026-12-01)
 
-The owner gave the pay leads a deadline of one o'clock that day, so only the cases that needed no judgement about WHICH
+The owner's instruction that day ("Pay leads stop at one PM today") was ambiguous and was read as a time limit on the pay-lead work (the hour's timezone was never established; a later review corrected the record to say it is a reading, not a stated deadline), so only the cases that needed no judgement about WHICH
 office a row is were taken. Reading all 109 leads against `docs/PAY_LEADS.md`, 34 are plainly a different office from the
 post's own, and `data/curation/pay_lead_decisions.json` now records each as `not_this_post` with its basis, in the
 assistant's name and not the owner's (the basis text says so, and `decidedOn` is 2026-12-01). Nothing is published from a
