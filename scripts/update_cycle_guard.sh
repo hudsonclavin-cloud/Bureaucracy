@@ -8,8 +8,10 @@
 #   update_cycle_guard.sh decide        Writes action=run|skip|notify, branch=... and
 #                                       reason=... to $GITHUB_OUTPUT.
 #       A firing that is not the schedule's (workflow_dispatch) always says run, on a branch of its
-#       own name: a person's dispatch neither waits for nor blocks the month's scheduled cycle, and it
-#       is how a person asks for a re-run of a month that has already been dealt with.
+#       own name: a person's dispatch takes no part in the month's decision (the workflow's concurrency
+#       group still makes it wait for a cycle that is running, and a running dispatch holds a scheduled
+#       firing up), and it is how a person asks for a re-run of a month that has already been dealt with,
+#       though a dispatch's record is not a scheduled cycle and does not count toward the three.
 #       For a firing of the schedule the month's branch is update/scheduled-YYYY-MM, and, in this order:
 #
 #         pull request   branch on the   open issue    action
@@ -44,7 +46,8 @@
 #
 # A failed lookup stops the step with an error rather than guessing: an unreadable remote or an API
 # that will not answer must never read as "nobody has been told" (a duplicate) or "somebody has"
-# (a silence), and a red run is itself an email (by GitHub's documented behaviour, not observed here).
+# (a silence), and a red run is mail to whoever created the workflow or last edited its schedule, if their settings send it (by our
+# reading of GitHub's notification pages, not observed here).
 
 set -u
 
@@ -183,8 +186,8 @@ issue_text() { # branch verdict month compare reason
   fi
 }
 
-# One open issue per branch: create it, or edit it and add a comment (by GitHub's documented behaviour, not
-# observed here, an edit alone notifies nobody, and a comment does).
+# One open issue per branch: create it, or edit it and add a comment (by our reading of GitHub's notification pages,
+# not observed here, an edit alone notifies nobody, and a comment does).
 keep_one_issue_open() { # branch month verdict compare reason
   local title body n url
   title="Update cycle $2: $3 (no pull request could be opened)"

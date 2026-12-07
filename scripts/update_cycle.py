@@ -517,8 +517,10 @@ def main(argv: list[str] | None = None) -> int:
     # This guard reads data/audit/update_cycles.json of the CHECKED-OUT ref, which on a runner is main. A month's
     # record that lives only on an unmerged update/ branch is therefore invisible to it: that state (a branch
     # pushed, no pull request opened) is the workflow's, decided by scripts/update_cycle_guard.sh from the remote
-    # and GitHub. This one fires only when the month's pull request was merged and its branch deleted; it is
-    # harmless then, because nothing runs and nothing is staged for the workflow to push.
+    # and GitHub, which asks first for a pull request of any state (a closed or a merged one, branch deleted or not).
+    # This one is a second line of defence, reached only when no pull request names the month's branch and `main`
+    # nonetheless carries the month's record (merged by another route); it is harmless then, because nothing runs and
+    # nothing is staged for the workflow to push.
     if not args.plan and trigger_of_this_run() == SCHEDULED_TRIGGER:
         earlier = scheduled_cycle_of_month(load_cycles(), started[:7])
         if earlier is not None:
@@ -632,7 +634,7 @@ def main(argv: list[str] | None = None) -> int:
     report["publishable"] = bool(args.publish and clean and streak >= CLEAN_CYCLES_BEFORE_PUBLISH)
     report["finishedAt"] = now_iso()
     report["verdict"] = ("PUBLISHABLE: every check passed and three held cycles were clean" if report["publishable"]
-                         else "HELD BY DESIGN: the first statement of a fiscal year; a person approves the change of year" if report["designedHold"]
+                         else "HELD BY DESIGN: the anchor moves into a new fiscal year; a person approves the change of year" if report["designedHold"]
                          else "HELD: a person must look" if report["held"]
                          else f"CLEAN, held by mode: {streak + 1} of {CLEAN_CYCLES_BEFORE_PUBLISH} clean scheduled held cycles once this one is recorded" if report["trigger"] == SCHEDULED_TRIGGER
                          else f"CLEAN, held by mode; started by {report['trigger']}, so it does not count toward the {CLEAN_CYCLES_BEFORE_PUBLISH} scheduled cycles ({streak} so far)")

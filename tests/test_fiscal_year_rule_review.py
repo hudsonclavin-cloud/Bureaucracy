@@ -365,6 +365,24 @@ class GateEntryTests(unittest.TestCase):
         hidden_both = copy.deepcopy(both)
         rule_of(hidden_both)["tripped"] = False; hidden_both["budget"]["held"] = False
         self.assertEqual(len(self.violations([hidden_both], "fiscal year")), 1)
+        # a statement that states the year BEFORE the one its date falls in (the likelier contradiction: a summary not rolled over),
+        # inside one fiscal year, so the rollover branch is not the one that refuses it
+        older_stated = entry_for("2026-10-31", "2026-11-30", before_stated="2027", after_stated="2026")
+        self.assertTrue(rule_of(older_stated)["tripped"])
+        self.assertEqual(self.violations([older_stated], "fiscal year"), [])
+        hidden_older = copy.deepcopy(older_stated)
+        rule_of(hidden_older)["tripped"] = False; hidden_older["budget"]["held"] = False
+        found = self.violations([hidden_older], "fiscal year")
+        self.assertEqual(len(found), 1); self.assertIn("contradicts", found[0])
+        # the same when the build before it has no readable record date: there is no rollover to see, and the contradiction stands
+        no_before = entry_for("soon", "2026-10-31", after_stated="2026")
+        self.assertTrue(rule_of(no_before)["tripped"])
+        hidden_no_before = copy.deepcopy(no_before)
+        rule_of(hidden_no_before)["tripped"] = False
+        # an unreadable previous date trips the lost-anchor rule too, so the entry stays held for that one: only the yearly rule is hidden
+        hidden_no_before["budget"]["held"] = any(r["tripped"] for r in hidden_no_before["budget"]["rules"])
+        found = self.violations([hidden_no_before], "fiscal year")
+        self.assertEqual(len(found), 1); self.assertIn("contradicts", found[0])
         # a stated year that agrees with the date is no contradiction and needs no trip
         agreeing = entry_for("2026-10-31", "2026-11-30", before_stated="2027", after_stated="2027")
         self.assertFalse(rule_of(agreeing)["tripped"])
@@ -376,7 +394,13 @@ class GateEntryTests(unittest.TestCase):
         for side, key, value, needle in (("after", "fiscalYear", 2026, "records fiscalYear"), ("before", "fiscalYear", 2027, "records fiscalYear"),
                                          ("after", "fiscalYear", "2027", "records fiscalYear"), ("after", "fiscalYear", None, "records fiscalYear"),
                                          ("after", "statedFiscalYear", "2027", "is not an integer"), ("after", "statedFiscalYear", True, "is not an integer"),
-                                         ("after", "statedFiscalYear", 2027.0, "is not an integer"), ("after", "statedFiscalYear", [2027], "is not an integer")):
+                                         ("after", "statedFiscalYear", 2027.0, "is not an integer"), ("after", "statedFiscalYear", [2027], "is not an integer"),
+                                         # 2027.0 == 2027 in Python: an equality check alone lets the float through, on either side
+                                         ("after", "fiscalYear", 2027.0, "records fiscalYear"), ("before", "fiscalYear", 2026.0, "records fiscalYear"),
+                                         ("after", "fiscalYear", True, "records fiscalYear"), ("before", "fiscalYear", False, "records fiscalYear"),
+                                         # the before side's stated year is the previous build's, written by the same code
+                                         ("before", "statedFiscalYear", "garbage", "is not an integer"), ("before", "statedFiscalYear", 2026.0, "is not an integer"),
+                                         ("before", "statedFiscalYear", True, "is not an integer")):
             edited = copy.deepcopy(honest)
             edited["anchor"][side][key] = value
             self.assertTrue(self.violations([edited], needle), (side, key, value))
@@ -540,6 +564,15 @@ class DesignedHoldTests(unittest.TestCase):
         self.assertFalse(uc.designed_hold(True, self.FY, self.HELD, {}))
         self.assertFalse(uc.designed_hold(True, self.FY, self.HELD, {"anchor": "x"}))
 
+    def test_a_previous_build_with_no_readable_record_date_is_never_a_designed_rollover_and_never_raises(self):
+        # `before is None` is guarded: comparing a date with None would raise at the very end of a run, after everything was built
+        for before in ("soon", "", None):
+            entry = entry_for(before, "2026-10-31", after_stated="2027")
+            self.assertFalse(uc.designed_hold(True, self.FY, self.HELD, entry), repr(before))
+        # and a statement dated the very day of the one before it is not a later year
+        same = entry_for("2026-10-31", "2026-10-31", after_stated="2027")
+        self.assertFalse(uc.designed_hold(True, self.FY, self.HELD, same))
+
     def test_a_contradicted_anchor_is_not_a_designed_rollover(self):
         contradicted = entry_for("2026-09-30", "2026-09-30", after_stated="2027")
         self.assertEqual([r["rule"] for r in contradicted["budget"]["rules"] if r["tripped"]], self.FY)
@@ -573,7 +606,7 @@ class DesignedHoldTests(unittest.TestCase):
         for stated in (None, "", "FY2027", "27"):
             self.assertTrue(uc.designed_hold(True, self.FY, self.HELD, entry_for("2026-09-30", "2026-10-31", after_stated=stated)), repr(stated))
         # an entry edited so that its stated year is anything but the date's own integer is not excused either
-        for odd in ("2027", 2027.0, True, [2027], 2026):
+        for odd in ("2027", 2027.0, True, [2027], 2026, 2028, 2100):
             edited = entry_for("2026-09-30", "2026-10-31", after_stated="2027")
             edited["anchor"]["after"]["statedFiscalYear"] = odd
             self.assertFalse(uc.designed_hold(True, self.FY, self.HELD, edited), repr(odd))

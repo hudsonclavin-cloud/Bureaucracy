@@ -11429,12 +11429,15 @@ def change_fiscal_year_rule_violations(index, entry, rules):
     tripped = next((bool(r.get("tripped")) for r in rules if isinstance(r, dict) and r.get("rule") == CHANGE_BUDGET_FISCAL_YEAR_RULE), False)
     out = []
     for side, record in (("before", before), ("after", after)):
-        if "fiscalYear" in record and record["fiscalYear"] != change_fiscal_year(record.get("recordDate")):
+        # An integer exactly: 2027.0 equals 2027 and is not what the build writes, and a bool is an int to Python.
+        if "fiscalYear" in record and (record["fiscalYear"] != change_fiscal_year(record.get("recordDate"))
+                                        or (record["fiscalYear"] is not None and type(record["fiscalYear"]) is not int)):
             out.append("change history entry {}: anchor.{} records fiscalYear {!r}, but its record date {!r} falls in fiscal year {!r}".format(
                 index, side, record["fiscalYear"], record.get("recordDate"), change_fiscal_year(record.get("recordDate"))))
-    if stated is not None and not stated_is_a_year:
-        out.append("change history entry {}: anchor.after.statedFiscalYear {!r} is not an integer or null, so the stated year was not read as the build reads it".format(
-            index, stated))
+        side_stated = record.get("statedFiscalYear")
+        if side_stated is not None and type(side_stated) is not int:
+            out.append("change history entry {}: anchor.{}.statedFiscalYear {!r} is not an integer or null, so the stated year was not read as the build reads it".format(
+                index, side, side_stated))
     if rollover and not tripped:
         out.append("change history entry {}: its anchors move from fiscal year {} ({}) to fiscal year {} ({}) and {} did not trip".format(
             index, fy_before, before.get("recordDate"), fy_after, after.get("recordDate"), CHANGE_BUDGET_FISCAL_YEAR_RULE))

@@ -5,7 +5,7 @@ the fixtures' own fetch records and `output/graph.json`, as of the build date be
 Do not edit by hand; regenerate it. `tests/test_source_registry.py` re-renders it and pins
 the module and the gate equal.
 
-`docs/DEFINITION_OF_DONE.md` criterion 6. As of **2026-12-06**: 21 current, 4 newer edition expected, 1 overdue, 2 closed record.
+`docs/DEFINITION_OF_DONE.md` criterion 6. As of **2026-12-07**: 21 current, 4 newer edition expected, 1 overdue, 2 closed record.
 
 Cadences are the reviewer's statements of each publisher's cycle, with a basis beside each; none was read from a publisher's own schedule, and every lag and margin is to be tuned on the first update cycles.
 

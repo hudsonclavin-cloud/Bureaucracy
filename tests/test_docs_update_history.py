@@ -138,6 +138,9 @@ class TheStreakTheTextsDescribeTests(unittest.TestCase):
         # a record that is not on main is not in the file the next run reads: nothing counts, nothing breaks
         self.assertEqual(uc.clean_streak([]), 0)
         self.assertEqual(uc.clean_streak([dec, jan, feb]), 2)
+        # January's branch not merged: February reads the file [nov, dec], a streak of 1, and its verdict says "2 of 3"
+        self.assertEqual(uc.clean_streak([nov, dec]) + 1, 2)
+        self.assertEqual(uc.clean_streak([nov, dec, jan]) + 1, 3, "with January merged, February is the third")
 
     def test_the_budget_compares_a_build_with_the_committed_graph_so_an_unmerged_december_leaves_january_a_rollover(self):
         def tiny(record_date):
@@ -166,6 +169,11 @@ class TheStreakTheTextsDescribeTests(unittest.TestCase):
         self.assertIn("2027-02-16", when)
         self.assertIn("**January needs December's branch merged.**", when)
         self.assertIn("2027-01-16 would be the third only if December were a clean cycle", when)
+        # February's date needs January's branch merged as well, and the verdict the text quotes is the code's own
+        self.assertIn("January's branch has to be on `main` before February's firing", when)
+        self.assertIn("its verdict reads \"CLEAN, held by mode: 3 of 3 clean scheduled held cycles once this one is recorded\"", when)
+        code = (ROOT / "scripts" / "update_cycle.py").read_text(encoding="utf-8")
+        self.assertIn('f"CLEAN, held by mode: {streak + 1} of {CLEAN_CYCLES_BEFORE_PUBLISH} clean scheduled held cycles once this one is recorded"', code)
         self.assertIn("If GitHub is late or skips the 16th again", when)
         self.assertNotIn("drops the 16th again", when)
         self.assertNotIn("if December's is held the count stays at one", when)
@@ -209,16 +217,38 @@ class WhereTheOldDesignIsStillDescribedTests(unittest.TestCase):
                        "2027-02-16", "MARINE MINERALS ADMINISTRATION", "75 open pay leads"):
             self.assertIn(needle, owner)
 
-    def test_what_github_does_with_a_notification_is_stated_as_documented_and_not_observed(self):
+    def test_what_github_does_with_a_notification_is_stated_as_read_from_its_pages_and_not_observed(self):
         pay_leads = re.sub(r"[#\s]+", " ", (ROOT / ".github" / "workflows" / "pay_leads.yml").read_text(encoding="utf-8"))
-        self.assertIn("By GitHub's documented behaviour (not observed here)", pay_leads)
+        self.assertIn("By our reading of GitHub's notification pages (not observed here)", pay_leads)
         self.assertNotIn("(which notifies the owner)", pay_leads)
         claude = re.sub(r"\s+", " ", (ROOT / "CLAUDE.md").read_text(encoding="utf-8"))
-        self.assertIn("by GitHub's documented behaviour, not observed here, a new issue notifies and an edited body does not", claude)
+        self.assertIn("by our reading of GitHub's notification pages, not observed here, a new issue notifies and an edited body does not", claude)
         self.assertNotIn("so the issue is the mail", claude)
         curation = re.sub(r"\s+", " ", (ROOT / "CURATION.md").read_text(encoding="utf-8"))
-        self.assertIn("by GitHub's documented behaviour, not observed here, a new issue is what puts it in a person's mail", curation)
-        self.assertIn("by GitHub's documented behaviour (not observed here), editing a body notifies nobody", curation)
+        self.assertIn("by our reading of GitHub's notification pages, not observed here, a new issue is what puts it in a person's mail", curation)
+        self.assertIn("by our reading of GitHub's notification pages (not observed here: the pages list a new issue, a comment, an assignment and an @mention and say nothing of an edit), editing a body notifies nobody", curation)
+
+
+class UnitsFwdFilesUnderAnotherNameTests(unittest.TestCase):
+    """CURATION.md 35.3 states six figures about three units; they are read off the committed fixtures, not remembered."""
+
+    def test_the_figures_the_text_cites_are_the_committed_files(self):
+        fwd = json.loads((ROOT / "tests" / "fixtures" / "opm" / "fwd" / "fwd_employment_agency_subelement_2026-08.json").read_text(encoding="utf-8"))
+        rows = {r["subelement_code"]: r for r in fwd["rows"]}
+        self.assertEqual((rows["IN26"]["subelement_name"], rows["IN26"]["records"]), ("MARINE MINERALS ADMINISTRATION", 527))
+        self.assertEqual((rows["DD81"]["subelement_name"], rows["DD81"]["records"]), ("WARFIGHTING ACQUISITION UNIVERSITY", 547))
+        self.assertNotIn("IN27", rows, "FWD prints nothing under BOEM's code")
+        from data_pipeline.verification import headcounts
+        table = headcounts.load_fedscope_agency_subagency(ROOT / "tests" / "fixtures" / "opm" / "fedscope" / "fedscope_employment_summary_2025-03.zip")
+        march = {r["subagency_code"]: r for r in table["2025-03"]}
+        self.assertEqual((march["IN26"]["subagency_name"], march["IN26"]["employees"]), ("BUREAU OF SAFETY AND ENVIRONMENTAL ENFORCEMENT", 876))
+        self.assertEqual((march["DD81"]["subagency_name"], march["DD81"]["employees"]), ("DEFENSE ACQUISITION UNIVERSITY", 657))
+        self.assertEqual((march["IN27"]["subagency_name"], march["IN27"]["employees"]), ("BUREAU OF OCEAN ENERGY MANAGEMENT", 623))
+        section = re.sub(r"\s+", " ", (ROOT / "CURATION.md").read_text(encoding="utf-8"))
+        for needle in ('code `IN26` as "MARINE MINERALS ADMINISTRATION" (527 records)', '`DD81` as "WARFIGHTING ACQUISITION UNIVERSITY" (547)',
+                       "prints no row under `IN27`", "Safety and Environmental Enforcement (876)", "the Defense Acquisition University (657)",
+                       "Bureau of Ocean Energy Management (623)"):
+            self.assertIn(needle, section)
 
 
 class RegistryNumbersTheProseCitesTests(unittest.TestCase):

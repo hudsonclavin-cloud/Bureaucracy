@@ -1,6 +1,8 @@
 # One update cycle a month, in HOLD mode: fetch what the source registry says is
-# due, rebuild, run every check and the change budget, and open a pull request
-# with the result for a person to approve. Nothing here pushes to main.
+# due, rebuild, run every check and the change budget, and push the result to a
+# branch for a person to approve: a pull request where the repository lets Actions
+# open one, and where it does not, one issue that carries the compare link.
+# Nothing here pushes to main.
 #
 # docs/DEFINITION_OF_DONE.md criterion 5: the job runs in hold-everything mode
 # for its first three cycles and a person approves each publish; after three
@@ -30,7 +32,7 @@
 #     the push, or the repository refuses pull requests from Actions and the issue
 #     could not be created). The cycle is NOT run again; the pull request is
 #     retried and, if the repository refuses it, ONE issue labelled update-cycle
-#     is kept open, which, by GitHub's documented behaviour (not observed here), is
+#     is kept open, which, by our reading of GitHub's notification pages (not observed here), is
 #     what puts it in a person's mail: a green job and a warning in its summary
 #     reach nobody (the 2026-11-16 firing pushed its branch, could not open the
 #     pull request, said so only there, and no pull request was ever opened for it).

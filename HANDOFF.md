@@ -32,11 +32,11 @@
 >    workflow's own token does not trigger `tests.yml`, so it would carry no `tests` check; the cycle's report records the
 >    suite, gate and smoke results it ran itself.
 > 3. *The first statement of fiscal year 2027.* The December cycle is expected to be held for a person (a designed hold).
->    Merging its branch is the approval, and it is what makes the site's headline costs one month of the new year unless
->    the alternative is built first (§36.3): keep the last COMPLETED fiscal year as the headline with the new year beside
+>    Merging its branch is the approval, and it is what makes the site's headline costs the new year's first months (one
+>    if the cycle takes October's statement, two if November's) unless the alternative is built first (§36.3): keep the last COMPLETED fiscal year as the headline with the new year beside
 >    it. That choice is open. The branch must be merged before the January firing, or January meets the same rollover
->    against `main`'s old graph and is a designed hold as well; with that merged the third clean scheduled cycle is
->    expected on 2027-02-16 (§36.4).
+>    against `main`'s old graph and is a designed hold as well; with that merged, and January's branch merged before the
+>    February firing too, the third clean scheduled cycle is expected on 2027-02-16 (§36.4).
 > 4. *Units FWD files under another name* (CURATION.md §35.3): FWD's August 2026 table lists the codes of BSEE and the
 >    Defense Acquisition University as "MARINE MINERALS ADMINISTRATION" and "WARFIGHTING ACQUISITION UNIVERSITY" and prints
 >    nothing under BOEM's; the graph keeps their March 2025 FedScope counts under the old names and no review-queue entry

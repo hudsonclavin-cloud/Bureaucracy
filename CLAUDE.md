@@ -6236,8 +6236,10 @@ fiscal year changes what every measured cost means (the figures are fiscal-year-
 measured cost to 7.9%. `anchor_fiscal_year_changes` is the seventh budget rule and HOLDS such a build for a person
 (October to December belong to the next fiscal year; two statements in one year never trip it; the gate accepts a
 six-rule entry recorded before 2026-12-01). A scheduled cycle held by that rule alone is recorded `designedHold` and
-neither counts toward nor breaks the clean streak; it is `designedHold` only when the entry for THIS build says so and
-its anchors really cross into a later fiscal year (`update_cycle.designed_hold`). The scheduled run of 2026-11-16 itself
+neither counts toward nor breaks the clean streak; it is `designedHold` only when the entry for THIS build says so, its anchors really cross into a later fiscal year and the
+summary's stated fiscal year, where it states one, is the record date's own (`update_cycle.designed_hold`); the gate refuses an
+entry whose stated year contradicts its record date with the rule recorded as passing, an anchor whose recorded fiscal year is
+not its date's, a history that is not newest first, and a latest entry whose fiscal years are not the graph's. The scheduled run of 2026-11-16 itself
 did run, ten hours late
 (GitHub created the event at 19:36Z for a 09:17Z cron; run 43941153197): it finished clean (its `update_cycles.json` record
 says `clean` true and `held` false; the verdict sentence is in `output/update_cycle_report.json` and the branch's commit
@@ -6247,14 +6249,15 @@ forbids Actions to open them, so its record sat on that branch alone. Merge `48b
 tree; on 2026-12-06 GitHub's `main` did not have it (`gh api` on `data/audit/update_cycles.json` at `main`: three records,
 none from the schedule). A scheduled cycle counts only once its record is merged into `main`, because the streak is read
 from the checkout's `update_cycles.json`. The change budget also compares each build with the graph committed at `main`, so
-the held cycle of the first month of a fiscal year has to be merged before the next firing, or that firing meets the same
-rollover and is a designed hold too (`CURATION.md` §36.4: with December held by design and merged, the third clean
-scheduled cycle is expected on 2027-02-16). The workflow
+the held cycle that moves the anchor into a new fiscal year has to be merged before the next firing, or that firing meets the
+same rollover and is a designed hold too (`CURATION.md` §36.4: with December held by design and merged, and January's merged
+before February's firing, the third clean scheduled cycle is expected on 2027-02-16). The workflow
 fires on the 16th to 18th, so a skipped or late event is retried; only one scheduled cycle per calendar month runs.
-`scripts/update_cycle_guard.sh decide` skips a firing only when the month's branch `update/scheduled-YYYY-MM` is on the
-remote AND a pull request (any state) or an open `update-cycle` issue names it; a branch with neither is announced, not
-re-run, and where the repository forbids Actions to open pull requests `announce` keeps one issue open (the job itself
-stays green, so the issue is what is meant to reach a person: by GitHub's documented behaviour, not observed here, a new
+`scripts/update_cycle_guard.sh decide` skips a scheduled firing when a pull request of this repository (any state, its branch
+deleted or not) has the month's branch `update/scheduled-YYYY-MM` as its head, or when that branch is on the remote and an open
+`update-cycle` issue names it; a branch with neither is announced, not re-run, and a person who wants a month run again after
+closing its pull request starts a dispatch, whose record does not count toward the three scheduled cycles; and where the repository forbids Actions to open pull requests `announce` keeps one issue open (the job itself
+stays green, so the issue is what is meant to reach a person: by our reading of GitHub's notification pages, not observed here, a new
 issue notifies and an edited body does not; `issues: write`), and a cycle that crashed pushes nothing and fails the run
 (`CURATION.md` §36.2; run against a local origin and a stub `gh` by `tests/test_update_cycle.py`, never against GitHub).
 The script's own month guard reads `main`'s record, so it cannot see a record on an unmerged branch. The statement's

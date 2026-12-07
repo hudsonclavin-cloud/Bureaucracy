@@ -360,7 +360,7 @@ not open a pull request, so its record sat on that branch alone. Merge `48b72ff`
 carries it into the pull request 15 tree; GitHub's `main` did not have it on
 2026-12-06 (three records, none from the schedule). **1 of 3 is recorded; it counts
 for the streak on `main` once that tree is merged there.** The cycle of 2026-12-16 is
-expected to be a designed hold (the first statement of fiscal year 2027), which
+expected to be a designed hold (a statement of fiscal year 2027, the first the graph would take), which
 neither counts nor breaks the run, so the third clean scheduled cycle is expected on
 2027-02-16 (CURATION.md §36.4). (Earlier
 versions of this paragraph said the event never fired; CURATION.md §36.1.) The reading of "three consecutive monthly cycles" used is the

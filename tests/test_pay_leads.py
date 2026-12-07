@@ -200,6 +200,12 @@ class DecisionTests(unittest.TestCase):
         assistant reviewed them."""
         committed = fpl.load_decisions()
         self.assertTrue(committed, "the committed decisions are what this test reads")
+        # the mark is the one thing that says whose closure it is, so it is pinned here as a literal and not read from the code it guards
+        self.assertEqual(fpl.ASSISTANT_REVIEW_MARK, "Reviewed by the assistant")
+        for row in committed.values():
+            basis = str(row.get("basis") or "")
+            if "assistant" in basis.lower():
+                self.assertTrue(basis.startswith("Reviewed by the assistant"), f"{row['nodeId']} says the assistant decided it and would be counted as the owner's")
         mine = assistant_rows(committed.values())
         self.assertEqual(len(mine), ASSISTANT_ROWS, "the assistant-reviewed rows are the 34 of 2026-12-01; an owner's row is not one")
         self.assertEqual(assistant_rows_without_the_disclaimer(committed.values()), [])

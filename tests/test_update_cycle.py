@@ -879,7 +879,8 @@ class _World:
                if not k.startswith("GITHUB_") and k.upper() not in ("PATH", "BRANCH", "BODY_FILE", "CYCLE_EXIT", "UPDATE_CYCLE_MONTH", "GH_TOKEN", "GH_REPO")}
         env.update({"PATH": str(self.bin) + os.pathsep + os.environ.get("PATH", ""), "STUB_GH_STATE": _posix(self.state),
                     "GITHUB_REPOSITORY": "example/repo", "GITHUB_STEP_SUMMARY": _posix(self.summary), "GIT_TERMINAL_PROMPT": "0", "PYTHONUTF8": "1",
-                    "TMPDIR": _posix(self.root)})
+                    # git's own refusals are read below; a localised git would print them in another language
+                    "LC_ALL": "C", "LANG": "C", "LANGUAGE": "C", "TMPDIR": _posix(self.root)})
         env.update(literals)
         env.update({"GH_TOKEN": "not-a-token", "BRANCH": branch, "CYCLE_EXIT": cycle_exit})
         # A `run:` with no `shell:` is run by the runner as `/usr/bin/bash -e {0}` (the log of run 43941153197 prints
@@ -1033,7 +1034,7 @@ class MonthGuardDecisionTests(_GuardCase):
         self.assertIn("<!-- update-cycle-branch: " + BRANCH + " -->", issue_query)
 
     def test_a_firing_that_is_not_the_schedules_always_runs_with_a_branch_of_its_own(self):
-        """A person's dispatch is not the month's scheduled cycle: it neither waits for nor blocks one."""
+        """A person's dispatch is not the month's scheduled cycle: it takes no part in the month's decision and is not recorded as one."""
         self.world.push_branch()
         self.world.add_pull_request(7)
         done = self.world.decide(event="workflow_dispatch")
@@ -1242,7 +1243,7 @@ class AnnouncementTests(_GuardCase):
         self.assertEqual(len(self.world.issues()), 1, "one open issue for the branch, never one per firing")
         self.assertEqual(len(self.world.calls_of("issue create")), 1)
         self.assertEqual(len(self.world.calls_of("issue edit")), 2)
-        self.assertEqual(self.world.issues()["100"]["comments"].count("Refreshed"), 2, "each refresh adds a comment (an edit alone is not announced to anybody, by GitHub's documented behaviour)")
+        self.assertEqual(self.world.issues()["100"]["comments"].count("Refreshed"), 2, "each refresh adds a comment (an edit alone is not announced to anybody, by our reading of GitHub's notification pages)")
 
     def test_what_announce_creates_is_what_the_guard_looks_for(self):
         """The marker the issue is written with and the marker the next firing searches for are one string."""
@@ -1596,18 +1597,25 @@ def _step_env(step: str) -> dict[str, str]:
 
 
 def _trigger_keys(text: str) -> list[str]:
-    """The keys directly under the workflow's top-level `on:` (no YAML library needed)."""
+    """The keys directly under the workflow's top-level `on:` (no YAML library needed, so it runs where PyYAML is not installed).
+    A key may be quoted ("pull_request_target": is as legal as the bare word) and the block indented by any width; the form with
+    its triggers inline (`on: [push]`, `on: push`, `on: {push: {}}`) is not read at all, which fails the step that asks."""
     lines = text.splitlines()
-    start = next(i for i, line in enumerate(lines) if re.match(r"^on:\s*$", line))
+    start = next(i for i, line in enumerate(lines) if re.match(r"""^["']?on["']?:\s*$""", line))
     keys = []
+    indent = None
     for line in lines[start + 1:]:
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         if not line.startswith(" "):
             break
-        found = re.match(r"^  ([A-Za-z_][A-Za-z0-9_]*):", line)
+        if indent is None:
+            indent = len(line) - len(line.lstrip(" "))
+        if len(line) - len(line.lstrip(" ")) != indent:
+            continue
+        found = re.match(r"""^\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z_][A-Za-z0-9_-]*))\s*:""", line)
         if found:
-            keys.append(found.group(1))
+            keys.append(next(g for g in found.groups() if g))
     return keys
 
 
@@ -1742,6 +1750,16 @@ class WorkflowGuardStructureTests(unittest.TestCase):
                          ["pull_request_target", "schedule", "workflow_dispatch"])
         self.assertEqual(_trigger_keys("name: x\n\non:\n  # a comment\n  schedule:\n    - cron: \"1 2 3 * *\"\n  push:\n    branches: [main]\n\njobs:\n  a:\n    runs-on: x\n"),
                          ["schedule", "push"])
+        # a quoted key and a four-space block are as legal as the bare word at two spaces, and are read the same
+        self.assertEqual(sorted(_trigger_keys(self.text.replace("on:\n  schedule:", "on:\n  \"pull_request_target\":\n  schedule:", 1))),
+                         ["pull_request_target", "schedule", "workflow_dispatch"])
+        self.assertEqual(_trigger_keys("on:\n    'push':\n        branches: [main]\n    schedule:\n        - cron: \"1 2 3 * *\"\njobs:\n  a: {}\n"),
+                         ["push", "schedule"])
+        self.assertEqual(_trigger_keys('"on":\n  workflow_dispatch:\n'), ["workflow_dispatch"])
+        # the inline forms are not read: the reader raises instead of returning a list that looks complete
+        for inline in ("on: [push]\njobs:\n  a: {}\n", "on: push\njobs:\n  a: {}\n", "on: {push: {}}\njobs:\n  a: {}\n"):
+            with self.assertRaises(StopIteration, msg=inline):
+                _trigger_keys(inline)
 
     def test_every_path_the_push_step_stages_is_a_directory_or_a_tracked_file(self):
         """One path that exists nowhere makes git refuse the whole add. The line is no longer allowed to swallow that
@@ -1752,6 +1770,8 @@ class WorkflowGuardStructureTests(unittest.TestCase):
         self.assertNotIn("||", line, "and not turned into success")
         tokens = line.split()[3:]
         self.assertGreaterEqual(len(tokens), 13)
+        if not (shutil.which("git") and (PROJECT_ROOT / ".git").exists()):
+            _missing_tool("needs git and a checkout of the repository to list the tracked files", _running_in_ci())
         tracked = set(subprocess.run(["git", "-C", str(PROJECT_ROOT), "ls-files"], check=True, capture_output=True, text=True,
                                      encoding="utf-8").stdout.splitlines())
         self.assertEqual(_paths_git_would_refuse(tokens, tracked, PROJECT_ROOT), [])

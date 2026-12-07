@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-06T22:31:38.697595+00:00",
+  "timestamp": "2026-12-07T00:33:26.695881+00:00",
   "mode": "offline_regeneration",
   "note": "Rebuilt from the curated base graph and the Treasury anchor already published; no crawler ran. See scripts/regenerate_published_graph.py.",
   "nodes_before": 5498,
@@ -818,7 +818,7 @@
         "closed_record": 2,
         "copy_date_unknown": 0
       },
-      "asOf": "2026-12-06"
+      "asOf": "2026-12-07"
     },
     "budget_reconciliation": {
       "nodes_seen": 5527,
