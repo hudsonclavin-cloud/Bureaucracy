@@ -213,15 +213,19 @@ def main(argv: list[str] | None = None) -> int:
     # The same build recorded twice is not stacked, and the FIRST record stands:
     # it was taken against the baseline that did not yet contain the build, while
     # a second one, taken after the build was committed, compares the graph with
-    # itself and says "nothing changed" (re-recording the first scheduled run's
-    # graph would have replaced the September statement's entry with exactly
-    # that). --replace is for a build whose entry was recorded in error.
+    # itself and says "nothing changed" (re-recording the graph of the first live
+    # cycle, 2026-10-22, run by hand, would have replaced the September
+    # statement's entry with exactly that). --replace is for a build whose entry
+    # was recorded in error.
     already = [h for h in history if h.get("builtAt") == entry["builtAt"]]
     if already and not args.replace:
         print(f"an entry for the build of {entry['builtAt']} is already recorded; kept (use --replace to replace it)")
         return EXIT_HELD if entry["budget"]["held"] else 0
+    # a replacement takes the place of the entry it replaces: inserted at the top, an older build's entry would become the
+    # "latest" one the gate checks against the graph and the update job attributes its verdict to
+    position = next((i for i, h in enumerate(history) if h.get("builtAt") == entry["builtAt"]), 0)
     history = [h for h in history if h.get("builtAt") != entry["builtAt"]]
-    history.insert(0, entry)
+    history.insert(position, entry)
     history = [h if i < FULL_ENTRIES or h.get("trimmed") else trim(h) for i, h in enumerate(history)]
     args.history.parent.mkdir(parents=True, exist_ok=True)
     args.history.write_bytes((json.dumps(history, indent=1, ensure_ascii=False) + "\n").encode("utf-8"))

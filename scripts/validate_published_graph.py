@@ -2367,7 +2367,14 @@ US_CODE_STATED_RATE_SENTENCE = (
     "an expense allowance of $50,000 to assist in defraying expenses relating to or resulting from the "
     "discharge of his official duties."
 )
-US_CODE_STATED_RATE_YEAR = "2026"
+#: There is no year to mirror for this source. The section prints no year, and
+#: the record's `year` is the year it was READ in (us_code_stated_pay.py: the
+#: figure has stood since the 1999 amendment and the record claims no year of
+#: its own), so the check is that the block's year is the year of its own
+#: `readOn` (see `statutory_pay_violations`). A constant "2026" here would hold
+#: the build of any cycle run in 2027: simulated with the clock at 2027-01-16,
+#: the derive step read the section as of that date and the gate refused the
+#: block's year and effective date (found 2026-12-06).
 US_CODE_STATED_RATE_ROWS = {
     "exec-president": ("The President of the United States", "The President", "the president", "3 U.S.C. 102", 400_000.0),
 }
@@ -2406,7 +2413,7 @@ STATUTORY_PAY_SOURCES = {
     },
     "us_code_stated_rate": {
         "url": US_CODE_STATED_RATE_URL,
-        "year": US_CODE_STATED_RATE_YEAR,
+        "year": None,  # the year the section was read in: the block's own readOn, checked below
         "tiers": {tier: amount for (_n, _o, tier, _c, amount) in US_CODE_STATED_RATE_ROWS.values()},
         "footnotes": None,  # the record quotes the section's own sentence; checked below
         "id_prefix": "exec-",
@@ -7378,10 +7385,26 @@ def statutory_pay_violations(node, pay, today, label, tree_parents=None, type_by
     if not node_id.startswith(tuple(prefixes)):
         say("prices from {!r}, which names no post outside the {!r} branch".format(source, mirror["id_prefix"]))
 
-    if str(pay.get("year") or "") != mirror["year"]:
-        say("prices year {!r}, not {!r}".format(pay.get("year"), mirror["year"]))
-    if str(pay.get("effective") or "") != "{}-01-01".format(mirror["year"]):
-        say("dates the rate {!r}, not {!r}".format(pay.get("effective"), "{}-01-01".format(mirror["year"])))
+    expected_year = mirror["year"]
+    if expected_year is None:
+        # A source whose record takes the year it was READ in (the Code section prints
+        # none): the year is the year of the block's own readOn, which must be a past date.
+        read_on = str(pay.get("readOn") or "")
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", read_on) and read_on <= today:
+            expected_year = read_on[:4]
+            # ... and not before the section was retrieved: the block's own checkedAt is the retrieval, and a reading cannot
+            # precede it, so a block cannot claim an earlier year than the one it was retrieved in (that retrieval date is
+            # the block's own claim; it is checked above for being a past date, and not tied to the fixture's fetch record)
+            retrieved = str(pay.get("checkedAt") or "")[:10]
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", retrieved) and read_on < retrieved:
+                say("claims to have read the section on {} but its own checkedAt puts the retrieval on {}".format(read_on, retrieved))
+        else:
+            say("claims a rate for the year it was read in without a past readOn date ({!r})".format(read_on))
+    if expected_year is not None:
+        if str(pay.get("year") or "") != expected_year:
+            say("prices year {!r}, not {!r}".format(pay.get("year"), expected_year))
+        if str(pay.get("effective") or "") != "{}-01-01".format(expected_year):
+            say("dates the rate {!r}, not {!r}".format(pay.get("effective"), "{}-01-01".format(expected_year)))
 
     tier = str(pay.get("seatTier") or "")
     member_seat = str(pay.get("method") or "") == US_CODE_MEMBER_SEAT_METHOD or isinstance(pay.get("memberSeat"), dict)
@@ -10491,8 +10514,10 @@ def fedscope_payroll_rows(zip_path=None):
     return rows, digest
 
 
-def fedscope_payroll_violations(node, block, rows, digest, label):
-    """Everything a `payrollOfficial` block may claim, re-derived from the zip."""
+def fedscope_payroll_violations(node, block, rows, digest, label, names=None):
+    """Everything a `payrollOfficial` block may claim, re-derived from the zip. `names` (the table's rows with the
+    agency and sub-element names it prints, by period) ties the block to the node it sits on: its rows must be one
+    agency's counted rows or one sub-element, and the node's name must be that unit's."""
     out = []
     who = label(node)
     if not isinstance(block, dict):
@@ -10512,12 +10537,29 @@ def fedscope_payroll_violations(node, block, rows, digest, label):
         out.append("{} payroll cites a digest the committed file does not have".format(who))
     if not str(block.get("url") or "").startswith("https://www.opm.gov/"):
         out.append("{} payroll does not cite OPM".format(who))
-    src = node.get("employeesOfficialSource") if isinstance(node.get("employeesOfficialSource"), dict) else {}
-    if src.get("period") != period:
-        out.append("{} payroll stands beside no headcount for its period".format(who))
+    if not isinstance(node.get("employeesOfficial"), int) or isinstance(node.get("employeesOfficial"), bool):
+        out.append("{} payroll stands beside no official headcount".format(who))
     components = block.get("rows") if isinstance(block.get("rows"), list) else []
     if not components:
         out.append("{} payroll lists no rows".format(who))
+    if names is not None:
+        table = names.get(period) or {}
+        by_sub = {k[1]: (k[0], v[0], v[1]) for k, v in table.items()}
+        codes = [str(c[0]) for c in components if isinstance(c, list) and len(c) == 3]
+        known = [by_sub.get(c) for c in codes]
+        if not codes or any(k is None for k in known):
+            out.append("{} payroll names a unit the table does not carry".format(who))
+        elif len({k[0] for k in known}) != 1:
+            out.append("{} payroll rows span more than one agency".format(who))
+        else:
+            agency_name, counted, _total = headcount_counted_rows(table, known[0][0])
+            unit_keys = set(headcount_name_keys(agency_name))
+            if len(codes) == 1:
+                unit_keys |= headcount_name_keys(known[0][2])
+            if canonical_key(node.get("name")) not in unit_keys:
+                out.append("{} payroll was earned by rows that do not name this node ({})".format(who, agency_name))
+            if len(codes) > 1 and sorted(codes) != sorted(k[1] for k in counted):
+                out.append("{} payroll rows are not exactly the agency's counted rows".format(who))
     total = 0
     count = 0
     for item in components:
@@ -10531,8 +10573,8 @@ def fedscope_payroll_violations(node, block, rows, digest, label):
         count += int(item[1])
     if block.get("totalAnnualPay") != total:
         out.append("{} payroll total is not the sum of its rows' count x average".format(who))
-    if block.get("employees") != count or node.get("employeesOfficial") != count:
-        out.append("{} payroll headcount is not its rows' count or the node's OPM headcount".format(who))
+    if block.get("employees") != count:
+        out.append("{} payroll headcount is not its rows' count".format(who))
     if count and block.get("average") != round(total / count):
         out.append("{} payroll average is not total / count".format(who))
     if len(components) > 1:
@@ -10545,6 +10587,303 @@ def fedscope_payroll_violations(node, block, rows, digest, label):
         out.append("{} payroll equals the measured cost to the cent".format(who))
     return out
 
+
+# --- OPM headcounts, both sources (data_pipeline/verification/fwd.py and headcounts.py) -----------
+#: Mirrors of the modules' constants, pinned equal by tests/test_fwd_adoption.py.
+FWD_HEADCOUNT_SOURCE = "opm_fwd_employment"
+FEDSCOPE_HEADCOUNT_SOURCE = "opm_fedscope_employment"
+FWD_FIXTURE_DIR = PROJECT_ROOT / "tests" / "fixtures" / "opm" / "fwd"
+FWD_AGGREGATE_KIND = "opm_fwd_employment_aggregate"
+FWD_COUNT_DEFINITION = "The integer value 1, used for counting or aggregating values over the data set."
+FWD_COVERAGE = (
+    "Status data files include all active employees (in either a pay or non-pay status) for each "
+    "agency’s workforce as of the last day of each month."
+)
+FWD_COVERAGE_SOURCE = "OPM, Federal Workforce Data, Data Sources page, Status dataset"
+FWD_EXCLUSION_MARKERS = ("U.S. Postal Service", "Central Intelligence Agency", "Defense Intelligence Agency")
+#: node id -> the label the committed Data Sources page prints for an organisation outside the Executive Branch
+#: that the dataset includes (fwd.INCLUDED_OUTSIDE_EXECUTIVE).
+FWD_INCLUDED_OUTSIDE_EXECUTIVE = {
+    "leg-support-gpo": "Government Printing Office",
+    "leg-support-uscc": "U.S. – China Economic and Security Review Commission",
+    "jud-specialized-tax": "U.S. Tax Court",
+}
+FEDSCOPE_COVERAGE_SOURCE = "OPM, (Preliminary) March 2025 Employment Dataset data dictionary, Overview"
+FEDSCOPE_SUPPRESSED_CODE = "10_OR_LESS"
+HEADCOUNT_SOURCE_KEYS = (
+    "source", "listedName", "level", "agencyCode", "subagencyCode", "period", "coverage", "coverageSource", "url", "checkedAt",
+    "previous", "components", "outsideStatedCoverage", "listedAsIncludedOutsideExecutive", "subtreeRecordsExceedIt",
+    "wholeAgency", "agencyMatched",
+)
+HEADCOUNT_COMPONENT_KEYS = ("subagencyCode", "listedName", "employees")
+
+
+def headcount_name_keys(name):
+    """Mirror of headcounts.headcount_name_keys: the canonical keys a table's name answers to."""
+    key = canonical_key(name)
+    if not key:
+        return set()
+    keys = {key}
+    if key.startswith("department of the "):
+        keys.add("department of " + key[len("department of the "):])
+    elif key.startswith("department of "):
+        keys.add("department of the " + key[len("department of "):])
+    if key.startswith("nat "):
+        keys.add("national " + key[len("nat "):])
+    return {k for k in keys if k}
+
+
+def headcount_counted_rows(table, agency_code):
+    """Mirror of headcounts.agency_totals for one agency: the agency's name, the rows its headcount is the sum of
+    (every row but a self-named row that equals the sum of the others, which is the table's own total) and that
+    total row, if any. `table` maps (agency code, sub-element code) -> (agency name, sub-element name, count)."""
+    rows = {k: v for k, v in table.items() if k[0] == agency_code}
+    if not rows:
+        return None, {}, None
+    agency_name = next(iter(rows.values()))[0]
+    agency_keys = headcount_name_keys(agency_name)
+    total_key = None
+    if len(rows) > 1:
+        for key, (_a, sub_name, count) in rows.items():
+            if headcount_name_keys(sub_name) & agency_keys and count == sum(v[2] for k, v in rows.items() if k != key):
+                total_key = key
+                break
+    return agency_name, {k: v for k, v in rows.items() if k != total_key}, total_key
+
+
+def _headcount_fixture_checked(path):
+    import hashlib
+
+    data = path.read_bytes()
+    meta = json.loads(path.with_name(path.name + ".meta.json").read_text(encoding="utf-8"))
+    if meta.get("sha256") != hashlib.sha256(data).hexdigest():
+        raise ValueError("{} digest is not the fetch record's".format(path.name))
+    return data, meta
+
+
+def fwd_headcount_documents():
+    """The committed derived aggregate, the dictionary and the Data Sources page, re-read with the standard
+    library alone: every digest recomputed against its fetch record, the rows summing to the stream's record
+    count, the dictionary defining `count` as the integer 1, the page printing the coverage sentence, the
+    exclusion list and the labels of the included bodies. Raises ValueError on any difference."""
+    import html as html_module
+    import re
+    import zipfile
+
+    candidates = sorted(p for p in FWD_FIXTURE_DIR.glob("fwd_employment_agency_subelement_*.json") if not p.name.endswith(".meta.json"))
+    if not candidates:
+        raise ValueError("no committed FWD aggregate")
+    data, meta = _headcount_fixture_checked(candidates[-1])
+    payload = json.loads(data.decode("utf-8"))
+    if payload.get("kind") != FWD_AGGREGATE_KIND or payload.get("derived") is not True:
+        raise ValueError("the committed aggregate is not a derived FWD aggregate")
+    stream = payload.get("stream") or {}
+    rows = payload.get("rows") or []
+    if not rows or sum(int(r["records"]) for r in rows) != stream.get("records"):
+        raise ValueError("the aggregate's rows do not sum to the stream's record count")
+    dictionary_bytes, _ = _headcount_fixture_checked(FWD_FIXTURE_DIR / "fwd_data_dictionary.xlsx")
+    with zipfile.ZipFile(io.BytesIO(dictionary_bytes)) as archive:
+        shared = archive.read("xl/sharedStrings.xml").decode("utf-8")
+    if FWD_COUNT_DEFINITION not in [html_module.unescape(t) for t in re.findall(r"<t[^>]*>([^<]*)</t>", shared)]:
+        raise ValueError("the committed dictionary does not define count as the integer 1")
+    page_bytes, _ = _headcount_fixture_checked(FWD_FIXTURE_DIR / "fwd_data_sources.html")
+    page_html = page_bytes.decode("utf-8")
+    page = re.sub(r"\s+", " ", html_module.unescape(re.sub(r"<[^>]+>", " ", page_html)))
+    if re.sub(r"\s+", " ", FWD_COVERAGE) not in page:
+        raise ValueError("the committed Data Sources page does not print the coverage sentence")
+    for marker in FWD_EXCLUSION_MARKERS:
+        if marker not in page:
+            raise ValueError("the committed Data Sources page's exclusion list does not carry {}".format(marker))
+    start = page_html.find("Legislative branch")
+    end = page_html.find("EHRI datasets", start)
+    listed = [html_module.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", item))).strip()
+              for item in re.findall(r"<li[^>]*>(.*?)</li>", page_html[start:end], flags=re.S)] if start >= 0 and end > start else []
+    for node_id, wanted in FWD_INCLUDED_OUTSIDE_EXECUTIVE.items():
+        if wanted not in listed:
+            raise ValueError("the committed Data Sources page does not list {} (for {}) among the included bodies".format(wanted, node_id))
+    snapshot = str(stream.get("snapshot") or "")
+    if len(snapshot) != 6 or not snapshot.isdigit():
+        raise ValueError("the aggregate's snapshot is not YYYYMM")
+    period = "{}-{}".format(snapshot[:4], snapshot[4:])
+    table = {(str(r["agency_code"]), str(r["subelement_code"])): (str(r["agency_name"]), str(r["subelement_name"]), int(r["records"])) for r in rows}
+    return {
+        "source": FWD_HEADCOUNT_SOURCE, "periods": {period: table}, "rows": table, "stream": stream, "period": period,
+        "url": stream.get("url"), "fetched_at": meta.get("fetched_at"), "coverage": FWD_COVERAGE,
+        "coverage_source": FWD_COVERAGE_SOURCE, "included": dict(FWD_INCLUDED_OUTSIDE_EXECUTIVE), "previous_allowed": False,
+    }
+
+
+def fedscope_headcount_documents():
+    """The committed FedScope employment summary, read with the standard library alone (digest recomputed against
+    the fetch record): every period's rows with the names the table prints, the suppressed-count row set aside."""
+    import csv
+    import zipfile
+
+    data, meta = _headcount_fixture_checked(FEDSCOPE_PAYROLL_ZIP)
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        name = [n for n in archive.namelist() if n.split("/")[-1].startswith("Status Employment by Agency and SubAgency")][0]
+        text = archive.read(name).decode("utf-8-sig")
+    periods = {}
+    for row in csv.DictReader(io.StringIO(text), delimiter="\t"):
+        code = str(row.get("DATECODE") or "").strip()
+        agency = str(row.get("AGY") or "").strip()
+        if not code or agency == FEDSCOPE_SUPPRESSED_CODE:
+            continue
+        periods.setdefault("{}-{}".format(code[:4], code[4:]), {})[(agency, str(row.get("AGYSUB") or "").strip())] = (
+            str(row.get("AGYT") or "").strip(), str(row.get("AGYSUBT") or "").strip(), int(str(row["EMPCOUNT"]).replace(",", "")))
+    return {
+        "source": FEDSCOPE_HEADCOUNT_SOURCE, "periods": periods, "url": meta.get("final_url") or meta.get("url"),
+        "fetched_at": meta.get("fetched_at"), "coverage": FEDSCOPE_PAYROLL_COVERAGE, "coverage_source": FEDSCOPE_COVERAGE_SOURCE,
+        "included": {}, "previous_allowed": True,
+    }
+
+
+def headcount_table_violations(node, docs, label, ctx=None):
+    """Everything an `employeesOfficial` of one OPM table may claim, re-derived from that table and tied to the node it
+    sits on. `ctx` (read off the tree the gate walks) carries `parents` (id -> parent id), `executive_ids`, `carriers`
+    (how many nodes carry each table row) and `beneath` (the sum of the same source's counts under each node)."""
+    out = []
+    who = label(node)
+    node_id = str(node.get("id") or "")
+    src = node.get("employeesOfficialSource") if isinstance(node.get("employeesOfficialSource"), dict) else {}
+    employees = node.get("employeesOfficial")
+    extra = sorted(set(src) - set(HEADCOUNT_SOURCE_KEYS))
+    if extra:
+        out.append("{} headcount source carries keys the pipeline never writes: {}".format(who, extra))
+    if "position" in str(node.get("type") or "").casefold() or node.get("synthetic"):
+        out.append("{} is a post or a synthetic line and carries an OPM headcount".format(who))
+    if src.get("coverage") != docs["coverage"]:
+        out.append("{} headcount does not quote its table's coverage sentence".format(who))
+    if src.get("coverageSource") != docs["coverage_source"]:
+        out.append("{} headcount names another coverage source".format(who))
+    if src.get("url") != docs["url"]:
+        out.append("{} headcount cites a file that is not the committed table's".format(who))
+    if src.get("checkedAt") != docs["fetched_at"]:
+        out.append("{} headcount is dated other than the table's fetch".format(who))
+    table = docs["periods"].get(src.get("period"))
+    if table is None:
+        out.append("{} headcount is for a period the committed table does not carry ({!r})".format(who, src.get("period")))
+        return out
+    previous = src.get("previous")
+    if previous and not docs["previous_allowed"]:
+        out.append("{} headcount carries a previous period this table does not have".format(who))
+    if previous and docs["previous_allowed"]:
+        if not isinstance(previous, dict) or previous.get("period") not in docs["periods"]:
+            out.append("{} headcount's previous period is not one the table carries".format(who))
+    if not isinstance(employees, int) or isinstance(employees, bool) or employees <= 0:
+        out.append("{} headcount {!r} is not a positive count".format(who, employees))
+        return out
+    agency_code = str(src.get("agencyCode") or "")
+    level = src.get("level")
+    listed = str(src.get("listedName") or "")
+    if canonical_key(node.get("name")) not in headcount_name_keys(listed):
+        out.append("{} headcount was earned by the name {!r}, which does not name this node".format(who, listed))
+    if level == "subagency":
+        row = table.get((agency_code, str(src.get("subagencyCode") or "")))
+        if row is None:
+            out.append("{} headcount names a row the table does not carry".format(who))
+        else:
+            if row[2] != employees:
+                out.append("{} headcount {} is not the table's {}".format(who, employees, row[2]))
+            if listed != row[1]:
+                out.append("{} headcount lists a sub-element name the table does not print".format(who))
+            if bool(src.get("wholeAgency")) != (sum(1 for k in table if k[0] == agency_code) == 1):
+                out.append("{} headcount's wholeAgency flag is not what the table says of its agency".format(who))
+        if src.get("components"):
+            out.append("{} sub-element headcount lists components".format(who))
+    elif level == "agency":
+        agency_name, counted, _total = headcount_counted_rows(table, agency_code)
+        components = src.get("components") if isinstance(src.get("components"), list) else []
+        if not counted or not components:
+            out.append("{} agency headcount lists no components of an agency the table carries".format(who))
+        else:
+            seen = []
+            total = 0
+            for item in components:
+                if not isinstance(item, dict) or set(item) - set(HEADCOUNT_COMPONENT_KEYS):
+                    out.append("{} agency headcount carries a malformed component".format(who))
+                    continue
+                key = (agency_code, str(item.get("subagencyCode") or ""))
+                row = counted.get(key)
+                if row is None or (item.get("employees"), item.get("listedName")) != (row[2], row[1]):
+                    out.append("{} agency component {} is not what the table prints".format(who, key[1]))
+                else:
+                    total += row[2]
+                    seen.append(key)
+            if sorted(seen) != sorted(counted):
+                out.append("{} agency headcount's components are not exactly the agency's counted rows".format(who))
+            if total != employees:
+                out.append("{} agency headcount is not the sum of the agency's rows".format(who))
+            if listed != agency_name:
+                out.append("{} agency headcount lists a name the table does not print".format(who))
+        if src.get("subagencyCode") not in (None, ""):
+            out.append("{} agency headcount carries a sub-element code".format(who))
+    else:
+        out.append("{} headcount has an unknown level {!r}".format(who, level))
+    if ctx is not None:
+        parents = ctx["parents"]
+        matched = src.get("agencyMatched")
+        if matched:
+            up = []
+            current = parents.get(node_id)
+            while current and current not in up:
+                up.append(current)
+                current = parents.get(current)
+            if matched not in up:
+                out.append("{} headcount says its agency matched {!r}, which is not above it in the tree".format(who, matched))
+        branch = node_id
+        while parents.get(branch) and parents.get(parents.get(branch)):
+            branch = parents[branch]
+        outside = parents.get(node_id) is not None and branch not in ctx["executive_ids"]
+        included = docs["included"].get(node_id)
+        if outside and included:
+            if src.get("listedAsIncludedOutsideExecutive") != included or src.get("outsideStatedCoverage"):
+                out.append("{} sits outside the Executive Branch and the page lists it as included; the record must say so".format(who))
+        elif outside:
+            if src.get("outsideStatedCoverage") is not True or src.get("listedAsIncludedOutsideExecutive"):
+                out.append("{} sits outside the Executive Branch and the table does not list it as included; the record must say so".format(who))
+        elif src.get("outsideStatedCoverage") or src.get("listedAsIncludedOutsideExecutive"):
+            out.append("{} carries an outside-the-branch flag but sits in the Executive Branch".format(who))
+        key = (src.get("source"), level, agency_code, str(src.get("subagencyCode") or ""))
+        if ctx["carriers"].get(key, 0) > 1:
+            out.append("{} headcount row {} is carried by {} nodes".format(who, key[1:], ctx["carriers"][key]))
+        if src.get("source") == FWD_HEADCOUNT_SOURCE:
+            beneath = ctx["beneath"].get((src.get("source"), node_id), 0)
+            expected = beneath if beneath > employees else None
+            if src.get("subtreeRecordsExceedIt") != expected:
+                out.append("{} subtreeRecordsExceedIt is {!r}; the units beneath it sum to {}".format(who, src.get("subtreeRecordsExceedIt"), beneath))
+        elif src.get("subtreeRecordsExceedIt") is not None and not isinstance(src.get("subtreeRecordsExceedIt"), int):
+            out.append("{} subtreeRecordsExceedIt is not a count".format(who))
+    return out
+
+
+#: The name the function was published under; kept for the tests that import it.
+fwd_headcount_violations = headcount_table_violations
+
+
+def headcount_gate_context(nodes, tree_parents, by_id):
+    """What headcount_table_violations reads off the walked tree: parents, the Executive Branch's id, how many nodes
+    carry each table row, and the sum of each source's counts beneath every node."""
+    root_ids = [i for i, p in tree_parents.items() if not p]
+    executive = set()
+    for root in root_ids:
+        executive |= {i for i, p in tree_parents.items()
+                      if p == root and canonical_key((by_id.get(i) or {}).get("name")) == "executive branch"}
+    carriers = {}
+    beneath = {}
+    for node in nodes:
+        src = node.get("employeesOfficialSource")
+        if not isinstance(src, dict) or not isinstance(node.get("employeesOfficial"), int):
+            continue
+        key = (src.get("source"), src.get("level"), str(src.get("agencyCode") or ""), str(src.get("subagencyCode") or ""))
+        carriers[key] = carriers.get(key, 0) + 1
+        current = tree_parents.get(str(node.get("id") or ""))
+        seen = set()
+        while current and current not in seen:
+            seen.add(current)
+            beneath[(src.get("source"), current)] = beneath.get((src.get("source"), current), 0) + node["employeesOfficial"]
+            current = tree_parents.get(current)
+    return {"parents": tree_parents, "executive_ids": executive, "carriers": carriers, "beneath": beneath}
 
 # ---------------------------------------------------------------------------
 # The source registry (criterion 6), re-derived. A stdlib mirror of
@@ -10936,8 +11275,11 @@ CHANGE_HISTORY_FILENAME = "change_history.json"
 REVIEW_QUEUE_PATH = PROJECT_ROOT / "data" / "audit" / "review_queue.json"
 CHANGE_BUDGET_RULES_ORIGINAL = ("node_count_drops", "measured_cost_moved_without_a_new_statement", "pay_claims_withdrawn_above_5_percent",
                                 "anchor_period_goes_backwards", "anchor_lost")
-CHANGE_BUDGET_RULES = CHANGE_BUDGET_RULES_ORIGINAL + ("rebuilt_without_a_statement",)
+CHANGE_BUDGET_RULES_SIX = CHANGE_BUDGET_RULES_ORIGINAL + ("rebuilt_without_a_statement",)
+CHANGE_BUDGET_RULES = CHANGE_BUDGET_RULES_SIX + ("anchor_fiscal_year_changes",)
 CHANGE_BUDGET_SIXTH_RULE_FROM = "2026-10-25"
+CHANGE_BUDGET_SEVENTH_RULE_FROM = "2026-12-01"
+CHANGE_BUDGET_FISCAL_YEAR_RULE = "anchor_fiscal_year_changes"
 CHANGE_PAY_FIELDS = ("positionStatutoryPay", "positionSchedulePay", "positionPayRate", "positionGradePay", "positionCurrentPay",
                      "positionReportedPay", "positionDerivedPay", "positionTierPay", "positionTierReferencePay", "positionMilitaryPay")
 REVIEW_QUEUE_KINDS = ("budget_hold", "node_removed", "claim_withdrawn", "method_withdrawn", "sourced_figure_withdrawn",
@@ -10961,7 +11303,7 @@ def review_queue_expected_keys(graph):
             keys.add(review_queue_key("placement_directory_disagreement", node.get("id"), d.get("source")))
         w = node.get("cost_weight_dispute")
         if isinstance(w, dict):
-            keys.add(review_queue_key("cost_weight_dispute", node.get("id"), w.get("period")))
+            keys.add(review_queue_key("cost_weight_dispute", node.get("id"), w.get("source")))
         if node.get("verificationFailure") and not node.get("verificationMethod"):
             keys.add(review_queue_key("verification_failure", node.get("id"), node.get("verificationFailure")))
     registry = graph.get(SOURCE_REGISTRY_ROOT_FIELD) if isinstance(graph.get(SOURCE_REGISTRY_ROOT_FIELD), dict) else {}
@@ -11018,6 +11360,96 @@ def name_decisions_standing(nodes):
     return standing, stale
 
 
+_CHANGE_RECORD_DATE = re.compile(r"([0-9]{4})-([0-9]{2})(?:-([0-9]{2}))?(?:$|[T ])")  # ASCII digits only, as in data_pipeline.changes
+
+
+def change_fiscal_year(record_date):
+    """Mirror of data_pipeline.changes.fiscal_year_of, stdlib only (tests/test_fiscal_year_rule_review.py pins them equal):
+    the federal fiscal year a record date falls in (October to December count to the next year), None unless it is a real date."""
+    if not isinstance(record_date, str):
+        return None
+    match = _CHANGE_RECORD_DATE.match(record_date.strip())
+    if match is None:
+        return None
+    year, month, day = int(match.group(1)), int(match.group(2)), match.group(3)
+    if not 1 <= month <= 12:
+        return None
+    if day is not None:
+        try:
+            datetime(year, month, int(day))
+        except ValueError:
+            return None
+    return year + (1 if month >= 10 else 0)
+
+
+def change_stated_fiscal_year(value):
+    """Mirror of data_pipeline.changes.stated_fiscal_year, stdlib only (tests/test_fiscal_year_rule_review.py pins them equal):
+    the fiscal year a budget summary states, when it is exactly four ASCII digits."""
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        return None
+    text = str(value).strip()
+    return int(text) if len(text) == 4 and text.isascii() and text.isdigit() else None
+
+
+def change_built_stamp(built_at):
+    """The UTC instant a history entry's builtAt names, or None when it is not an ISO timestamp (a stamp with no offset is read as UTC)."""
+    if not isinstance(built_at, str) or not re.match(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", built_at.strip()):
+        return None
+    text = built_at.strip()
+    try:
+        stamp = datetime.fromisoformat(text[:-1] + "+00:00" if text.endswith("Z") else text)
+    except ValueError:
+        return None
+    if stamp.tzinfo is None:
+        return stamp.replace(tzinfo=timezone.utc)
+    return stamp.astimezone(timezone.utc)
+
+
+def change_built_date(built_at):
+    """The UTC calendar date a history entry's builtAt names, or None when it is not an ISO timestamp. The date a rule set is
+    required from is the UTC date: an offset written into the timestamp moves it across midnight, and a string prefix would not."""
+    stamp = change_built_stamp(built_at)
+    return None if stamp is None else stamp.date().isoformat()
+
+
+def change_fiscal_year_rule_violations(index, entry, rules):
+    """The seventh rule must follow from the anchors the entry itself records, in both directions: a statement of another
+    fiscal year than the one before it trips it, and so does a summary whose stated fiscal year contradicts its own record date
+    (recorded as anchor.after.statedFiscalYear). An entry whose anchors cross a year, or contradict themselves, and whose rule
+    passes is a hold hidden; one whose rule tripped with neither is a hold with no cause on its face. The fiscal years an anchor
+    records beside its record date must be that date's own, and the stated year an integer or null, as the build writes them."""
+    anchor = entry.get("anchor") if isinstance(entry.get("anchor"), dict) else {}
+    before = anchor.get("before") if isinstance(anchor.get("before"), dict) else {}
+    after = anchor.get("after") if isinstance(anchor.get("after"), dict) else {}
+    fy_before, fy_after = change_fiscal_year(before.get("recordDate")), change_fiscal_year(after.get("recordDate"))
+    rollover = fy_before is not None and fy_after is not None and fy_before != fy_after
+    stated = after.get("statedFiscalYear")
+    stated_is_a_year = isinstance(stated, int) and not isinstance(stated, bool)
+    contradicted = stated_is_a_year and fy_after is not None and stated != fy_after
+    tripped = next((bool(r.get("tripped")) for r in rules if isinstance(r, dict) and r.get("rule") == CHANGE_BUDGET_FISCAL_YEAR_RULE), False)
+    out = []
+    for side, record in (("before", before), ("after", after)):
+        # An integer exactly: 2027.0 equals 2027 and is not what the build writes, and a bool is an int to Python.
+        if "fiscalYear" in record and (record["fiscalYear"] != change_fiscal_year(record.get("recordDate"))
+                                        or (record["fiscalYear"] is not None and type(record["fiscalYear"]) is not int)):
+            out.append("change history entry {}: anchor.{} records fiscalYear {!r}, but its record date {!r} falls in fiscal year {!r}".format(
+                index, side, record["fiscalYear"], record.get("recordDate"), change_fiscal_year(record.get("recordDate"))))
+        side_stated = record.get("statedFiscalYear")
+        if side_stated is not None and type(side_stated) is not int:
+            out.append("change history entry {}: anchor.{}.statedFiscalYear {!r} is not an integer or null, so the stated year was not read as the build reads it".format(
+                index, side, side_stated))
+    if rollover and not tripped:
+        out.append("change history entry {}: its anchors move from fiscal year {} ({}) to fiscal year {} ({}) and {} did not trip".format(
+            index, fy_before, before.get("recordDate"), fy_after, after.get("recordDate"), CHANGE_BUDGET_FISCAL_YEAR_RULE))
+    elif contradicted and not tripped:
+        out.append("change history entry {}: its stated fiscal year {} contradicts its record date {} (fiscal year {}) and {} did not trip".format(
+            index, stated, after.get("recordDate"), fy_after, CHANGE_BUDGET_FISCAL_YEAR_RULE))
+    if tripped and not (rollover or contradicted):
+        out.append("change history entry {}: {} tripped with anchors that stay in one fiscal year ({} to {}) and no stated fiscal year that contradicts them".format(
+            index, CHANGE_BUDGET_FISCAL_YEAR_RULE, before.get("recordDate"), after.get("recordDate")))
+    return out
+
+
 def change_history_violations(graph, graph_path, label, queue_path=REVIEW_QUEUE_PATH):
     out = []
     history_path = Path(graph_path).parent / CHANGE_HISTORY_FILENAME
@@ -11040,15 +11472,37 @@ def change_history_violations(graph, graph_path, label, queue_path=REVIEW_QUEUE_
         rules = budget.get("rules") if isinstance(budget, dict) else None
         carried = {r.get("rule") for r in rules if isinstance(r, dict)} if isinstance(rules, list) else set()
         # An entry recorded before the sixth rule existed (2026-10-25) carries the
-        # original five and no other; every later entry carries all six.
-        built = str(entry.get("builtAt") or "")[:10]
-        required = set(CHANGE_BUDGET_RULES) if built >= CHANGE_BUDGET_SIXTH_RULE_FROM else set(CHANGE_BUDGET_RULES_ORIGINAL)
+        # original five and no other; one recorded before the seventh (2026-12-01)
+        # carries six; every later entry carries all seven. The date is the UTC
+        # date of builtAt, and an entry whose builtAt is not a timestamp cannot
+        # claim to be old: it is refused, and held to every rule meanwhile.
+        built = change_built_date(entry.get("builtAt"))
+        if built is None and "builtAt" in entry:
+            out.append("change history entry {} has no readable builtAt timestamp ({!r})".format(i, entry.get("builtAt")))
+        # `fiscalYear` in an anchor is written by the code that carries the seventh rule and by nothing older (the committed
+        # history has it on exactly the entries that carry seven rules): an entry that has it was written by seven-rule code,
+        # whatever date it gives itself, and cannot be passed off as an older six-rule one.
+        anchor_sides = [entry.get("anchor", {}).get(side) for side in ("before", "after")] if isinstance(entry.get("anchor"), dict) else []
+        by_seven_rule_code = any(isinstance(a, dict) and ("fiscalYear" in a or "statedFiscalYear" in a) for a in anchor_sides)
+        required = (set(CHANGE_BUDGET_RULES) if built is None or by_seven_rule_code or built >= CHANGE_BUDGET_SEVENTH_RULE_FROM
+                    else set(CHANGE_BUDGET_RULES_SIX) if built >= CHANGE_BUDGET_SIXTH_RULE_FROM else set(CHANGE_BUDGET_RULES_ORIGINAL))
         if not isinstance(rules, list) or not (required <= carried <= set(CHANGE_BUDGET_RULES)):
             out.append("change history entry {} does not carry every budget rule".format(i))
         elif budget.get("held") != any(bool(r.get("tripped")) for r in rules):
             out.append("change history entry {}: held disagrees with its rules".format(i))
-        if isinstance(entry.get("builtAt"), str) and entry["builtAt"][:10] > datetime.now(timezone.utc).date().isoformat():
+        elif CHANGE_BUDGET_FISCAL_YEAR_RULE in carried:
+            out.extend(change_fiscal_year_rule_violations(i, entry, rules))
+        if built is not None and built > datetime.now(timezone.utc).date().isoformat():
             out.append("change history entry {} is dated in the future".format(i))
+    # Newest first, no two builds at one instant: the entry the gate checks against the graph is the first, and the update job
+    # attributes a hold to the first, so a history that is out of order (a swapped pair, a repeated build, a newer entry left at the
+    # tail) would check and blame the wrong build. Compared as instants, not strings: the stamps are written with Z, +00:00 and fractions.
+    stamped = [(i, change_built_stamp(entry.get("builtAt"))) for i, entry in enumerate(history) if isinstance(entry, dict)]
+    stamped = [(i, stamp) for i, stamp in stamped if stamp is not None]
+    for (newer_index, newer), (older_index, older) in zip(stamped, stamped[1:]):
+        if not newer > older:
+            out.append("change history entry {} (built {}) is not newer than entry {} (built {}): the history is newest first, with no two entries of one instant".format(
+                newer_index, history[newer_index].get("builtAt"), older_index, history[older_index].get("builtAt")))
     latest = history[0] if isinstance(history[0], dict) else {}
     nodes = [n for n, _ in walk(graph)]
     measured = sum(1 for n in nodes if str(n.get("cost_status") or "") in ("official", "root_total"))
@@ -11060,6 +11514,15 @@ def change_history_violations(graph, graph_path, label, queue_path=REVIEW_QUEUE_
         "pay.claimsAfter": ((latest.get("pay") or {}).get("claimsAfter"), posts_priced),
         "anchor.after.recordDate": (((latest.get("anchor") or {}).get("after") or {}).get("recordDate"), anchor),
     }
+    # The fiscal years the latest entry records beside its record date are the graph's own: the year of the record date it carries,
+    # and the year its summary states. Compared only where the entry has the key (an entry of older code has neither).
+    latest_anchor = latest.get("anchor") if isinstance(latest.get("anchor"), dict) else {}
+    latest_after = latest_anchor.get("after") if isinstance(latest_anchor.get("after"), dict) else {}
+    summary = graph.get("__budgetSummary") if isinstance(graph.get("__budgetSummary"), dict) else {}
+    if "fiscalYear" in latest_after:
+        after["anchor.after.fiscalYear"] = (latest_after["fiscalYear"], change_fiscal_year(anchor))
+    if "statedFiscalYear" in latest_after:
+        after["anchor.after.statedFiscalYear"] = (latest_after["statedFiscalYear"], change_stated_fiscal_year(summary.get("fiscal_year")))
     for key, (recorded, actual) in after.items():
         if recorded != actual:
             out.append("the latest change history entry says {} = {!r}; this graph has {!r}".format(key, recorded, actual))
@@ -11120,7 +11583,8 @@ FLAT_CSV_COLUMNS = (
     "audited_net_cost_usd", "audited_fiscal_year", "audited_url",
     "combined_statement_net_outlays_usd", "combined_statement_fiscal_year", "combined_statement_url",
     "disbursements_usd", "disbursements_period_start", "disbursements_period_end", "disbursements_url",
-    "employees_official", "employees_period", "employees_url", "payroll_official_usd",
+    "employees_official", "employees_source", "employees_period", "employees_url",
+    "payroll_official_usd", "payroll_employees", "payroll_period",
     "pay_field", "pay_amount_usd", "pay_minimum_usd", "pay_maximum_usd", "pay_source", "pay_url", "pay_documents",
     "verification_method", "verification_url", "verification_date", "verification_no_document_kind",
     "placement_method", "placement_url",
@@ -11169,6 +11633,15 @@ def flat_csv_violations(graph, graph_path, label):
             out.append("{}: {} publishes a zero cost".format(FLAT_CSV_FILENAME, node_id))
         if row.get("verification_method") != str(node.get("verificationMethod") or ""):
             out.append("{}: {} verification_method is not the node's".format(FLAT_CSV_FILENAME, node_id))
+        headcount_source = node.get("employeesOfficialSource") if isinstance(node.get("employeesOfficialSource"), dict) else {}
+        expected_headcount = str(node.get("employeesOfficial")) if isinstance(node.get("employeesOfficial"), int) else ""
+        if (row.get("employees_official"), row.get("employees_source"), row.get("employees_period")) != (
+                expected_headcount, str(headcount_source.get("source") or ""), str(headcount_source.get("period") or "")):
+            out.append("{}: {} headcount columns are not the node's".format(FLAT_CSV_FILENAME, node_id))
+        payroll_block = node.get("payrollOfficial") if isinstance(node.get("payrollOfficial"), dict) else {}
+        if (row.get("payroll_employees"), row.get("payroll_period")) != (
+                str(payroll_block.get("employees")) if isinstance(payroll_block.get("employees"), int) else "", str(payroll_block.get("period") or "")):
+            out.append("{}: {} payroll count or period is not the node's".format(FLAT_CSV_FILENAME, node_id))
         for column in FLAT_CSV_COLUMNS:
             if column.endswith("_url") and row.get(column) and not row[column].startswith(("https://", "http://")):
                 out.append("{}: {} {} {!r} is not a URL".format(FLAT_CSV_FILENAME, node_id, column, row[column]))
@@ -12074,6 +12547,13 @@ def main(argv):
                 label(node), node.get("cost_status"), node.get("cost_basis")))
         if not str(dispute.get("url") or "").startswith("https://"):
             bad_dispute.append("{} dispute has no source URL".format(label(node)))
+        official_source = node.get("employeesOfficialSource") if isinstance(node.get("employeesOfficialSource"), dict) else {}
+        for field in ("source", "period", "url"):
+            if dispute.get(field) != official_source.get(field):
+                bad_dispute.append("{} dispute cites a {} ({!r}) other than the headcount beside it ({!r})".format(
+                    label(node), field, dispute.get(field), official_source.get(field)))
+        if not str(node.get("employees") or "").strip():
+            bad_dispute.append("{} dispute cites a curated headcount the node does not carry".format(label(node)))
     gate.check("every published weight dispute names both figures and is one", bad_dispute)
 
     # A measured cost belongs to an organisation. An outside review of an
@@ -12458,12 +12938,41 @@ def main(argv):
     payroll_nodes = [n for n in nodes if "payrollOfficial" in n]
     if payroll_nodes:
         payroll_rows, payroll_digest = fedscope_payroll_rows()
+        payroll_names = fedscope_headcount_documents()["periods"]
         for node in payroll_nodes:
-            payroll_violations.extend(fedscope_payroll_violations(node, node["payrollOfficial"], payroll_rows, payroll_digest, label))
+            payroll_violations.extend(fedscope_payroll_violations(node, node["payrollOfficial"], payroll_rows, payroll_digest, label, payroll_names))
     gate.check(
-        "a FedScope payroll is the sum of the table's printed rows, beside a headcount, and never the cost",
+        "a FedScope payroll is the sum of the table's printed rows, beside a headcount, tied to the unit its rows name, and never the cost",
         payroll_violations,
         " — {} organisation(s)".format(len(payroll_nodes)) if not payroll_violations else "",
+    )
+    headcount_violations = []
+    headcount_loaders = {FWD_HEADCOUNT_SOURCE: fwd_headcount_documents, FEDSCOPE_HEADCOUNT_SOURCE: fedscope_headcount_documents}
+    headcount_nodes = [n for n in nodes if isinstance(n.get("employeesOfficialSource"), dict)]
+    headcount_docs = {}
+    for source in sorted({str(n["employeesOfficialSource"].get("source")) for n in headcount_nodes}):
+        loader = headcount_loaders.get(source)
+        if loader is None:
+            headcount_violations.append("a headcount names an unknown source {!r}".format(source))
+            continue
+        try:
+            headcount_docs[source] = loader()
+        except (OSError, ValueError, KeyError) as error:
+            headcount_violations.append("the committed {} table or the documents it rests on are unreadable: {}".format(source, error))
+    headcount_context = headcount_gate_context(nodes, tree_parents, by_id)
+    for node in headcount_nodes:
+        docs = headcount_docs.get(str(node["employeesOfficialSource"].get("source")))
+        if docs:
+            headcount_violations.extend(headcount_table_violations(node, docs, label, headcount_context))
+    for node in nodes:
+        if "employeesOfficial" in node and not isinstance(node.get("employeesOfficialSource"), dict):
+            headcount_violations.append("{} carries an official headcount with no source block".format(label(node)))
+    gate.check(
+        "an OPM headcount is its table's own count for the unit it sits on, under that table's own coverage sentence",
+        headcount_violations,
+        " — {} organisation(s) ({})".format(len(headcount_nodes), ", ".join("{} {}".format(
+            sum(1 for n in headcount_nodes if n["employeesOfficialSource"].get("source") == src), src) for src in sorted(headcount_docs)))
+        if not headcount_violations else "",
     )
     payout_weight_violations = disbursement_weight_violations(nodes, tree_parents, label)
     gate.check(

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-from datetime import date
+from datetime import datetime, timezone
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -40,7 +40,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--base-graph", type=Path, default=DEFAULT_BASE_GRAPH)
     parser.add_argument("--out", type=Path, default=DEFAULT_PAY_EVIDENCE_PATH)
-    parser.add_argument("--read-on", default=date.today().isoformat(), help="the date the sections are read against (default: today)")
+    # The UTC date, as the section's retrieval stamp (`fetched_at`, written with a Z) is: a reading cannot precede the retrieval it
+    # reads, and a local date west of UTC would put an evening's reading on the day before a retrieval made in the same hour.
+    parser.add_argument("--read-on", default=datetime.now(timezone.utc).date().isoformat(), help="the date the sections are read against (default: today, UTC)")
     parser.add_argument("--dry-run", action="store_true", help="report what would be written and write nothing")
     args = parser.parse_args((argv or sys.argv)[1:])
 

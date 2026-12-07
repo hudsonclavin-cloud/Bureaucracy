@@ -669,9 +669,24 @@ try {
   if (withOfficial) {
     await openByName(withOfficial.name);
     const stats = await text("#info-stats");
-    check("the official headcount is shown and named as OPM's", /EMPLOYEES — OPM FedScope/.test(stats), stats.slice(0, 400));
+    const fwdSourced = withOfficial.employeesOfficialSource?.source === "opm_fwd_employment";
+    check("the official headcount is shown and named as OPM's, under the table it came from",
+      (fwdSourced ? /EMPLOYEES — OPM Federal Workforce Data/ : /EMPLOYEES — OPM FedScope/).test(stats), stats.slice(0, 400));
     const note = await text("#info-headcount-provenance");
-    check("the headcount names the file and its coverage", /OPM's FedScope employment file lists .* Coverage: /.test(note), note);
+    check("the headcount names the file and its coverage",
+      (fwdSourced ? /OPM's Federal Workforce Data status file lists .* Coverage: / : /OPM's FedScope employment file lists .* Coverage: /).test(note), note);
+    if (fwdSourced) {
+      check("a Federal Workforce Data headcount quotes the page's own coverage and says what it excludes",
+        /in either a pay or non-pay status/.test(note) && /lists what the dataset excludes/.test(note), note);
+    }
+    // A unit FWD names nothing of that name for keeps FedScope's dated count, said as FedScope's.
+    const fedscopeSourced = allNodes.find((n) => n.employeesOfficialSource?.source === "opm_fedscope_employment");
+    if (fedscopeSourced) {
+      await openByName(fedscopeSourced.name);
+      const fedStats = await text("#info-stats");
+      check("a headcount only FedScope names is labelled FedScope with its period", /EMPLOYEES — OPM FedScope \(2025-03\)/.test(fedStats), fedStats.slice(0, 400));
+      await openByName(withOfficial.name);
+    }
     if (withOfficial.employees) {
       check("the curated figure is labelled uncited beside it", /EMPLOYEES \(uncited, from the base graph\)/.test(stats), stats.slice(0, 400));
       check("the panel says the two count different populations", /count different populations/.test(note), note);
@@ -1483,8 +1498,11 @@ try {
   // — below a cent, or beneath a unit whose net outlays are negative.
   const belowPrecision = allNodes.find((n) => n.cost_validation === "allocation_below_precision" && !/position/i.test(n.type || ""))
     || allNodes.find((n) => n.cost_validation === "allocation_below_precision");
-  // Not one headed by a sourced figure of another kind (checked on its own above).
-  const poolNegative = allNodes.find((n) => n.cost_validation === "treasury_pool_negative" && !sourcedKindOf(n));
+  // Not one headed by a sourced figure of another kind (checked on its own above), and an organisation,
+  // not a post: a post may be headlined by a salary or an employer, and the panel then leads with that and
+  // says "no cost known" instead of "Not available". Which node comes first changes with the statement
+  // (the first months of a fiscal year net more units below zero, and the first such node was a priced post).
+  const poolNegative = allNodes.find((n) => n.cost_validation === "treasury_pool_negative" && !sourcedKindOf(n) && !/position/i.test(n.type || ""));
   const unavailableNode = belowPrecision || poolNegative;
   check("some node is published unavailable for a stated reason", Boolean(unavailableNode), "none");
   if (unavailableNode) {

@@ -50,6 +50,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -75,7 +76,26 @@ SOURCED_FIGURE_FIELDS = {
     "combinedStatementOutlays": "amount",
     "spendingByKind": "totalObligations",
     "payrollOfficial": "totalAnnualPay",
+    # a headcount sits on the node itself, beside employeesOfficialSource; _figure_block builds the block the diff reads
+    "employeesOfficial": "employees",
 }
+#: The table an official headcount came from, as the review queue and the viewer name it.
+HEADCOUNT_SOURCE_LABELS = {
+    "opm_fwd_employment": "OPM Federal Workforce Data",
+    "opm_fedscope_employment": "OPM FedScope",
+}
+
+
+def _figure_block(node: dict[str, Any], field: str) -> Any:
+    """The block a sourced figure is read from. A headcount is an integer on the node with its source beside it, so
+    it is lifted into a block (the count, the table, the period and the file) for the same diff the others get."""
+    if field != "employeesOfficial":
+        return node.get(field)
+    count = node.get("employeesOfficial")
+    source = node.get("employeesOfficialSource")
+    if isinstance(count, int) and not isinstance(count, bool) and isinstance(source, dict):
+        return {"employees": count, "source": source.get("source"), "period": source.get("period"), "url": source.get("url")}
+    return None
 EVIDENCE_METHOD_FIELDS = ("verificationMethod", "placementMethod")
 MEASURED = ("official", "root_total")
 #: The budget's starting thresholds (criterion 5: "to be tuned on the first cycles").
@@ -89,15 +109,55 @@ RULE_MEASURED_SAME_STATEMENT = "measured_cost_moved_without_a_new_statement"
 RULE_PAY_WITHDRAWN = "pay_claims_withdrawn_above_5_percent"
 RULE_ANCHOR_BACKWARDS = "anchor_period_goes_backwards"
 RULE_ANCHOR_LOST = "anchor_lost"
-#: Added after the first scheduled run: a build handed no statement carries the
+#: Added after the first run on GitHub's runner (started by hand, 2026-10-22): a build handed no statement carries the
 #: published Treasury lines forward and stamps `reused_from_previous_build` on the
 #: budget summary. It rebuilds the same figures, which is exactly why nothing else
 #: noticed that the cycle had not read a statement at all.
 RULE_REBUILT_WITHOUT_STATEMENT = "rebuilt_without_a_statement"
+#: Added 2026-12-01 after a simulated adoption of the October 2026 statement (the first month of fiscal year 2027) passed
+#: every check and read "within the change budget" while the anchor fell from $7,395.8bn to $773.0bn and the median
+#: measured cost to 7.9% of its figure: the figures are fiscal-year-to-date, so the first statement of a fiscal year
+#: changes what every measured cost and every estimate MEANS. That is a decision for a person, once a year.
+RULE_FISCAL_YEAR_CHANGES = "anchor_fiscal_year_changes"
 BUDGET_RULES = (RULE_NODE_COUNT, RULE_MEASURED_SAME_STATEMENT, RULE_PAY_WITHDRAWN, RULE_ANCHOR_BACKWARDS, RULE_ANCHOR_LOST,
-                RULE_REBUILT_WITHOUT_STATEMENT)
-#: The rules every entry recorded before RULE_REBUILT_WITHOUT_STATEMENT carries.
+                RULE_REBUILT_WITHOUT_STATEMENT, RULE_FISCAL_YEAR_CHANGES)
+#: The rules every entry recorded before RULE_REBUILT_WITHOUT_STATEMENT carries, and before RULE_FISCAL_YEAR_CHANGES.
 BUDGET_RULES_ORIGINAL = BUDGET_RULES[:5]
+BUDGET_RULES_SIX = BUDGET_RULES[:6]
+#: `YYYY-MM-DD` or `YYYY-MM`, then end of text or a time part (`T` or a space): the only shapes a record date is read in.
+#: ASCII digits only: `\d` would also read Arabic-Indic or full-width digits as a date, which no statement prints.
+_RECORD_DATE = re.compile(r"([0-9]{4})-([0-9]{2})(?:-([0-9]{2}))?(?:$|[T ])")
+
+
+def fiscal_year_of(record_date: Any) -> int | None:
+    """The U.S. federal fiscal year a statement's record date falls in: October to December belong to the next year.
+
+    Read only from a real calendar date (`YYYY-MM-DD`, or a bare `YYYY-MM`) with nothing after it but a time part: a
+    month that does not exist (`2026-13`), a day that does not (`2027-02-29`) and anything that is not an ISO date have
+    no fiscal year, where a guess would put them in one. The gate mirrors this reading in `change_fiscal_year`."""
+    if not isinstance(record_date, str):
+        return None
+    match = _RECORD_DATE.match(record_date.strip())
+    if match is None:
+        return None
+    year, month, day = int(match.group(1)), int(match.group(2)), match.group(3)
+    if not 1 <= month <= 12:
+        return None
+    if day is not None:
+        try:
+            datetime(year, month, int(day))
+        except ValueError:
+            return None
+    return year + (1 if month >= 10 else 0)
+
+
+def stated_fiscal_year(value: Any) -> int | None:
+    """The fiscal year the budget summary STATES (the publisher's `record_fiscal_year`), when it is exactly four digits."""
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        return None
+    text = str(value).strip()
+    # ASCII only: a year with a superscript two in it is `.isdigit()` and `int()` raises on it, and full-width digits are not a year a statement prints
+    return int(text) if len(text) == 4 and text.isascii() and text.isdigit() else None
 
 QUEUE_KINDS = (
     "budget_hold", "node_removed", "claim_withdrawn", "method_withdrawn", "sourced_figure_withdrawn",
@@ -110,7 +170,7 @@ QUEUE_KINDS = (
 #: measured cost that moved under a new statement). The next build, comparing the
 #: committed graph with itself, finds none of them, so a record of this kind that
 #: closed when it was no longer found would close itself unreviewed: the first
-#: scheduled run closed seven this way, the September statement's moves, before
+#: run on GitHub's runner (2026-10-22, started by hand) closed seven this way, the September statement's moves, before
 #: anyone had looked. They stay open until a person resolves them. The other kinds
 #: name a CONDITION the graph is in (a disagreement, a dispute, a source overdue),
 #: and one that no longer holds is rightly closed.
@@ -198,10 +258,16 @@ def _document_of(block: dict[str, Any]) -> str | None:
 
 def anchor_of(root: dict[str, Any]) -> dict[str, Any]:
     summary = root.get("__budgetSummary") if isinstance(root.get("__budgetSummary"), dict) else {}
+    record_date = str(summary.get("record_date") or "").strip()[:10] or None
     return {
-        "recordDate": str(summary.get("record_date") or "")[:10] or None,
+        "recordDate": record_date,
         "total": summary.get("government_total_outlay_amount"),
         "statementFile": summary.get("statement_file"),
+        # read off the recorded date, the one an entry carries and the gate re-reads, so the two can never differ
+        "fiscalYear": fiscal_year_of(record_date),
+        #: what the summary itself says (the publisher's `record_fiscal_year`); the rule reads the record date, and holds the
+        #: build when the two disagree rather than trusting either
+        "statedFiscalYear": stated_fiscal_year(summary.get("fiscal_year")),
     }
 
 
@@ -294,13 +360,21 @@ def diff_graphs(before: dict[str, Any], after: dict[str, Any], *, built_at: str 
         for i in set(a) | set(b):
             node_a = a[i][0] if i in a else {}
             node_b = b[i][0] if i in b else {}
-            block_a, block_b = node_a.get(field), node_b.get(field)
+            block_a, block_b = _figure_block(node_a, field), _figure_block(node_b, field)
             if isinstance(block_a, dict) and not isinstance(block_b, dict):
                 added_f.append({"id": i, "name": str(node_a.get("name")), "figure": block_a.get(key), "document": _document_of(block_a)})
             elif isinstance(block_b, dict) and not isinstance(block_a, dict):
                 withdrawn_f.append({"id": i, "name": str(node_b.get("name")), "figure": block_b.get(key), "document": _document_of(block_b), "why": "node removed" if i not in a else "the record was withdrawn or no longer applies"})
-            elif isinstance(block_a, dict) and isinstance(block_b, dict) and block_a.get(key) != block_b.get(key):
-                moved_f.append({"id": i, "name": str(node_a.get("name")), "before": block_b.get(key), "after": block_a.get(key)})
+            elif isinstance(block_a, dict) and isinstance(block_b, dict):
+                # A headcount also moves when the table or its period does with the count unchanged: that is the edition
+                # changing under a node, and the history must be able to say so.
+                same_edition = field != "employeesOfficial" or (block_a.get("source"), block_a.get("period")) == (block_b.get("source"), block_b.get("period"))
+                if block_a.get(key) != block_b.get(key) or not same_edition:
+                    moved = {"id": i, "name": str(node_a.get("name")), "before": block_b.get(key), "after": block_a.get(key)}
+                    if field == "employeesOfficial":
+                        moved["sourceBefore"] = f"{HEADCOUNT_SOURCE_LABELS.get(block_b.get('source'), block_b.get('source'))} {block_b.get('period')}"
+                        moved["sourceAfter"] = f"{HEADCOUNT_SOURCE_LABELS.get(block_a.get('source'), block_a.get('source'))} {block_a.get('period')}"
+                    moved_f.append(moved)
         if added_f or withdrawn_f or moved_f:
             sourced[field] = {"added": added_f, "withdrawn": withdrawn_f, "moved": moved_f}
 
@@ -310,7 +384,9 @@ def diff_graphs(before: dict[str, Any], after: dict[str, Any], *, built_at: str 
 
     rules = []
     rules.append({"rule": RULE_NODE_COUNT, "tripped": len(a) < len(b), "detail": f"{len(b):,} nodes before, {len(a):,} after; {len(removed)} removed"})
-    rules.append({"rule": RULE_ANCHOR_LOST, "tripped": not anchor_a["recordDate"], "detail": f"anchor record date after: {anchor_a['recordDate']}"})
+    # An anchor whose record date is no date (`2026-13-45`) is as lost as one with none: no statement, and no fiscal year, can be read from it.
+    rules.append({"rule": RULE_ANCHOR_LOST, "tripped": anchor_a["fiscalYear"] is None,
+                  "detail": f"anchor record date after: {anchor_a['recordDate']}" + (" (not a date)" if anchor_a["recordDate"] and anchor_a["fiscalYear"] is None else "")})
     rules.append({"rule": RULE_ANCHOR_BACKWARDS, "tripped": bool(anchor_a["recordDate"] and anchor_b["recordDate"] and anchor_a["recordDate"] < anchor_b["recordDate"]),
                   "detail": f"anchor {anchor_b['recordDate']} -> {anchor_a['recordDate']}"})
     rules.append({"rule": RULE_MEASURED_SAME_STATEMENT, "tripped": same_statement and bool(measured_moved),
@@ -324,8 +400,42 @@ def diff_graphs(before: dict[str, Any], after: dict[str, Any], *, built_at: str 
     rules.append({"rule": RULE_REBUILT_WITHOUT_STATEMENT, "tripped": reused_a and not reused_b,
                   "detail": ("the build read no Monthly Treasury Statement and carried the published lines forward" if reused_a and not reused_b
                              else "the build read a statement" if not reused_a else "the committed graph was already a carried-forward build")})
+    fy_before, fy_after = anchor_b["fiscalYear"], anchor_a["fiscalYear"]
+    rollover = fy_before is not None and fy_after is not None and fy_before != fy_after
+    # The summary's own statement of its fiscal year is read beside the date, never instead of it: a statement whose two
+    # fields disagree is not one whose year can be read from either, and a person looks. (An OLD record that contradicts
+    # itself does not hold a build whose own anchor is consistent.)
+    stated_after = anchor_a["statedFiscalYear"]
+    contradicted = stated_after is not None and fy_after is not None and stated_after != fy_after
+    if rollover and contradicted:
+        # Both at once: the record dates cross a fiscal year AND the summary states a year that is not the record date's. A
+        # statement whose own fields disagree is not a clean change of year, so the detail says the contradiction and does not
+        # call this the first build of a fiscal year (and `scripts/update_cycle.py designed_hold` does not excuse it).
+        detail = (f"the record dates move from fiscal year {fy_before} (statement of {anchor_b['recordDate']}) to fiscal year {fy_after} "
+                  f"(statement of {anchor_a['recordDate']}), but the budget summary states fiscal year {stated_after} while the statement of "
+                  f"{anchor_a['recordDate']} falls in fiscal year {fy_after}: the anchor's own fields disagree, so this is not read as a clean "
+                  "change of fiscal year, and the fiscal year its figures belong to is not read from either; a person looks")
+    elif rollover and fy_after > fy_before:
+        detail = (f"the anchor moved from fiscal year {fy_before} (statement of {anchor_b['recordDate']}) to fiscal year {fy_after} "
+                  f"(statement of {anchor_a['recordDate']}): every measured cost is a fiscal-year-to-date figure, so {len(measured_moved)} "
+                  "measured costs restarted with the year and do not compare with the figures before; a person approves the first build of a fiscal year")
+    elif rollover:
+        detail = (f"the anchor moved BACK from fiscal year {fy_before} (statement of {anchor_b['recordDate']}) to fiscal year {fy_after} "
+                  f"(statement of {anchor_a['recordDate']}): an older statement is not a new fiscal year, and every measured cost is a "
+                  f"fiscal-year-to-date figure, so {len(measured_moved)} measured costs would be read against another year's; a person decides")
+    elif contradicted:
+        detail = (f"the budget summary states fiscal year {stated_after} but the statement of {anchor_a['recordDate']} falls in fiscal year {fy_after}: "
+                  "the anchor's own fields disagree, so the fiscal year its figures belong to is not read from either; a person looks")
+    elif fy_after is None:
+        detail = f"no fiscal year can be read from the anchor's record date ({anchor_a['recordDate']})"
+    elif fy_before is None:
+        detail = (f"the previous build's anchor carries no readable record date, so no fiscal year could be compared; "
+                  f"this build's statement of {anchor_a['recordDate']} falls in fiscal year {fy_after}")
+    else:
+        detail = f"the anchor stays in fiscal year {fy_after}"
+    rules.append({"rule": RULE_FISCAL_YEAR_CHANGES, "tripped": rollover or contradicted, "detail": detail})
     held = any(r["tripped"] for r in rules)
-    review_moves = [m for m in measured_moved if not same_statement and m["percent"] is not None and abs(m["percent"]) > MEASURED_REVIEW_MOVE * 100 and max(abs(m["before"]), abs(m["after"])) >= MEASURED_REVIEW_FLOOR]
+    review_moves = [m for m in measured_moved if not same_statement and not rollover and m["percent"] is not None and abs(m["percent"]) > MEASURED_REVIEW_MOVE * 100 and max(abs(m["before"]), abs(m["after"])) >= MEASURED_REVIEW_FLOOR]
 
     entry = {
         "builtAt": built_at or now_iso(),
@@ -434,10 +544,14 @@ def queue_records_from_graph(after: dict[str, Any], opened: str) -> list[dict[st
                                 {"role": "this graph (curated)", "says": f"drawn under {(parent or {}).get('name')} ({(parent or {}).get('id')})"}], opened))
         dispute = node.get("cost_weight_dispute")
         if isinstance(dispute, dict):
-            out.append(_record("cost_weight_dispute", _key("cost_weight_dispute", node.get("id"), dispute.get("period")), node,
-                               f"the curated headcount {dispute.get('curatedEmployees')} and OPM's {dispute.get('officialEmployees')} ({dispute.get('period')}) differ by more than 10%; the estimate was divided by the curated figure and not recomputed",
+            # Keyed by node and source, NOT by period: a monthly edition changes the period, and a key that carried it
+            # would close every dispute and drop a person's resolution each month. The record's text carries the
+            # current period and is refreshed on every build.
+            table = HEADCOUNT_SOURCE_LABELS.get(str(dispute.get("source")), "OPM")
+            out.append(_record("cost_weight_dispute", _key("cost_weight_dispute", node.get("id"), dispute.get("source")), node,
+                               f"the curated headcount {dispute.get('curatedEmployees')} and OPM's {dispute.get('officialEmployees')} ({table}, {dispute.get('period')}) differ by more than 10%; the estimate was divided by the curated figure and not recomputed",
                                [{"role": "the curated file", "says": f"employees {dispute.get('curatedEmployees')}"},
-                                {"role": "OPM FedScope " + str(dispute.get("period")), "url": dispute.get("url"), "says": f"employees {dispute.get('officialEmployees')}"}], opened))
+                                {"role": f"{table} {dispute.get('period')}", "url": dispute.get("url"), "says": f"employees {dispute.get('officialEmployees')}"}], opened))
         failure = node.get("verificationFailure")
         if failure and not node.get("verificationMethod"):
             source = node.get("verificationFailureSource") if isinstance(node.get("verificationFailureSource"), dict) else {}

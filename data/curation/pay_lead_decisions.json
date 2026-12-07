@@ -1,0 +1,254 @@
+{
+ "_comment": [
+  "Decisions on pay leads (scripts/find_pay_leads.py, docs/PAY_LEADS.md): a post the matching rules have not tied to a printed row,",
+  "whose title the current Plum Book export prints under the post's own agency (in an organisation no node was matched to or one in the",
+  "post's own chain), or, for an agency this graph has no node for, in an organisation named for the post's own parent.",
+  "A row closes the lead and keeps the reason beside it; it never publishes a figure. A row counts only while its `name` is the post's",
+  "current name (a rename makes it stale and the lead stays open), its kind is one of the three below and its basis is non-empty;",
+  "an unreadable file is an error, never an empty one.",
+  "kind: not_this_post (the export's office is a different office from this node) and stamp_not_a_post_of_this_agency (the node is a",
+  "copied template title the agency does not carry) CLOSE the lead. needs_a_reviewed_row (the owner says it IS the post) does NOT:",
+  "the lead stays open, marked awaiting a row, until a reviewed row exists, because this file supplies no figure.",
+  "Each row: nodeId, name, kind, basis, decidedOn."
+ ],
+ "decisions": [
+  {
+   "nodeId": "exec-dept-dhs-fletc-deputy-director",
+   "name": "Deputy Director",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row(s) the export prints for this title under this post's agency are filed under OFFICE OF HOMELAND SECURITY SITUATIONAL AWARENESS (OSA); OFFICE OF LEGISLATIVE AFFAIRS, an office of a different unit than the one this post sits under; the title is generic and does not name this post's unit, so nothing ties the row to it.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-dhs-usss-deputy-director",
+   "name": "Deputy Director",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row(s) the export prints for this title under this post's agency are filed under OFFICE OF HOMELAND SECURITY SITUATIONAL AWARENESS (OSA); OFFICE OF LEGISLATIVE AFFAIRS, an office of a different unit than the one this post sits under; the title is generic and does not name this post's unit, so nothing ties the row to it.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-doe-eere-deputy-assistant-secretary",
+   "name": "Deputy Assistant Secretary",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row(s) the export prints for this title under this post's agency are filed under ASSISTANT SECRETARY FOR NUCLEAR ENERGY, an office of a different unit than the one this post sits under; the title is generic and does not name this post's unit, so nothing ties the row to it.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-doe-em-deputy-assistant-secretary",
+   "name": "Deputy Assistant Secretary",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row(s) the export prints for this title under this post's agency are filed under ASSISTANT SECRETARY FOR NUCLEAR ENERGY, an office of a different unit than the one this post sits under; the title is generic and does not name this post's unit, so nothing ties the row to it.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-doi-blm-deputy-director",
+   "name": "Deputy Director",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row the export prints for this title under this post's own agency carries a qualifier that names a different unit in its title (\"DEPUTY DIRECTOR, INTERIOR BUSINESS CENTER\"), so it is that unit's office, not this post's.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-doi-nps-deputy-director",
+   "name": "Deputy Director",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row the export prints for this title under this post's own agency carries a qualifier that names a different unit in its title (\"DEPUTY DIRECTOR, INTERIOR BUSINESS CENTER\"), so it is that unit's office, not this post's.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-doi-usgs-deputy-director",
+   "name": "Deputy Director",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row the export prints for this title under this post's own agency carries a qualifier that names a different unit in its title (\"DEPUTY DIRECTOR, INTERIOR BUSINESS CENTER\"), so it is that unit's office, not this post's.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-doj-fbi-deputy-director",
+   "name": "Deputy Director",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row(s) the export prints for this title under this post's agency are filed under EXECUTIVE OFFICE FOR UNITED STATES ATTORNEYS; EXECUTIVE OFFICE FOR UNITED STATES TRUSTEES; OFFICE FOR ACCESS TO JUSTICE; OFFICE OF PUBLIC AFFAIRS, an office of a different unit than the one this post sits under; the title is generic and does not name this post's unit, so nothing ties the row to it.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-hhs-ahrq-deputy-director",
+   "name": "Deputy Director",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row(s) the export prints for this title under this post's agency are filed under CENTER FOR MEDICARE AND MEDICAID INNOVATION; OFFICE OF COMMUNICATIONS; OFFICE OF LEGISLATION, an office of a different unit than the one this post sits under; the title is generic and does not name this post's unit, so nothing ties the row to it.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-hhs-cdc-principal-deputy-director",
+   "name": "Principal Deputy Director",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row(s) the export prints for this title under this post's agency are filed under ADMINISTRATION FOR NATIVE AMERICANS/OFFICE OF COMMISSIONER; CENTER FOR MEDICAID AND CHIP SERVICES; CENTER FOR MEDICARE; OFFICE FOR CIVIL RIGHTS; OFFICE OF INTERGOVERNMENTAL AND EXTERNAL AFFAIRS, an office of a different unit than the one this post sits under; the title is generic and does not name this post's unit, so nothing ties the row to it.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-hhs-ihs-chief-medical-officer",
+   "name": "Chief Medical Officer",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row(s) the export prints for this title under this post's agency are filed under ADMINISTRATION FOR STRATEGIC PREPAREDNESS AND RESPONSE, an office of a different unit than the one this post sits under; the title is generic and does not name this post's unit, so nothing ties the row to it.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-hhs-nih-principal-deputy-director",
+   "name": "Principal Deputy Director",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row(s) the export prints for this title under this post's agency are filed under ADMINISTRATION FOR NATIVE AMERICANS/OFFICE OF COMMISSIONER; CENTER FOR MEDICAID AND CHIP SERVICES; CENTER FOR MEDICARE; OFFICE FOR CIVIL RIGHTS; OFFICE OF INTERGOVERNMENTAL AND EXTERNAL AFFAIRS, an office of a different unit than the one this post sits under; the title is generic and does not name this post's unit, so nothing ties the row to it.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-treasury-fincen-chief-of-staff",
+   "name": "Chief of Staff",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row(s) the export prints for this title under this post's agency are filed under COMPTROLLER OF THE CURRENCY; SECRETARY OF THE TREASURY, an office of a different unit than the one this post sits under; the title is generic and does not name this post's unit, so nothing ties the row to it.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-treasury-fincen-general-counsel",
+   "name": "General Counsel",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the export prints \"GENERAL COUNSEL\" at pay plan EX level IV under the Department of the Treasury's General Counsel office; that is the Department's own General Counsel, not this bureau's.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-treasury-irs-chief-of-staff",
+   "name": "Chief of Staff",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row(s) the export prints for this title under this post's agency are filed under COMPTROLLER OF THE CURRENCY; SECRETARY OF THE TREASURY, an office of a different unit than the one this post sits under; the title is generic and does not name this post's unit, so nothing ties the row to it.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-treasury-mint-chief-of-staff",
+   "name": "Chief of Staff",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row(s) the export prints for this title under this post's agency are filed under COMPTROLLER OF THE CURRENCY; SECRETARY OF THE TREASURY, an office of a different unit than the one this post sits under; the title is generic and does not name this post's unit, so nothing ties the row to it.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-treasury-mint-general-counsel",
+   "name": "General Counsel",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the export prints \"GENERAL COUNSEL\" at pay plan EX level IV under the Department of the Treasury's General Counsel office; that is the Department's own General Counsel, not this bureau's.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-treasury-occ-chief-counsel",
+   "name": "Chief Counsel",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the export's row is \"CHIEF COUNSEL, (ALCOHOL AND TOBACCO, TAX AND TRADE BUREAU)\", whose own title names the Tax and Trade Bureau; it is that bureau's Chief Counsel, not this post's.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-treasury-ofr-chief-data-officer",
+   "name": "Chief Data Officer",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row(s) the export prints for this title under this post's agency are filed under ASSISTANT SECRETARY FOR MANAGEMENT, an office of a different unit than the one this post sits under; the title is generic and does not name this post's unit, so nothing ties the row to it.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-treasury-ofr-chief-of-staff",
+   "name": "Chief of Staff",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row(s) the export prints for this title under this post's agency are filed under COMPTROLLER OF THE CURRENCY; SECRETARY OF THE TREASURY, an office of a different unit than the one this post sits under; the title is generic and does not name this post's unit, so nothing ties the row to it.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-treasury-ofr-general-counsel",
+   "name": "General Counsel",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the export prints \"GENERAL COUNSEL\" at pay plan EX level IV under the Department of the Treasury's General Counsel office; that is the Department's own General Counsel, not this bureau's.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-usda-fns-deputy-administrator",
+   "name": "Deputy Administrator",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row the export prints for this title under this post's own agency carries a qualifier that names a different unit in its title (\"DEPUTY ADMINISTRATOR, VETERINARY SERVICES\"), so it is that unit's office, not this post's.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-usda-fsa-deputy-administrator",
+   "name": "Deputy Administrator",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row the export prints for this title under this post's own agency carries a qualifier that names a different unit in its title (\"DEPUTY ADMINISTRATOR, VETERINARY SERVICES\"), so it is that unit's office, not this post's.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-dept-usda-nrcs-deputy-chief",
+   "name": "Deputy Chief",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the only row the export prints for this title under this post's own agency carries a qualifier that names a different unit in its title (\"DEPUTY CHIEF, NATIONAL FOREST SYSTEM\"), so it is that unit's office, not this post's.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-ind-nasa-ames-research-center-arc-chief-financial-officer",
+   "name": "Chief Financial Officer",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the export prints \"CHIEF FINANCIAL OFFICER\" at pay plan EX level IV under NASA's Office of the Chief Financial Officer, the agency's own CFO; a field centre's CFO is not that post.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-ind-nasa-armstrong-flight-research-center-afrc-chief-financial-officer",
+   "name": "Chief Financial Officer",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the export prints \"CHIEF FINANCIAL OFFICER\" at pay plan EX level IV under NASA's Office of the Chief Financial Officer, the agency's own CFO; a field centre's CFO is not that post.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-ind-nasa-glenn-research-center-grc-chief-financial-officer",
+   "name": "Chief Financial Officer",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the export prints \"CHIEF FINANCIAL OFFICER\" at pay plan EX level IV under NASA's Office of the Chief Financial Officer, the agency's own CFO; a field centre's CFO is not that post.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-ind-nasa-goddard-space-flight-center-gsfc-chief-financial-officer",
+   "name": "Chief Financial Officer",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the export prints \"CHIEF FINANCIAL OFFICER\" at pay plan EX level IV under NASA's Office of the Chief Financial Officer, the agency's own CFO; a field centre's CFO is not that post.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-ind-nasa-jet-propulsion-laboratory-jpl-chief-financial-officer",
+   "name": "Chief Financial Officer",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the export prints \"CHIEF FINANCIAL OFFICER\" at pay plan EX level IV under NASA's Office of the Chief Financial Officer, the agency's own CFO; a field centre's CFO is not that post.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-ind-nasa-johnson-space-center-jsc-chief-financial-officer",
+   "name": "Chief Financial Officer",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the export prints \"CHIEF FINANCIAL OFFICER\" at pay plan EX level IV under NASA's Office of the Chief Financial Officer, the agency's own CFO; a field centre's CFO is not that post.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-ind-nasa-kennedy-space-center-ksc-chief-financial-officer",
+   "name": "Chief Financial Officer",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the export prints \"CHIEF FINANCIAL OFFICER\" at pay plan EX level IV under NASA's Office of the Chief Financial Officer, the agency's own CFO; a field centre's CFO is not that post.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-ind-nasa-langley-research-center-larc-chief-financial-officer",
+   "name": "Chief Financial Officer",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the export prints \"CHIEF FINANCIAL OFFICER\" at pay plan EX level IV under NASA's Office of the Chief Financial Officer, the agency's own CFO; a field centre's CFO is not that post.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-ind-nasa-marshall-space-flight-center-msfc-chief-financial-officer",
+   "name": "Chief Financial Officer",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the export prints \"CHIEF FINANCIAL OFFICER\" at pay plan EX level IV under NASA's Office of the Chief Financial Officer, the agency's own CFO; a field centre's CFO is not that post.",
+   "decidedOn": "2026-12-01"
+  },
+  {
+   "nodeId": "exec-ind-nasa-stennis-space-center-ssc-chief-financial-officer",
+   "name": "Chief Financial Officer",
+   "kind": "not_this_post",
+   "basis": "Reviewed by the assistant on 2026-12-01, not by the owner: the export prints \"CHIEF FINANCIAL OFFICER\" at pay plan EX level IV under NASA's Office of the Chief Financial Officer, the agency's own CFO; a field centre's CFO is not that post.",
+   "decidedOn": "2026-12-01"
+  }
+ ]
+}

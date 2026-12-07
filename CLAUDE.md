@@ -18,7 +18,9 @@ Work that does not move one of its gaps should say why.
 When the owner says **go**, read it and follow it from Step 0; it decides
 which of the three phases the work is currently in by reading state off disk,
 so a fresh session resumes exactly where the last one stopped. `/go` is the
-same thing as a slash command. Step 5 of `docs/GO.md` is the loop's hand-off:
+same thing as a slash command. Criterion 2 was redefined on 2026-11-03 (CURATION.md §34): every post
+is priced, carries a documents-checked blank, or is a lead for the owner; `scripts/find_pay_leads.py`
+(no AI) finds the leads and `.github/workflows/pay_leads.yml` will keep one issue open for them once merged and run. Step 5 of `docs/GO.md` is the loop's hand-off:
 `python scripts/next_cycle.py` measures the evidence, money and pay gaps and
 writes `docs/NEXT_CYCLE.md`.
 
@@ -69,7 +71,7 @@ python scripts/derive_us_code_stated_pay_evidence.py --dry-run   # an office's s
 python scripts/report_unpriced_positions.py --dry-run        # every position with no pay claim, and the prompt pack that covers all of them
 python scripts/report_cost_coverage.py --dry-run             # every node in exactly one cost class, and the route that would move each; writes docs/COST_COVERAGE.md
 python scripts/report_evidence_coverage.py --dry-run         # every current organisation in exactly one evidence class; the definition of done's criterion 3 gap as one number; writes docs/EVIDENCE_COVERAGE.md
-python scripts/export_flat_csv.py --dry-run                 # the flat CSV of every node with its figures and sources (one row per node, 52 columns); writes output/nodes.csv, which the Download card offers
+python scripts/export_flat_csv.py --dry-run                 # the flat CSV of every node with its figures and sources (one row per node, 55 columns); writes output/nodes.csv, which the Download card offers
 python scripts/update_cycle.py --plan                       # what the registry says is due and how each would be fetched; --hold runs the whole cycle (fetch, derive, rebuild, reports, gate, suite, smoke, budget) and never publishes; --offline skips the fetch; exit 3 = held
 python scripts/build_change_history.py --dry-run            # what this build changed against the committed graph, and the change budget's verdict (exit 3 = held); --record appends output/change_history.json, rewrites data/audit/review_queue.json and docs/CHANGE_HISTORY.md
 python scripts/report_source_registry.py --dry-run           # every source's cycle, the copy in use and what is due (data/source_registry.json re-derived against the graph); --due prints the update job's list; writes docs/SOURCE_REGISTRY.md
@@ -523,7 +525,11 @@ reconciliation has fifteen kinds since the same day, the new one
 `carried_in_a_jointly_measured_node` (the Bureau of Indian Education sits in the
 Indian Affairs line), and Amtrak is `non_federal_or_international_body` by
 49 U.S.C. 24301(a)(3). "Three consecutive monthly cycles" means three scheduled
-hold-mode cycles (§32.3); the first is 2026-11-16.
+hold-mode cycles (§32.3); the first ran on 2026-11-16 (clean, started by GitHub's
+schedule ten hours after its cron time, `CURATION.md` §36.1). Its record is on the pushed branch
+`update/2026-11-16-43941153197` and, through merge `48b72ff`, in the pull request 15 tree; GitHub's `main` did not carry
+it on 2026-12-06 (its `update_cycles.json` held three records, none from the schedule), so the count is 1 of 3 in that
+tree and 0 on `main` until the record is merged there.
 
 **The three left unsure, closed (2026-11-02, `CURATION.md` §33).** The Defense
 Acquisition University is a node (the Manual's entry 232, the `government_manual_entry`
@@ -1281,7 +1287,7 @@ measurement did to each: the House Clerk's committee list **landed**
 **landed**; OPM's current Plum Book **landed** on 2026-09-21 and is read by
 `plum_current.py` beside the archive; and SAM.gov's Federal Hierarchy
 is reachable at last and still needs a key the owner would have to obtain.
-`data.opm.gov` answers too and nothing here has read it; `www.usa.gov`'s
+`data.opm.gov` answers too and, since 2026-11-03, is read for headcounts (Federal Workforce Data, below); `www.usa.gov`'s
 A-to-Z index was crawled once on 2026-09-20, to nominate pages (below).
 
 **usa.gov's A-to-Z index, used to nominate and not as a source (since
@@ -1892,7 +1898,8 @@ already exceed is not refused: the derive step marks it
 carries one now). The gate checks every field (a
 `.gov` URL, a period, a coverage sentence, a past date, a non-negative
 integer) and reports how many nodes carry each and how far the curated
-figures are from OPM's: **66 of the 133 differed by more than 10%** when this landed; 69 of 179 do now.
+figures are from OPM's: **66 of the 133 differed by more than 10%** when this landed; 69 of 179 under FedScope alone,
+and 98 of 191 under Federal Workforce Data as the gate counts them on 2026-12-06.
 
 **The cascade is not reweighted by them, and says so.** Seven sibling sets
 carry a FedScope record on every headcount-bearing member, so a swap was
@@ -1906,7 +1913,7 @@ whose allocated share was divided by a curated headcount an OPM figure
 contradicts by more than 10% carries `cost_weight_dispute` — both figures,
 the period and the URL — and the panel prints them under the estimate with
 "the share was not recomputed from OPM's number". 11 shares carried one when
-this landed; 10 do now. It is
+this landed; 10 when this sentence was last updated, and 12 on 2026-12-06 (the gate's count). It is
 withdrawn on every build before it is recomputed, and dropped from any node
 that ends up with no share at all (the four EOP offices beneath a negative
 Treasury pool): a caveat about an estimate that does not exist is a claim
@@ -1928,7 +1935,8 @@ the Postal Service and the intelligence agencies — so it is *not* the
 number the curated `employees` fields hold, which mix civilians, uniformed
 members and contractors. That mismatch is the reason to have it: 124 of
 the matched nodes carried a curated figure when this landed, and only 55 of
-those were within 10% of what OPM reports; 128 of 179 and 59 now. Matching is scoped as the Federal Register's is —
+those were within 10% of what OPM reports; 128 of 179 and 59 under FedScope alone, 130 of 191 and 32 under Federal
+Workforce Data (2026-12-06). Matching is scoped as the Federal Register's is —
 a sub-agency row only reaches a node beneath the node its agency matched —
 and three refusals were added after the first derivation published things
 that were false:
@@ -1955,12 +1963,89 @@ is a civilian department, the second the uniformed service, and they are
 different populations — a curation gap, in `CURATION.md`, not a matcher
 bug.
 
+**Federal Workforce Data, the headline headcount since 2026-11-03 (`fwd.py`, the owner's "yes to
+4").** OPM's Federal Workforce Data (data.opm.gov) succeeds FedScope: the Status dataset is one
+record per active federal civilian employee, monthly, and a record's `count` is "The integer value 1,
+used for counting or aggregating values over the data set." (the data dictionary, committed beside the
+Data Sources page at `tests/fixtures/opm/fwd/`). The August 2026 edition is 2,024,832 records in a
+1,657,827,332-byte pipe-delimited stream (57 MB as Parquet, which no stdlib reader opens). It is too
+large to commit and is not a thing a reviewer re-reads, so the committed fixture is a **derived
+aggregate**, the one explicit exception to "fixtures are the publisher's own bytes": one row per
+(agency code, sub-element code) with the number of records, written by `scripts/fetch_fwd_aggregate.py`
+from the stream as it was served, with the stream's URL, byte count, sha256 and record count recorded in
+the aggregate and the aggregate's own digest recomputed before any row is read. The stream was fetched
+twice a quarter of an hour apart and gave the same bytes and sha256 both times
+(`862aeac830b170a0…`). The aggregator takes six columns by header name and keeps nothing else; the
+file carries no name column. It refuses rather than repairs a short row, a `count` that is not 1,
+two snapshots in one stream or a code printed with two names. The TXT stream is
+`/data/blob/download/chunked/<filename>.txt`; the API's `/download` address serves the Parquet instead.
+
+FWD's codes are FedScope's (`AGY`, `AGYSUB`), so the same matcher (`headcounts.match_fedscope`, now taking
+a `source` and a `coverage_source`) reads it unchanged: 186 records (85 agencies, 101 sub-agencies), 1,476,824
+of 2,024,832 employees reaching a node, against FedScope's 182 and 1,655,281. `apply_headcount_evidence`
+accepts either source and the exporter applies **FedScope's records first and FWD's over them**: nine
+small bodies gain a headcount (the Appalachian, Northern Border and Southwest Border Regional Commissions,
+the Delta Regional Authority, the Arctic Research Commission, the Farm Credit System Insurance Corporation,
+the Public Buildings Reform Board, the Truman Scholarship Foundation, GPO) and five units FWD names nothing
+of that name for (the Defense Acquisition University, NTIS, BOEM, BSEE, the Wilson Center) keep FedScope's
+count, labelled FedScope with its own period. Nothing is lost. **The coverage sentence is FWD's own and
+differs from FedScope's**: "Status data files include all active employees (in either a pay or non-pay
+status) for each agency's workforce as of the last day of each month." — re-found in the committed page,
+beside the page's list of what EHRI excludes (the Postal Service, the intelligence agencies and others),
+which the panel points to; a node never carries one population's sentence under the other's count. A
+node's count is a median 16.6% lower than March 2025's (177 nodes carry both, median ratio 0.834; the other five
+are FedScope's carried forward; OFCCP 474 → 76, ICE 20,692 → 28,674), which is a fact about the workforce and the
+table's date, not a correction.
+
+**Pay stays on FedScope, and says so.** FWD's `annualized_adjusted_basic_pay` is per record, 47% REDACTED
+(Defense and the three military departments entirely, Homeland Security 76%, Justice 66%, 47.3% overall; measured on the stream on 2026-11-03 and not kept in the aggregate, which has no pay column), and prints no average; a total over the rest would
+describe a different population from the headcount beside it. So `payrollOfficial` keeps FedScope's March
+2025 printed averages with their own count and period, and is now applied from FedScope's own derived records
+(`data/verification/fedscope_headcount_evidence.json`, the file `headcount_evidence.json` was until this
+date; `headcount_evidence.json` is FWD's) instead of off whatever headcount was stamped. The gate's
+"payroll beside a headcount for its period" relation is gone on purpose: a March 2025 payroll sits beside an
+August 2026 headcount, each dated, and the gate checks the payroll's own rows and count and that the node
+carries an official headcount of either source. 181 organisations carry a payroll, unchanged to the dollar.
+`headcount_table_violations` (one checker for both tables) re-reads the committed aggregate, the dictionary and
+the page — or, for a FedScope-sourced headcount, the committed zip — with its own stdlib reader (digests
+recomputed, the rows summing to the stream's record count, the dictionary's definition of `count`, the coverage
+sentence, the exclusion list and the included bodies in the page) and refuses a headcount that is not the table's
+count for the unit, a sub-element name the table does not print, components that are not exactly the agency's
+counted rows (the table's own total row set aside, by the matcher's rule), a wrong period, URL, date or coverage,
+a key the pipeline never writes, a post and an unknown source. **And it ties the block to the node it sits on**
+(the adversarial review's first finding: the count check alone passed a correct block moved to the wrong node):
+the node's name must be one of the keys the listed name answers to, `agencyMatched` must be above the node in the
+tree the gate walks, no table row may be carried by two nodes, and `wholeAgency`, `subtreeRecordsExceedIt` and the
+outside-the-branch flags are recomputed from the tree. The payroll is tied the same way (its rows must be one
+agency's counted rows or one sub-element, and the node's name must be that unit's), and a dispute must cite the
+source, period and file of the headcount beside it. `tests/test_fwd.py` and `tests/test_fwd_adoption.py` pin both
+directions, whole-block moves included.
+
+**GPO and the Tax Court are not "outside the file's coverage" (the review's second finding).** The
+Executive-Branch rule `match_fedscope` applies to FedScope flagged both under FWD, and the panel then said the
+number "may not describe it at all" — against OPM's own Data Sources page, which lists the Government Printing
+Office and the U.S. Tax Court among the legislative and judicial bodies the dataset includes.
+`fwd.INCLUDED_OUTSIDE_EXECUTIVE` is a reviewed table (node id → the page's label, re-checked against the committed
+page on every run; the gate mirrors it) and a record for one of those carries `listedAsIncludedOutsideExecutive`
+and says so, not `outsideStatedCoverage`; for any other body outside the Executive Branch the FWD sentence says the
+page does not list it. Measured on the rebuild: 186
+`employeesOfficialSource` and 185 `employeesOfficial` changed, 12 `cost_weight_dispute` (10 → 12), 191 nodes
+with an official headcount (182 before), **no cost, no payroll and no pay claim moved**. The source registry
+(`data/source_registry.json`) has a monthly `opm_fwd_employment` row (next release stated 2026-11-04) and
+FedScope as a closed record: OPM has published no edition after March 2025 and FedScope's address answers
+301 to data.opm.gov, though nothing read says FedScope is retired. A new edition is taken by running
+`scripts/fetch_fwd_aggregate.py` (it reads the listing, streams the newest edition once and records the
+stream's digest); the monthly job reports the edition as due and does not stream 1.66 GB itself.
+`CURATION.md` §35.
+
 **What the civilian staff are paid, off the same rows (`fedscope_payroll.py`,
 since 2026-10-08, the owner's ask: "a good total cost of everyone combined").**
 The FedScope row that gives a headcount also prints `AVGSAL`, "The average
 employee annualized adjusted basic pay." in the data dictionary's own words.
-`payrollOfficial` is stamped only beside an `employeesOfficialSource` stamped on
-the same build, so every refusal above binds unchanged, never on a post: the
+`payrollOfficial` was stamped only beside an `employeesOfficialSource` stamped on
+the same build; since 2026-11-03 it is applied from FedScope's own records (see
+the Federal Workforce Data paragraphs above), so every refusal above still binds
+unchanged, never on a post: the
 total (count × printed average, summed over the record's sub-agency rows — OPM
 prints no total, and each average is rounded to the dollar, so it is exact to
 half a dollar per head), the count, total ÷ count, and on a multi-row agency the
@@ -5142,10 +5227,11 @@ that one import is the only thing the smoke check cannot prove.
 ### Exact-node costs, and what the graph does not claim
 
 `docs/EXACT_NODE_COSTS.md` is the standing answer to "why is most of this
-graph an estimate". 172 of 5,510 nodes (3.1%; 139 of 5,402 when this was
+graph an estimate". 173 of 5,527 nodes (3.1%, as the gate counts them on
+2026-12-06; 172 of 5,510 earlier, 139 of 5,402 when this was
 first written, 160 until the nine header sums and the AmeriCorps alias of
-2026-10-06, 170 until COPS and Ginnie Mae on 2026-10-07) carry a cost a record names for them; those cover **99.0% of
-the anchor**, so the apportioned figures
+2026-10-06, 170 until COPS and Ginnie Mae on 2026-10-07) carry a cost a record names for them; those cover **98.9% of
+the anchor** (99.0% in the earlier count), so the apportioned figures
 subdivide measured money rather than invent it — which does not make a
 subdivision a measurement. **Since 2026-09-09 the site does not show one by
 default**, by the owner's decision: a node with no measured cost of its own
@@ -6075,7 +6161,7 @@ publishing which medical centres sit in which new network.
 ### The source registry (`data_pipeline/freshness.py`, since 2026-10-22)
 
 `data/source_registry.json` is one row per source the graph publishes a figure
-or a piece of evidence from — 27 rows — each with the reviewer's statement of
+or a piece of evidence from — 28 rows (27 when first derived) — each with the reviewer's statement of
 the publisher's cycle (eight cadence kinds), a publication lag and an overdue
 margin in days, how the copy's date is READ (off the graph root, off the
 maximum of a block field, off the fixtures' own fetch records, or a stated
@@ -6094,7 +6180,10 @@ reader's date; the `official_pages` row is read per node from `lastVerified`.
 The gate mirrors the derivation stdlib-only (`source_registry_expected`) and
 refuses any difference; `tests/test_source_registry.py` pins the two equal.
 First derivation: 23 current, 1 newer edition expected (the Treasury
-statement), 2 overdue (FedScope, the AUSA pay chart), 1 closed record.
+statement), 2 overdue (FedScope, the AUSA pay chart), 1 closed record (as first derived; since
+2026-11-03 FedScope is itself a closed record and Federal Workforce Data a monthly source: 25 current,
+1 overdue, 2 closed; the statuses move with the day, and the build of 2026-12-06 reads 21 current, 4 newer edition
+expected, 1 overdue, 2 closed).
 `CURATION.md` §28.
 
 ### The change history, the budget and the review queue (`data_pipeline/changes.py`, since 2026-10-22)
@@ -6136,13 +6225,50 @@ check and `build_change_history.py --record` (exit 3 = held). The report is
 `output/update_cycle_report.json`; `data/audit/update_cycles.json` counts
 cycles, and `--publish` is refused until three consecutive held cycles were
 clean. The workflow runs `--hold` monthly and on demand, uploads the report
-and opens a pull request from an `update/` branch; merging it is the publish
-step, and nothing pushes to `main`. `CURATION.md` §30.
+and pushes an `update/` branch, from which it opens a pull request where the
+repository lets Actions do so (this one does not: the run prints the compare
+link and a person opens it); merging it is the publish step, and nothing pushes
+to `main`. `CURATION.md` §30.
 
-The Monthly Treasury Statement is asked for on every cycle whatever the
-registry's status says: its 20-day lag estimate fell after the 16th, so every
-other month's statement was never requested. The API answers outright, and the
-cycle records `nothing_newer` when there is none.
+**The fiscal-year rollover and the schedule's retries (since 2026-12-01, `CURATION.md` §36).** The first statement of a
+fiscal year changes what every measured cost means (the figures are fiscal-year-to-date), and a rehearsal of the
+2026-11-16 cycle with the October 2026 statement showed the change budget passing it: anchor $7.40tn → $0.77tn, median
+measured cost to 7.9%. `anchor_fiscal_year_changes` is the seventh budget rule and HOLDS such a build for a person
+(October to December belong to the next fiscal year; two statements in one year never trip it; the gate accepts a
+six-rule entry recorded before 2026-12-01). A scheduled cycle held by that rule alone is recorded `designedHold` and
+neither counts toward nor breaks the clean streak; it is `designedHold` only when the entry for THIS build says so, its anchors really cross into a later fiscal year and the
+summary's stated fiscal year, where it states one, is the record date's own (`update_cycle.designed_hold`); the gate refuses an
+entry whose stated year contradicts its record date with the rule recorded as passing, an anchor whose recorded fiscal year is
+not its date's, a history that is not newest first, and a latest entry whose fiscal years are not the graph's. The scheduled run of 2026-11-16 itself
+did run, ten hours late
+(GitHub created the event at 19:36Z for a 09:17Z cron; run 43941153197): it finished clean (its `update_cycles.json` record
+says `clean` true and `held` false; the verdict sentence is in `output/update_cycle_report.json` and the branch's commit
+subject, `CURATION.md` §36.1), recorded the first of the three
+clean scheduled cycles and pushed `update/2026-11-16-43941153197`, but opened no pull request because the repository
+forbids Actions to open them, so its record sat on that branch alone. Merge `48b72ff` carries it into the pull request 15
+tree; on 2026-12-06 GitHub's `main` did not have it (`gh api` on `data/audit/update_cycles.json` at `main`: three records,
+none from the schedule). A scheduled cycle counts only once its record is merged into `main`, because the streak is read
+from the checkout's `update_cycles.json`. The change budget also compares each build with the graph committed at `main`, so
+the held cycle that moves the anchor into a new fiscal year has to be merged before the next firing, or that firing meets the
+same rollover and is a designed hold too (`CURATION.md` §36.4: with December held by design and merged, and January's merged
+before February's firing, the third clean scheduled cycle is expected on 2027-02-16). The workflow
+fires on the 16th to 18th, so a skipped or late event is retried; only one scheduled cycle per calendar month runs.
+`scripts/update_cycle_guard.sh decide` skips a scheduled firing when a pull request of this repository (any state, its branch
+deleted or not) has the month's branch `update/scheduled-YYYY-MM` as its head, or when that branch is on the remote and an open
+`update-cycle` issue names it; a branch with neither is announced, not re-run, and a person who wants a month run again after
+closing its pull request starts a dispatch, whose record does not count toward the three scheduled cycles; and where the repository forbids Actions to open pull requests `announce` keeps one issue open (the job itself
+stays green, so the issue is what is meant to reach a person: by our reading of GitHub's notification pages, not observed here, a new
+issue notifies and an edited body does not; `issues: write`), and a cycle that crashed pushes nothing and fails the run
+(`CURATION.md` §36.2; run against a local origin and a stub `gh` by `tests/test_update_cycle.py`, never against GitHub).
+The script's own month guard reads `main`'s record, so it cannot see a record on an unmerged branch. The statement's
+registry lag is 15 days with a 35-day margin. Not decided, the owner's: whether the headline should stay the last COMPLETED fiscal year with the new
+year published beside it as a year-to-date line (§36.3).
+
+The Monthly Treasury Statement is asked for on every cycle whatever the registry's status says (since 2026-12-05): the
+API answers outright, and the cycle records `nothing_newer` when there is none. It was added against the registry's old
+20-day lag, which fell after the 16th, so every other month's statement was never requested (the scheduled run of
+2026-11-16 did not ask for October's). With the lag now 15 days the registry also calls the statement due from the 16th, so
+the two overlap on purpose; what the lag still decides is the status the registry, the report and the panel print.
 
 A re-fetched file is judged against the committed copy (the byte floor is the
 smaller of `minBytes` and half the copy; `contentCheck.perFixture` names the
@@ -6154,7 +6280,7 @@ re-fetching its listings would drop the claims built on them.
 
 ### Export and download (`scripts/export_flat_csv.py`, since 2026-10-22)
 
-`output/nodes.csv` is one row per node in tree order, 52 columns, each read
+`output/nodes.csv` is one row per node in tree order, 55 columns, each read
 off the node's published fields: the cost as published (blank, never zero,
 where none is), the sourced figures of other kinds with period and URL, the
 pay headline in the panel's own order with its document count, existence and
@@ -6190,7 +6316,7 @@ rename withdraws the claim.
 ### The three agent phases
 
 Three runbooks, run in order over the same nodes (5,195 when the runbooks
-were written, 5,402 on 2026-09-18; 5,510 today), each with a harness
+were written, 5,402 on 2026-09-18; 5,527 on 2026-12-06), each with a harness
 that refuses what it cannot adjudicate — and since 2026-09-20 a fourth, phase
 1c's `EVIDENCE_TRIAGE_RUNBOOK.md`, which batches with `node_audit.py next`,
 records through `nominate.py record` and adds no writer. All four write
@@ -6310,9 +6436,10 @@ never handed out for page nomination — 4,382 positions would produce 4,382
 identical refusals — but a position *can* carry a cost nomination, its rate of
 basic pay, which is never the unit's cost.
 
-The standing numbers this work exists to move: 358 of 890 organisations have
-no candidate page at all, so the verifier can never reach them; and 172 of
-5,510 nodes carry a cost identified for themselves (294 of 807 and 139 of
+The standing numbers this work exists to move: 368 of 907 organisations have
+no candidate page at all, so the verifier can never reach them; and 173 of
+5,527 nodes carry a cost identified for themselves (both as printed on 2026-12-06;
+358 of 890 and 172 of 5,510 in the earlier count, 294 of 807 and 139 of
 5,402 when this was written). `nominate.py status --kind
 source` prints the first and `validate_published_graph.py` the second; those
 are the copies to trust, and neither is restated by hand any more.

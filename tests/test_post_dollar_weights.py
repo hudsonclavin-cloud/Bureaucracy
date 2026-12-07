@@ -145,11 +145,19 @@ class GateTests(unittest.TestCase):
         # was the example until 2026-10-22, when the Total--Benefits Programs
         # alias measured the VBA and left the NCA and the BVA with no dollar
         # figure, so that set fell back to a subtree split, where posts count.)
+        # The figures are fiscal-year-to-date, so the first months of a fiscal year can
+        # net Labor below zero (the October 2026 statement does: -$88.4m). Then the unlined
+        # units are withheld (`treasury_pool_negative`) and the lines the graph has no node for
+        # are the exact excess Labor declares; the identity still holds to the cent with that
+        # declared figure added, and no post carries a share either way.
         dol = by_id["exec-dept-dol"]
         self.assertEqual(dol.get("child_cost_basis"), "dollars")
         shown = sum(c["resolved_total_amount"] for c in dol["children"]
                     if c.get("resolved_total_amount") is not None)
-        self.assertAlmostEqual(shown, dol["resolved_total_amount"], places=1)
+        declared = dol.get("treasury_pool_negative") or 0
+        self.assertAlmostEqual(shown + declared, dol["resolved_total_amount"], places=1)
+        self.assertEqual([c["id"] for c in dol["children"]
+                          if "position" in str(c.get("type", "")).lower() and c.get("resolved_total_amount") is not None], [])
         self.assertEqual(sum(1 for n in nodes if n.get("cost_basis") == POST_UNWEIGHTED_BASIS), 68)
 
 

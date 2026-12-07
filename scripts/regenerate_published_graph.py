@@ -89,7 +89,7 @@ def main(argv: list[str]) -> int:
         if summary is None or usable_budget_total({"budgetSummary": summary}) is None:
             raise SystemExit(f"{args.treasury_rows} carries no Total Outlays line; nothing to anchor on.")
         # Repository-relative, so the same statement rebuilds the same bytes on a
-        # runner and on a laptop (the first scheduled run wrote its own checkout path).
+        # runner and on a laptop (a run on GitHub's runner, started by hand, wrote its own checkout path).
         try:
             summary["statement_file"] = Path(args.treasury_rows).resolve().relative_to(PROJECT_ROOT).as_posix()
         except ValueError:

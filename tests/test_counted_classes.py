@@ -17,6 +17,7 @@ import copy
 import json
 import unittest
 import unittest.mock
+from datetime import date
 from pathlib import Path
 
 from data_pipeline.exporter.build_graph import DEFAULT_BASE_GRAPH, index_tree, load_base_graph
@@ -38,7 +39,11 @@ from scripts.validate_published_graph import (
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 GRAPH = PROJECT_ROOT / "output" / "graph.json"
-TODAY = "2026-10-01"
+#: The real date. It was the fixed 2026-10-01, and the update job re-fetches the Code sections these records
+#: are built from (registry row us_code_sections): a block made from a re-fetched file carries that later
+#: retrieval date, which the gate refuses as a date in its future, so a fixed day passes only until the first
+#: re-fetch of a changed section (simulated with the sections' meta dated 2027-09-19: found 2026-12-06).
+TODAY = date.today().isoformat()
 
 
 def _label(node):
@@ -394,9 +399,10 @@ class GateTests(unittest.TestCase):
 
 
 USTR_CLASS = "Deputy United States Trade Representatives (3)"
-#: 19 U.S.C. 2171 was fetched on 2026-10-06, after the file's TODAY; the gate
-#: refuses a retrieval date in its future, so these checks run as of 2026-10-07.
-USTR_TODAY = "2026-10-07"
+#: 19 U.S.C. 2171 was fetched on 2026-10-06, after the fixed TODAY this file then had, and the gate
+#: refuses a retrieval date in its future, so these checks had their own fixed day (2026-10-07).
+#: They take the real date now, as TODAY does.
+USTR_TODAY = TODAY
 USTR_MEMBERS = (
     "exec-eop-ustr-deputy-ustr-wto-multilateral-affairs",
     "exec-eop-ustr-deputy-ustr-americas",
