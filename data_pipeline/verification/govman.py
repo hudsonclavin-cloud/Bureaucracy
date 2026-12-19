@@ -804,6 +804,7 @@ def apply_govman_org_evidence(
                 node["placementMatchedText"] = record.get("listedName")
                 node["placementMethod"] = ORG_PLACEMENT_METHOD
                 node.pop("placementCheckable", None)
+                node.pop("placementUrlsRead", None)  # a listing replaces the negative
                 stats["placements_listed"] += 1
         else:
             other = org_by_key.get(canonical_name_key(parent_listed)) or []

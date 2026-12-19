@@ -434,6 +434,27 @@
   ]
  },
  {
+  "key": "source_overdue:cc0d17d48fc4",
+  "kind": "source_overdue",
+  "status": "open",
+  "opened": "2026-12-19",
+  "closed": null,
+  "nodeId": null,
+  "nodeName": null,
+  "detail": "Federal Workforce Data civilian employment (headcount by agency and sub-element): the edition for 2026-09-30 was expected by 2026-11-09; the copy in use is dated 2026-08-31",
+  "documents": [
+   {
+    "role": "the registry",
+    "says": "expected by 2026-11-09, overdue after 2026-12-09"
+   },
+   {
+    "role": "the copy in use",
+    "url": "https://data.opm.gov/api/v1/files/employment?current=true",
+    "says": "dated 2026-08-31, read 2026-11-03"
+   }
+  ]
+ },
+ {
   "key": "verification_failure:cf2eeb8c69f9",
   "kind": "verification_failure",
   "status": "open",
@@ -766,6 +787,27 @@
    {
     "role": "this graph (curated)",
     "says": "names it Emerging Threats & Spending Oversight"
+   }
+  ]
+ },
+ {
+  "key": "verification_failure:5593bc7fe379",
+  "kind": "verification_failure",
+  "status": "open",
+  "opened": "2026-12-19",
+  "closed": null,
+  "nodeId": "exec-dept-doj-div-enrd",
+  "nodeName": "Environment & Natural Resources Division",
+  "detail": "a document was read and does not carry this node's name (not_found); a name question or a curation decision",
+  "documents": [
+   {
+    "role": "own_official_page",
+    "url": "https://www.justice.gov/enrd",
+    "says": "does not carry the name Environment & Natural Resources Division"
+   },
+   {
+    "role": "this graph (curated)",
+    "says": "names it Environment & Natural Resources Division"
    }
   ]
  },

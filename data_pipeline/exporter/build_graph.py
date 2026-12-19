@@ -276,6 +276,8 @@ MINIMAL_GRAPH_FIELDS = (
     "placementVerified", "placementVerifiedAt", "placementUrl", "placementMethod",
     "placementMatchedText", "placementMatchRule", "placementMatchedIn",
     "placementCheckable", "placementDirectoryDisagreement", "placementDirectoryAncestor",
+    # the pages a not-listed placement read, so the negative names them
+    "placementUrlsRead",
     # what a name's own stated count says, and what the tree carries
     "childrenIncomplete", "statedChildCount", "carriedChildCount", "representsPosts",
     # the three pay blocks, each a different kind of claim

@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-07T00:33:26.695881+00:00",
+  "timestamp": "2026-12-19T06:59:15.516963+00:00",
   "mode": "offline_regeneration",
   "note": "Rebuilt from the curated base graph and the Treasury anchor already published; no crawler ran. See scripts/regenerate_published_graph.py.",
   "nodes_before": 5498,
@@ -22,12 +22,12 @@
   "promoted_nodes_written": 0,
   "promotion_stats": {},
   "verification_breakdown": {
-    "partial": 484,
-    "verified": 552,
-    "unverified": 4491
+    "partial": 486,
+    "verified": 554,
+    "unverified": 4487
   },
-  "average_confidence_score": 0.75,
-  "verified_node_count": 552,
+  "average_confidence_score": 0.76,
+  "verified_node_count": 554,
   "treasury_total_fetched": false,
   "build_validation": {
     "initial_node_count": 1090,
@@ -49,13 +49,13 @@
     "explicitly_root_attached_nodes": 1,
     "relationship_counts": {},
     "verification_status_counts": {
-      "partial": 484,
-      "verified": 552,
-      "unverified": 4491
+      "partial": 486,
+      "verified": 554,
+      "unverified": 4487
     },
-    "verified_node_count": 552,
+    "verified_node_count": 554,
     "dropped_placeholder_nodes": 0,
-    "average_confidence_score": 0.75,
+    "average_confidence_score": 0.76,
     "pipeline_summary": {
       "initial_node_count": 1090,
       "raw_nodes_loaded": 1090,
@@ -385,22 +385,22 @@
       }
     },
     "verification_evidence": {
-      "confirmed": 551,
-      "not_found": 29,
-      "inconclusive": 1975,
-      "fetch_failed": 1065,
+      "confirmed": 556,
+      "not_found": 30,
+      "inconclusive": 1976,
+      "fetch_failed": 1060,
       "not_checkable": 288,
-      "own_page_confirmations": 383,
-      "parent_page_confirmations": 168,
+      "own_page_confirmations": 387,
+      "parent_page_confirmations": 169,
       "unknown_node": 10,
       "unknown_status": 0,
-      "urls_added": 645,
+      "urls_added": 650,
       "stale_claims_cleared": 1061,
       "alias_confirmations": 0,
       "alias_records_without_a_row": 0,
       "placements_refused_alias": 0,
-      "placements_evidenced": 311,
-      "placements_checked_not_listed": 239,
+      "placements_evidenced": 318,
+      "placements_checked_not_listed": 237,
       "placements_stale_parent": 0,
       "placements_stale_name": 0,
       "existence_stale_name": 0,
@@ -408,7 +408,8 @@
       "existence_folded": 68,
       "placements_folded": 73,
       "placement_only": 0,
-      "unread_stamped": 1065,
+      "unread_stamped": 1060,
+      "placements_not_listed_with_urls": 237,
       "existence_from_placement": 17
     },
     "directory_evidence": {
@@ -637,8 +638,8 @@
       "stale_name": 0,
       "is_a_post": 0,
       "urls_added": 190,
-      "method_kept": 160,
-      "method_set": 30,
+      "method_kept": 161,
+      "method_set": 29,
       "failed_checks_withdrawn": 0,
       "placements_listed": 4,
       "placements_disagree": 1,
@@ -726,8 +727,8 @@
     },
     "no_document_evidence": {
       "organisations": 885,
-      "with_method": 647,
-      "unread": 71,
+      "with_method": 651,
+      "unread": 66,
       "stamped": 166,
       "kinds": {
         "name_too_generic": 8,
@@ -739,7 +740,7 @@
         "not_on_a_gov_host": 29
       },
       "refusals": {
-        "latest_record_nominates_a_page": 1
+        "latest_record_nominates_a_page": 2
       },
       "no_record": 0
     },
@@ -811,14 +812,14 @@
       "sources": 28,
       "refused": [],
       "counts": {
-        "current": 21,
+        "current": 20,
         "newer_edition_expected": 4,
-        "overdue": 1,
+        "overdue": 2,
         "recheck_due": 0,
         "closed_record": 2,
         "copy_date_unknown": 0
       },
-      "asOf": "2026-12-07"
+      "asOf": "2026-12-19"
     },
     "budget_reconciliation": {
       "nodes_seen": 5527,
@@ -866,11 +867,11 @@
     },
     "proof_status_counts": {
       "root": 1,
-      "proven": 1089,
-      "baseline": 4437
+      "proven": 1092,
+      "baseline": 4434
     },
-    "nodes_with_sources": 1090,
-    "nodes_without_sources": 4437,
+    "nodes_with_sources": 1093,
+    "nodes_without_sources": 4434,
     "resolved_cost_node_count": 870,
     "unresolved_cost_node_count": 4657,
     "estimated_cost_node_count": 697,
@@ -896,9 +897,9 @@
     "graph_summary": {
       "verified_treasury_total": 7395799983313.23,
       "verification_status_counts": {
-        "partial": 484,
-        "verified": 552,
-        "unverified": 4491
+        "partial": 486,
+        "verified": 554,
+        "unverified": 4487
       },
       "cost_status_counts": {
         "root_total": 1,
@@ -920,11 +921,11 @@
       },
       "proof_status_counts": {
         "root": 1,
-        "proven": 1089,
-        "baseline": 4437
+        "proven": 1092,
+        "baseline": 4434
       },
-      "nodes_with_sources": 1090,
-      "nodes_without_sources": 4437,
+      "nodes_with_sources": 1093,
+      "nodes_without_sources": 4434,
       "resolved_cost_node_count": 870,
       "unresolved_cost_node_count": 4657,
       "estimated_cost_node_count": 697,
@@ -951,12 +952,12 @@
     "audit_report": {
       "summary": {
         "total_nodes": 5527,
-        "nodes_with_errors": 4855,
-        "nodes_with_warnings": 4975,
-        "warning_only_nodes": 535,
+        "nodes_with_errors": 4852,
+        "nodes_with_warnings": 4974,
+        "warning_only_nodes": 537,
         "severity_counts": {
-          "warning": 11019,
-          "error": 13751
+          "warning": 11012,
+          "error": 13748
         },
         "issue_counts": {
           "estimated_cost": 697,
@@ -964,9 +965,9 @@
           "low_cost_confidence": 697,
           "missing_cost": 4657,
           "unavailable_cost_status": 4657,
-          "missing_source_urls": 4437,
-          "low_confidence": 4437,
-          "unverified": 4491
+          "missing_source_urls": 4434,
+          "low_confidence": 4434,
+          "unverified": 4487
         },
         "cost_status_counts": {
           "root_total": 1,
@@ -979,14 +980,14 @@
           "unverified": 5354
         },
         "verification_status_counts": {
-          "partial": 476,
-          "verified": 560,
-          "unverified": 4491
+          "partial": 478,
+          "verified": 562,
+          "unverified": 4487
         },
         "proof_status_counts": {
           "root": 1,
-          "proven": 1089,
-          "baseline": 4437
+          "proven": 1092,
+          "baseline": 4434
         },
         "warning_cost_statuses": [
           "allocated",
@@ -998,23 +999,23 @@
       "nodes_checked": 5527,
       "nodes_allowed": 5527,
       "nodes_rejected": 0,
-      "trusted_exceptions_applied": 4855
+      "trusted_exceptions_applied": 4852
     },
     "export_verification_status_counts": {
-      "partial": 484,
-      "verified": 552,
-      "unverified": 4491
+      "partial": 486,
+      "verified": 554,
+      "unverified": 4487
     },
-    "export_verified_node_count": 552,
-    "export_average_confidence_score": 0.75,
+    "export_verified_node_count": 554,
+    "export_average_confidence_score": 0.76,
     "pre_export_audit_summary": {
       "total_nodes": 5527,
-      "nodes_with_errors": 4855,
-      "nodes_with_warnings": 4975,
-      "warning_only_nodes": 535,
+      "nodes_with_errors": 4852,
+      "nodes_with_warnings": 4974,
+      "warning_only_nodes": 537,
       "severity_counts": {
-        "warning": 11019,
-        "error": 13751
+        "warning": 11012,
+        "error": 13748
       },
       "issue_counts": {
         "estimated_cost": 697,
@@ -1022,9 +1023,9 @@
         "low_cost_confidence": 697,
         "missing_cost": 4657,
         "unavailable_cost_status": 4657,
-        "missing_source_urls": 4437,
-        "low_confidence": 4437,
-        "unverified": 4491
+        "missing_source_urls": 4434,
+        "low_confidence": 4434,
+        "unverified": 4487
       },
       "cost_status_counts": {
         "root_total": 1,
@@ -1037,14 +1038,14 @@
         "unverified": 5354
       },
       "verification_status_counts": {
-        "partial": 476,
-        "verified": 560,
-        "unverified": 4491
+        "partial": 478,
+        "verified": 562,
+        "unverified": 4487
       },
       "proof_status_counts": {
         "root": 1,
-        "proven": 1089,
-        "baseline": 4437
+        "proven": 1092,
+        "baseline": 4434
       },
       "warning_cost_statuses": [
         "allocated",
@@ -1076,8 +1077,8 @@
     "duplicate_child_rollups_dropped": 0,
     "proof_status_counts_before_cull": {
       "root": 1,
-      "proven": 1089,
-      "baseline": 4437
+      "proven": 1092,
+      "baseline": 4434
     },
     "published_node_count": 5527,
     "treasury_lines_carried_forward": 172

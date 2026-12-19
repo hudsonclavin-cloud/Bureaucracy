@@ -8260,6 +8260,71 @@ def extends_published_name(name_key, published_keys):
     return None
 
 
+PLACEMENT_EVIDENCE_PATH = PROJECT_ROOT / "data" / "verification" / "evidence.json"
+
+
+def placement_urls_read_violations(nodes, tree_parents, label, evidence_path=None):
+    """`placementUrlsRead`: the pages a not-listed placement read, mirrored.
+
+    The verifier records `urlsRead` on a `not_listed` placement block (only
+    pages it actually read, never one that failed). The published field must be
+    exactly that record's pages, for the parent the tree gives the node, and
+    nothing else: beside `placementVerified: true` it would say a page was read
+    and did not list a unit the same node claims is listed; a URL the record
+    does not carry would be a page nobody read; a non-.gov/.mil host is not an
+    official page; and a block recorded against another parent says nothing
+    about this edge. Read stdlib-only off the committed evidence file (read at
+    call time, so a test may point it elsewhere). Refused in both directions:
+    a record that carries official pages for the edge, whose node does not
+    publish them.
+    """
+    path = Path(evidence_path) if evidence_path else Path(globals()["PLACEMENT_EVIDENCE_PATH"])
+    try:
+        records = json.loads(path.read_text(encoding="utf-8")).get("nodes") or {}
+    except (OSError, ValueError, AttributeError):
+        records = {}
+    out = []
+    for node in nodes:
+        node_id = str(node.get("id") or "")
+        tree_parent = str(tree_parents.get(node_id) or "")
+        record = records.get(node_id)
+        block = record.get("placement") if isinstance(record, dict) else None
+        carried = []
+        if (
+            isinstance(block, dict)
+            and block.get("status") == "not_listed"
+            and tree_parent
+            and str(block.get("parentId") or "") == tree_parent
+        ):
+            carried = [str(u) for u in (block.get("urlsRead") or []) if isinstance(u, str)]
+        published = node.get("placementUrlsRead")
+        if published is None:
+            official = [u for u in carried if host_of(u).endswith((".gov", ".mil"))]
+            if node.get("placementVerified") is False and official:
+                out.append("{} was checked and not listed, and its record carries {} page(s) read, but the node does not publish them".format(label(node), len(official)))
+            continue
+        if node.get("placementVerified") is not False:
+            out.append("{} publishes pages read beside placementVerified {!r}".format(label(node), node.get("placementVerified")))
+            continue
+        if not isinstance(published, list) or not published or not all(isinstance(u, str) and u for u in published):
+            out.append("{} placementUrlsRead is not a non-empty list of URL strings".format(label(node)))
+            continue
+        if len(set(published)) != len(published):
+            out.append("{} placementUrlsRead repeats a page".format(label(node)))
+        if str(node.get("placementParentId") or "") != tree_parent:
+            out.append("{} placementUrlsRead sits beside a parent the tree does not give".format(label(node)))
+            continue
+        if not carried:
+            out.append("{} placementUrlsRead has no not-listed record for the parent the tree gives it".format(label(node)))
+            continue
+        for url in published:
+            if not host_of(url).endswith((".gov", ".mil")):
+                out.append("{} placementUrlsRead names {!r}, which is not a .gov/.mil page".format(label(node), url))
+            elif url not in carried:
+                out.append("{} placementUrlsRead names {!r}, which its record does not carry as read".format(label(node), url))
+    return out
+
+
 def host_of(url):
     """The URL's real host, lowercased, or "".
 
@@ -12443,6 +12508,10 @@ def main(argv):
             placement_wrong_parent.append("{} claims parent {!r}, tree has {!r}".format(label(node), claimed, actual))
     gate.check("every placement claim has an official URL and a date", placement_unbacked)
     gate.check("every placement claim names the parent the tree actually has", placement_wrong_parent)
+    gate.check(
+        "the pages a not-listed placement read are the committed record's own, for the parent the tree gives, on .gov/.mil hosts, and never beside a listing",
+        placement_urls_read_violations(nodes, tree_parents, label),
+    )
 
     gate.check("no node claims a failed check beside a source", failure_beside_source)
     gate.check("an unread page says which host, why, and when, and never beside a page method", unread_violations)

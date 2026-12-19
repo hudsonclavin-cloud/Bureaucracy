@@ -167,6 +167,10 @@ EVIDENCE_OWNED_FIELDS = (
     "placementMethod",
     "placementMatchedIn",
     "placementCheckable",
+    # The pages a not-listed placement read (the record's `urlsRead`: only
+    # pages actually read, never one that failed), so the negative names what
+    # was read. Withdrawn each build with the placement result it explains.
+    "placementUrlsRead",
     "verificationMatchedIn",
     # The label as the page prints it and the rule that let it count, both
     # stamped only when the rule was the committee fold below: a reader must
@@ -1592,6 +1596,19 @@ def apply_evidence_to_tree(
             node["placementParentId"] = actual_parent
             node["placementVerifiedAt"] = block.get("checkedAt")
             stats["placements_checked_not_listed"] += 1
+            # Which pages were read, from the record and from nowhere else.
+            # Official hosts only (the verifier reads no other kind), each
+            # once, in the order the verifier read them.
+            read: list[str] = []
+            for url in block.get("urlsRead") or []:
+                url = str(url or "")
+                if url and url not in read and classify_source_url(url) == "official_site":
+                    read.append(url)
+            if read:
+                node["placementUrlsRead"] = read
+                stats["placements_not_listed_with_urls"] = stats.get("placements_not_listed_with_urls", 0) + 1
+            else:
+                stats["placements_not_listed_without_urls"] = stats.get("placements_not_listed_without_urls", 0) + 1
 
     # "No evidence recorded" and "could not be checked" are different states.
     # Most organisations sit under a curated grouping ("The Cabinet") that

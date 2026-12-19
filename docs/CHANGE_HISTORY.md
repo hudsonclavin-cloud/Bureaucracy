@@ -5,7 +5,7 @@ the graph just built, `output/change_history.json` and `data/audit/review_queue.
 Do not edit by hand. `docs/DEFINITION_OF_DONE.md` Part 2 ("Change history"), criterion 5
 (the change budget) and criterion 7 (the review queue).
 
-**Review queue: 60 open**, 0 resolved, 24 closed. The queue is the only thing a person is asked to look at between cycles.
+**Review queue: 62 open**, 0 resolved, 24 closed. The queue is the only thing a person is asked to look at between cycles.
 
 ### Open: `measured_cost_moved_with_new_statement` (7)
 
@@ -76,7 +76,7 @@ Do not edit by hand. `docs/DEFINITION_OF_DONE.md` Part 2 ("Change history"), cri
   - the curated file: employees ~550
   - OPM Federal Workforce Data 2026-08: employees 293 — https://data.opm.gov/data/blob/download/chunked/employment_202608_1.txt?customFileName=employment_202608_1.txt&fileType=application/json
 
-### Open: `verification_failure` (39)
+### Open: `verification_failure` (40)
 
 - opened 2026-10-22 — Children & Families (`leg-senate-cmte-health-education-labor-pensions-sub-children-families`): a document was read and does not carry this node's name (not_in_official_list); a name question or a curation decision
   - senate_committee_list: does not carry the name Children & Families — https://www.senate.gov/general/committee_membership/committee_memberships_SSHR.xml
@@ -126,6 +126,9 @@ Do not edit by hand. `docs/DEFINITION_OF_DONE.md` Part 2 ("Change history"), cri
 - opened 2026-10-22 — Emerging Threats & Spending Oversight (`leg-senate-cmte-homeland-security-governmental-affairs-sub-emerging-threats-spending-oversight`): a document was read and does not carry this node's name (not_in_official_list); a name question or a curation decision
   - senate_committee_list: does not carry the name Emerging Threats & Spending Oversight — https://www.senate.gov/general/committee_membership/committee_memberships_SSGA.xml
   - this graph (curated): names it Emerging Threats & Spending Oversight
+- opened 2026-12-19 — Environment & Natural Resources Division (`exec-dept-doj-div-enrd`): a document was read and does not carry this node's name (not_found); a name question or a curation decision
+  - own_official_page: does not carry the name Environment & Natural Resources Division — https://www.justice.gov/enrd
+  - this graph (curated): names it Environment & Natural Resources Division
 - opened 2026-10-22 — House Administrative Offices (`leg-house-admin`): a document was read and does not carry this node's name (not_found); a name question or a curation decision
   - own_official_page: does not carry the name House Administrative Offices — https://www.house.gov/the-house-explained/officers-and-organizations
   - this graph (curated): names it House Administrative Offices
@@ -196,13 +199,46 @@ Do not edit by hand. `docs/DEFINITION_OF_DONE.md` Part 2 ("Change history"), cri
   - own_official_page: does not carry the name USSOCOM — Special Operations Command — https://www.socom.mil/
   - this graph (curated): names it USSOCOM — Special Operations Command
 
-### Open: `source_overdue` (1)
+### Open: `source_overdue` (2)
 
 - opened 2026-10-22: U.S. Attorneys' Administratively Determined pay plan chart: the edition for 2026-01-12 was expected by 2026-03-13; the copy in use is dated 2025-01-12
   - the registry: expected by 2026-03-13, overdue after 2026-05-12
   - the copy in use: dated 2025-01-12, read 2026-11-16 — https://www.justice.gov/usao/career-center/salary-information/administratively-determined-pay-plan-charts
+- opened 2026-12-19: Federal Workforce Data civilian employment (headcount by agency and sub-element): the edition for 2026-09-30 was expected by 2026-11-09; the copy in use is dated 2026-08-31
+  - the registry: expected by 2026-11-09, overdue after 2026-12-09
+  - the copy in use: dated 2026-08-31, read 2026-11-03 — https://data.opm.gov/api/v1/files/employment?current=true
 
 ## Builds, newest first
+
+### 2026-12-19T06:59:15.516963+00:00 — within the budget
+
+the Treasury anchor is still the statement of 2026-09-30; 5,527 nodes before and 5,527 after (0 added, 0 removed, 0 newly marked replaced, 0 renamed); 0 measured costs moved, 0 gained a measured figure, 0 lost one; 0 estimates moved; pay claims 1,258 -> 1,258 (0 added, 0 withdrawn, 0 changed figure); verification or placement methods: 11 added, 0 withdrawn, 1 changed; within the change budget.
+
+- `node_count_drops`: ok — 5,527 nodes before, 5,527 after; 0 removed
+- `anchor_lost`: ok — anchor record date after: 2026-09-30
+- `anchor_period_goes_backwards`: ok — anchor 2026-09-30 -> 2026-09-30
+- `measured_cost_moved_without_a_new_statement`: ok — the statement is unchanged (2026-09-30) and 0 measured costs moved
+- `pay_claims_withdrawn_above_5_percent`: ok — 0 of 1,258 pay claims withdrawn (0.0%; the limit is 5%)
+- `rebuilt_without_a_statement`: ok — the build read a statement
+- `anchor_fiscal_year_changes`: ok — the anchor stays in fiscal year 2026
+
+Methods added (11):
+
+- Cybersecurity & Infrastructure Security Agency (CISA) (`exec-dept-dhs-cisa`), `verificationMethod` name_labelled_on_own_official_page
+- Federal Law Enforcement Training Centers (FLETC) (`exec-dept-dhs-fletc`), `verificationMethod` name_labelled_on_own_official_page
+- Civil Division (`exec-dept-doj-div-civil`), `placementMethod` name_labelled_on_parent_official_page
+- Civil Division (`exec-dept-doj-div-civil`), `verificationMethod` name_labelled_on_own_official_page
+- Civil Rights Division (`exec-dept-doj-div-civil-rights`), `placementMethod` name_labelled_on_parent_official_page
+- Criminal Division (`exec-dept-doj-div-criminal`), `placementMethod` name_labelled_on_parent_official_page
+- Environment & Natural Resources Division (`exec-dept-doj-div-enrd`), `placementMethod` name_labelled_on_parent_official_page
+- National Security Division (`exec-dept-doj-div-nsd`), `placementMethod` name_labelled_on_parent_official_page
+- Office on Violence Against Women (`exec-dept-doj-office-violence-against-women`), `placementMethod` name_labelled_on_parent_official_page
+- Office of the Solicitor General (`exec-dept-doj-solicitor`), `placementMethod` name_labelled_on_parent_official_page
+- Office of the Solicitor General (`exec-dept-doj-solicitor`), `verificationMethod` name_labelled_on_own_official_page
+
+Sources whose copy changed:
+
+- `official_pages`: 2026-10-28 → 2026-12-19 (current)
 
 ### 2026-12-07T00:33:26.695881+00:00 — within the budget
 
@@ -283,14 +319,6 @@ the Treasury anchor is still the statement of 2026-09-30; 5,526 nodes before and
 - `measured_cost_moved_without_a_new_statement`: ok — the statement is unchanged (2026-09-30) and 0 measured costs moved
 - `pay_claims_withdrawn_above_5_percent`: ok — 0 of 1,258 pay claims withdrawn (0.0%; the limit is 5%)
 - `rebuilt_without_a_statement`: ok — the build read a statement
-
-Nodes added (1):
-
-- Defense Acquisition University (`exec-dept-defense-agency-defense-acquisition-university`)
-
-Methods added (1):
-
-- Defense Acquisition University (`exec-dept-defense-agency-defense-acquisition-university`), `verificationMethod` listed_in_us_government_manual
 
 ### 2026-11-02T19:21:10.425726+00:00 — within the budget
 

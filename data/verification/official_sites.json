@@ -62,7 +62,8 @@
   "https://www.defense.gov/About/"
  ],
  "exec-dept-doj": [
-  "https://www.justice.gov/about"
+  "https://www.justice.gov/about",
+  "https://www.justice.gov/agencies/chart/grid"
  ],
  "exec-dept-doi": [
   "https://www.doi.gov/whoweare"
