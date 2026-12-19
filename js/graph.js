@@ -21,12 +21,12 @@ const DENSITY_HOLD_FRAMES = 80;
 //: depth together (3,785 nodes in one frame, measured by
 //: scripts/frontend_stability.mjs on a tree opened to depth 5), which reads
 //: as the picture glitching. Each node waits a delay fixed by its id, spread
-//: over TIER_STAGGER_MS so the level arrives over about a fifth of a second,
+//: over TIER_STAGGER_MS so the level arrives over about a third of a second,
 //: then grows or shrinks over TIER_FADE_MS. It is a drawing state only: no
 //: size or colour a lens states is touched, the ramp ends at exactly the
 //: scale the node would have had, and a still camera ends every ramp within
 //: TIER_STAGGER_MS + TIER_FADE_MS.
-const TIER_STAGGER_MS = 220;
+const TIER_STAGGER_MS = 320;
 const TIER_FADE_MS = 200;
 const MAX_NODES = 100000;
 const MAX_DEPTH = 20;
