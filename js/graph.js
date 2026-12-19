@@ -309,6 +309,11 @@ export function createGovernmentGraph({
   const tempVecD = new THREE.Vector3();
   let probeCache = null;
   let reducedMotionQuery = null;
+  // The last label pass, kept by reference for getLabelProbe (read-only).
+  let lastLabelPass = null;
+  let lastLabelPassCount = 0;
+  let lastBroodSubjects = null;
+  let lastBroodShown = 0;
   const tempMat4 = new THREE.Matrix4();
   const tempQuat = new THREE.Quaternion();
   const tempScale = new THREE.Vector3();
@@ -1565,11 +1570,14 @@ export function createGovernmentGraph({
       const labelScale = getLabelDistanceScale(label.sprite.position);
       label.sprite.position.y += NODE_RADIUS * 1.6 + 3.8 * labelScale;
       label.sprite.scale.set(24 * labelScale, 7.4 * labelScale, 1);
-      candidates.push({ sprite: label.sprite, priority, brood: true });
+      candidates.push({ sprite: label.sprite, priority, brood: true, kind: "brood", target: nodeObj });
     }
     for (let i = shown.length; i < state.broodLabels.length; i += 1) {
       state.broodLabels[i].sprite.visible = false;
     }
+    // Kept by reference for getLabelProbe: the subjects past the pool.
+    lastBroodSubjects = subjects;
+    lastBroodShown = shown.length;
     return candidates;
   }
 
@@ -2105,19 +2113,76 @@ export function createGovernmentGraph({
     return bounds;
   }
 
+  // Label memory, so two labels that merely touch do not trade places every
+  // frame. Measured (docs/LABEL_STABILITY_FINDINGS.md): at rest and under a
+  // +-2% wobble labels never reversed; in motion a label sitting on the edge
+  // of a page panel or of another label was hidden and shown again up to 32
+  // times in one +-8% wobble. One rule, which changes neither which of two
+  // clearly overlapping labels wins nor lets two shown labels overlap:
+  // a label that was HIDDEN on the last pass must be clear of the panels and
+  // of every higher-priority label by LABEL_CLEARANCE_PX to come back, while
+  // one that was SHOWN is hidden only by a real overlap. The selection's own
+  // label is never made to wait. A label whose node was not drawn on the last
+  // pass has no memory (it is new) and comes at once, as it goes at once.
+  // Tried and dropped, because removing either changed nothing the check
+  // could see once this was in: a priority bonus for the shown label, and a
+  // minimum time hidden after a collision.
+  const LABEL_CLEARANCE_PX = 8;
+  // One memory per kind of label: the branches are halo ids at every tier and
+  // a selected branch's child badge can name the same node, so one id can be
+  // a cluster's, a halo's and a brood's at once.
+  const labelMemory = { cluster: new Map(), halo: new Map(), brood: new Map(), caption: new Map() };
+  const labelMemories = [labelMemory.cluster, labelMemory.halo, labelMemory.brood, labelMemory.caption];
+  let labelPassSerial = 0;
+
+  // The label's record: whether it was shown on the previous pass. Allocates
+  // only the first time a node is seen as a candidate.
+  function labelMemoryFor(candidate) {
+    const target = candidate.target;
+    const id = candidate.kind === "cluster" ? target?.data?.sourceId : target?.data?.id;
+    if (id === undefined || id === null) {
+      return null;
+    }
+    const memory = labelMemory[candidate.kind];
+    let rec = memory.get(id);
+    if (!rec) {
+      rec = { shown: false, serial: -2 };
+      memory.set(id, rec);
+    } else if (rec.serial !== labelPassSerial - 1) {
+      // Not a candidate on the last pass (its node was not drawn): a new label.
+      rec.shown = false;
+    }
+    return rec;
+  }
+
+  function labelsClash(a, b, margin) {
+    return !(a.right + margin < b.left || a.left - margin > b.right || a.bottom + margin < b.top || a.top - margin > b.bottom);
+  }
+
   function suppressOverlappingLabels(candidates) {
     const accepted = [];
     const chrome = getChromeRects();
     const broodBounds = broodScreenBounds(candidates);
+    labelPassSerial += 1;
+    for (const candidate of candidates) {
+      candidate.rec = labelMemoryFor(candidate);
+      candidate.held = 0;
+    }
     candidates.sort((a, b) => b.priority - a.priority);
+    let margin = 0;
+    const collides = (box) => chrome.some((other) => labelsClash(box, other, margin)) || accepted.some((other) => labelsClash(box, other, margin));
     for (const candidate of candidates) {
       if (!candidate.sprite.visible) {
         continue;
       }
+      const rec = candidate.rec;
+      margin = rec && !rec.shown && rec.serial === labelPassSerial - 1 && candidate.priority < 1_000_000 ? LABEL_CLEARANCE_PX : 0;
       let bounds = measureLabelBounds(candidate.sprite, candidate.priority);
       let blocked = false;
-      if (candidate.context && broodBounds && labelBoundsIntersect(bounds, broodBounds)) {
+      let contextBlocked = false;
+      if (candidate.context && broodBounds && labelsClash(bounds, broodBounds, margin)) {
         blocked = true;
+        contextBlocked = labelsClash(bounds, broodBounds, 0);
       }
       // A Whole caption running past the side of the stage slides back in.
       if (candidate.nudge && candidate.sprite.visible) {
@@ -2135,7 +2200,6 @@ export function createGovernmentGraph({
           bounds = { ...bounds, left: bounds.left + slide, right: bounds.right + slide };
         }
       }
-      const collides = (box) => chrome.some((other) => labelBoundsIntersect(box, other)) || accepted.some((other) => labelBoundsIntersect(box, other));
       if (!blocked) {
         blocked = collides(bounds);
       }
@@ -2156,11 +2220,36 @@ export function createGovernmentGraph({
           break;
         }
       }
+      // The margin only ever keeps a hidden label hidden: if it would have
+      // been placed without one, the margin is what held it (for the probe).
+      if (blocked && margin > 0 && !contextBlocked && !collides0(bounds, chrome, accepted)) {
+        candidate.held = 2;
+      }
       candidate.sprite.visible = !blocked;
+      candidate.box = bounds;
+      if (rec) {
+        rec.shown = !blocked;
+        rec.serial = labelPassSerial;
+      }
       if (!blocked) {
         accepted.push(bounds);
       }
     }
+    if (labelPassSerial % 64 === 0) {
+      for (const memory of labelMemories) {
+        for (const [id, rec] of memory) {
+          if (labelPassSerial - rec.serial > 64) {
+            memory.delete(id);
+          }
+        }
+      }
+    }
+    lastLabelPass = candidates;
+    lastLabelPassCount += 1;
+  }
+
+  function collides0(box, chrome, accepted) {
+    return chrome.some((other) => labelsClash(box, other, 0)) || accepted.some((other) => labelsClash(box, other, 0));
   }
 
   // The name badge under the pointer, as the node (or group) it names. The
@@ -4156,7 +4245,7 @@ export function createGovernmentGraph({
       if (state.highlightedPathIds.has(clusterObj.data.sourceId)) {
         priority += 150_000;
       }
-      candidates.push({ sprite: label.sprite, priority, context });
+      candidates.push({ sprite: label.sprite, priority, context, kind: "cluster", target: clusterObj });
       labelIndex += 1;
     }
 
@@ -4253,7 +4342,7 @@ export function createGovernmentGraph({
         // `nudge`: a patch's caption that would collide moves up or down
         // rather than being dropped, now that they are large enough to read.
         // Not the root's: moved, it would read as the name of a patch.
-        labelCandidates.push({ sprite: haloLabel.sprite, priority, nudge: nodeObj.depth > 0 });
+        labelCandidates.push({ sprite: haloLabel.sprite, priority, nudge: nodeObj.depth > 0, kind: "caption", target: nodeObj });
         continue;
       }
       if (massCentre) {
@@ -4269,7 +4358,7 @@ export function createGovernmentGraph({
       if (state.highlightedPathIds.has(nodeObj.data.id)) {
         priority += 150_000;
       }
-      labelCandidates.push({ sprite: haloLabel.sprite, priority });
+      labelCandidates.push({ sprite: haloLabel.sprite, priority, kind: "halo", target: nodeObj });
     }
 
     for (let i = haloCandidates.length; i < state.haloMeshes.length; i += 1) {
@@ -5469,6 +5558,74 @@ export function createGovernmentGraph({
     // canvas in CSS pixels, how wide it is drawn, and whether a reader opened
     // it. Read-only. The arrays keep their identity while the loaded set does
     // not change, so a recorder can compare frames by index.
+    // Per-label account of the last label pass, for scripts/frontend_label_stability.mjs
+    // and nothing else. Read-only and allocated only when called: the pass
+    // itself stores a reference to its candidate list and each candidate's
+    // final screen box. `cause` says why a label is not shown (chrome: a
+    // page panel; label: a higher-priority label; context: the selection's
+    // brood; behind: behind the camera; nosprite: past the brood pool;
+    // unplaced: never reached the overlap pass). `drawn` is whether the node
+    // (or cluster) the label names is itself drawn; `x`,`y` is that node's
+    // centre in canvas CSS pixels.
+    getLabelProbe() {
+      const out = { pass: lastLabelPassCount, frame: state.frame, labels: [], chrome: getChromeRects().map((r) => ({ l: r.left, r: r.right, t: r.top, b: r.bottom })) };
+      const list = lastLabelPass || [];
+      const shownBoxes = [];
+      for (const c of list) {
+        if (c.sprite.visible && c.box) {
+          shownBoxes.push(c);
+        }
+      }
+      for (const c of list) {
+        const target = c.target;
+        const isCluster = c.kind === "cluster";
+        const id = isCluster ? String(target.data?.sourceId || target.data?.id || "") : String(target.data?.id || "");
+        const shown = Boolean(c.sprite.visible);
+        let cause = "shown";
+        if (!shown) {
+          cause = "unplaced";
+          const b = c.box;
+          if (c.held === 2) {
+            cause = "clearance";
+          } else if (b) {
+            const z = projectWorldToScreen(c.sprite.position).z;
+            if (z < -1 || z > 1) {
+              cause = "behind";
+            } else if (getChromeRects().some((r) => labelBoundsIntersect(b, r))) {
+              cause = "chrome";
+            } else if (shownBoxes.some((o) => o !== c && o.priority >= c.priority && labelBoundsIntersect(b, o.box))) {
+              cause = "label";
+            } else {
+              cause = c.context ? "context" : "label";
+            }
+          }
+        }
+        let drawn;
+        let p;
+        if (isCluster) {
+          drawn = Boolean(target.renderVisible);
+          p = projectWorldToScreen(target.pos);
+        } else {
+          drawn = Boolean(target.renderVisible && !target.culled && !target.clustered && !(target.densityCapped && target !== state.selectedNode && target !== state.rootObj));
+          p = projectWorldToScreen(target.pos);
+        }
+        const b = c.box;
+        out.labels.push({
+          kind: c.kind, id, shown, cause, drawn, priority: c.priority,
+          x: p.x, y: p.y, z: p.z,
+          l: b ? b.left : 0, r: b ? b.right : 0, t: b ? b.top : 0, b: b ? b.bottom : 0,
+          selected: Boolean(!isCluster && target === state.selectedNode),
+          brood: Boolean(c.brood),
+        });
+      }
+      if (lastBroodSubjects) {
+        for (let i = lastBroodShown; i < lastBroodSubjects.length; i += 1) {
+          const t = lastBroodSubjects[i].nodeObj;
+          out.labels.push({ kind: "brood", id: String(t.data?.id || ""), shown: false, cause: "nosprite", drawn: true, priority: lastBroodSubjects[i].priority, x: 0, y: 0, z: 0, l: 0, r: 0, t: 0, b: 0, selected: false, brood: true });
+        }
+      }
+      return out;
+    },
     getVisibilityProbe() {
       // Twice in one frame (the check's recorder and its camera driver) is one pass.
       if (probeCache && probeCache.stampFrame === state.frame) {
