@@ -1,5 +1,6 @@
 import { createGovernmentGraph } from "./graph.js?v=20261206a";
 import { loadMergedGraphData } from "./graphLoader.js?v=20261206a";
+import { buildMoneyBar } from "./moneyBar.js?v=20261206a";
 
 const shouldBootUi = (() => {
   if (typeof window === "undefined") {
@@ -3778,6 +3779,15 @@ function buildTreasurySumLines(node) {
   const head = document.createElement("strong");
   head.textContent = `How the total adds up — Table 5, statement of ${String(block.statementDate || "")}:`;
   host.appendChild(head);
+  // The same parts as one bar (js/moneyBar.js, shared with the Directory): a
+  // segment per printed part, negatives left of the zero line, the net total
+  // marked, a part that landed on a node a control that selects it.
+  const bar = buildMoneyBar(node, {
+    select: (id) => { revealAndSelect(id); },
+    canSelect: () => Boolean(state.graph),
+    listBelow: true,
+  });
+  if (bar) host.appendChild(bar);
   const list = document.createElement("ul");
   list.className = "info-cost-components";
   list.setAttribute("aria-label", "The parts the statement prints beneath this unit's header, and where each landed");
