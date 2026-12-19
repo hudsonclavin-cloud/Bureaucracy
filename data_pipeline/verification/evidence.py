@@ -61,7 +61,7 @@ from typing import Any, Callable, Sequence
 
 from data_pipeline.exporter.build_graph import canonical_name_key, is_post_node
 from data_pipeline.json_io import load_json_file
-from data_pipeline.processors.normalize_nodes import classify_source_url, verify_node_sources
+from data_pipeline.processors.normalize_nodes import classify_source_url, document_key, verify_node_sources
 from data_pipeline.verification.aliases import (
     ALIAS_FIELD,
     ALIAS_SCOPE_NODE,
@@ -167,6 +167,10 @@ EVIDENCE_OWNED_FIELDS = (
     "placementMethod",
     "placementMatchedIn",
     "placementCheckable",
+    # The pages a not-listed placement read (the record's `urlsRead`: only
+    # pages actually read, never one that failed), so the negative names what
+    # was read. Withdrawn each build with the placement result it explains.
+    "placementUrlsRead",
     "verificationMatchedIn",
     # The label as the page prints it and the rule that let it count, both
     # stamped only when the rule was the committee fold below: a reader must
@@ -1257,6 +1261,25 @@ def clear_evidence_fields(node: dict[str, Any], official_urls: set[str]) -> bool
     return touched
 
 
+def page_on_record_for_parent(url: Any, parent_id: str | None, sites: dict[str, list[str]] | None) -> bool:
+    """Is this page still a candidate under the parent's own key?
+
+    A placement that rests on a page is a claim about the PARENT'S page, so the
+    page must still be one `official_sites.json` files under that parent. The
+    comparison is by document (an #anchor, a trailing slash or http/https is
+    not a different page; a redirect to another address is, and the record
+    stores the candidate it fetched, never the address it landed on, so none
+    arises). `sites is None` means no sites file was handed in: nothing to
+    check against, so nothing is refused.
+    """
+    if sites is None:
+        return True
+    if not parent_id or not url:
+        return False
+    key = document_key(str(url))
+    return any(document_key(str(known)) == key for known in sites.get(str(parent_id), []))
+
+
 def apply_evidence_to_tree(
     root: dict[str, Any],
     evidence: dict[str, dict[str, Any]],
@@ -1526,6 +1549,12 @@ def apply_evidence_to_tree(
         if listed and not evidence_names_this_node(str(node.get("name") or ""), listed.get("matchedText"), node):
             stats["placements_stale_name"] += 1
             listed = None
+        if listed and not page_on_record_for_parent(listed.get("url"), actual_parent, sites):
+            # The page the claim rests on is no longer one of this parent's
+            # (the entry was removed or moved to another key). The listing is
+            # a fact about a page nobody now files under the parent.
+            stats["placements_page_off_record"] = stats.get("placements_page_off_record", 0) + 1
+            listed = None
         if listed and classify_source_url(str(listed.get("url") or "")) == "official_site":
             node["placementVerified"] = True
             node["placementUrl"] = str(listed["url"])
@@ -1588,10 +1617,37 @@ def apply_evidence_to_tree(
                 stats["existence_from_placement"] = stats.get("existence_from_placement", 0) + 1
         elif block and block.get("status") == PLACEMENT_NOT_LISTED and str(block.get("parentId") or "") == str(actual_parent or ""):
             # Read and not listed. Recorded so it is auditable; claims nothing.
+            # Which pages were read, from the record and from nowhere else.
+            # Official hosts only (the verifier reads no other kind), each
+            # once, in the order the verifier read them -- and only pages that
+            # are STILL on record under this parent: a negative that cites a
+            # page the parent no longer carries says nothing about the parent.
+            read: list[str] = []
+            off_record = 0
+            for url in block.get("urlsRead") or []:
+                url = str(url or "")
+                if url and url not in read and classify_source_url(url) == "official_site":
+                    if page_on_record_for_parent(url, actual_parent, sites):
+                        read.append(url)
+                    else:
+                        off_record += 1
+            if sites is not None and not read:
+                # Nothing it read is the parent's page now: not published, and
+                # the node falls back to what a node with no placement record
+                # gets (placementCheckable: false where the parent has no entry).
+                stats["placements_not_listed_page_off_record"] = stats.get("placements_not_listed_page_off_record", 0) + 1
+                continue
             node["placementVerified"] = False
             node["placementParentId"] = actual_parent
             node["placementVerifiedAt"] = block.get("checkedAt")
             stats["placements_checked_not_listed"] += 1
+            if off_record:
+                stats["placements_not_listed_pages_dropped_off_record"] = stats.get("placements_not_listed_pages_dropped_off_record", 0) + off_record
+            if read:
+                node["placementUrlsRead"] = read
+                stats["placements_not_listed_with_urls"] = stats.get("placements_not_listed_with_urls", 0) + 1
+            else:
+                stats["placements_not_listed_without_urls"] = stats.get("placements_not_listed_without_urls", 0) + 1
 
     # "No evidence recorded" and "could not be checked" are different states.
     # Most organisations sit under a curated grouping ("The Cabinet") that

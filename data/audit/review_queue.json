@@ -392,6 +392,90 @@
   ]
  },
  {
+  "key": "method_withdrawn:dc2c9d7f2f23",
+  "kind": "method_withdrawn",
+  "status": "open",
+  "opened": "2026-12-19",
+  "closed": null,
+  "nodeId": "leg-support-aoc",
+  "nodeName": "Architect of the Capitol",
+  "detail": "placementMethod name_labelled_on_parent_official_page withdrawn: the record was withdrawn or no longer applies",
+  "documents": [
+   {
+    "role": "the previous record",
+    "url": "https://www.aoc.gov/explore-capitol-campus/buildings-grounds",
+    "says": "name_labelled_on_parent_official_page"
+   },
+   {
+    "role": "this build",
+    "says": "the record was withdrawn or no longer applies"
+   }
+  ]
+ },
+ {
+  "key": "method_withdrawn:e10a7678e3d7",
+  "kind": "method_withdrawn",
+  "status": "open",
+  "opened": "2026-12-19",
+  "closed": null,
+  "nodeId": "leg-support-loc",
+  "nodeName": "Library of Congress",
+  "detail": "placementMethod name_labelled_on_parent_official_page withdrawn: the record was withdrawn or no longer applies",
+  "documents": [
+   {
+    "role": "the previous record",
+    "url": "https://www.aoc.gov/explore-capitol-campus/buildings-grounds",
+    "says": "name_labelled_on_parent_official_page"
+   },
+   {
+    "role": "this build",
+    "says": "the record was withdrawn or no longer applies"
+   }
+  ]
+ },
+ {
+  "key": "method_withdrawn:585563aac32a",
+  "kind": "method_withdrawn",
+  "status": "open",
+  "opened": "2026-12-19",
+  "closed": null,
+  "nodeId": "exec-ind-nara",
+  "nodeName": "National Archives & Records Administration (NARA)",
+  "detail": "placementMethod name_labelled_on_parent_official_page withdrawn: the record was withdrawn or no longer applies",
+  "documents": [
+   {
+    "role": "the previous record",
+    "url": "https://www.archives.gov/presidential-libraries",
+    "says": "name_labelled_on_parent_official_page"
+   },
+   {
+    "role": "this build",
+    "says": "the record was withdrawn or no longer applies"
+   }
+  ]
+ },
+ {
+  "key": "method_withdrawn:dda09e099190",
+  "kind": "method_withdrawn",
+  "status": "open",
+  "opened": "2026-12-19",
+  "closed": null,
+  "nodeId": "leg-support-usbg",
+  "nodeName": "United States Botanic Garden",
+  "detail": "placementMethod name_labelled_on_parent_official_page withdrawn: the record was withdrawn or no longer applies",
+  "documents": [
+   {
+    "role": "the previous record",
+    "url": "https://www.aoc.gov/explore-capitol-campus/buildings-grounds",
+    "says": "name_labelled_on_parent_official_page"
+   },
+   {
+    "role": "this build",
+    "says": "the record was withdrawn or no longer applies"
+   }
+  ]
+ },
+ {
   "key": "placement_directory_disagreement:e2e49c0f5b0d",
   "kind": "placement_directory_disagreement",
   "status": "open",
@@ -434,6 +518,27 @@
   ]
  },
  {
+  "key": "source_overdue:cc0d17d48fc4",
+  "kind": "source_overdue",
+  "status": "open",
+  "opened": "2026-12-19",
+  "closed": null,
+  "nodeId": null,
+  "nodeName": null,
+  "detail": "Federal Workforce Data civilian employment (headcount by agency and sub-element): the edition for 2026-09-30 was expected by 2026-11-09; the copy in use is dated 2026-08-31",
+  "documents": [
+   {
+    "role": "the registry",
+    "says": "expected by 2026-11-09, overdue after 2026-12-09"
+   },
+   {
+    "role": "the copy in use",
+    "url": "https://data.opm.gov/api/v1/files/employment?current=true",
+    "says": "dated 2026-08-31, read 2026-11-03"
+   }
+  ]
+ },
+ {
   "key": "verification_failure:cf2eeb8c69f9",
   "kind": "verification_failure",
   "status": "open",
@@ -451,27 +556,6 @@
    {
     "role": "this graph (curated)",
     "says": "names it Children & Families"
-   }
-  ]
- },
- {
-  "key": "verification_failure:d90ad00baa3d",
-  "kind": "verification_failure",
-  "status": "open",
-  "opened": "2026-10-22",
-  "closed": null,
-  "nodeId": "leg-support",
-  "nodeName": "Congressional Support Agencies",
-  "detail": "a document was read and does not carry this node's name (not_found); a name question or a curation decision",
-  "documents": [
-   {
-    "role": "own_official_page",
-    "url": "https://www.aoc.gov/explore-capitol-campus/buildings-grounds",
-    "says": "does not carry the name Congressional Support Agencies"
-   },
-   {
-    "role": "this graph (curated)",
-    "says": "names it Congressional Support Agencies"
    }
   ]
  },
@@ -823,7 +907,7 @@
   "documents": [
    {
     "role": "own_official_page",
-    "url": "https://rules.house.gov/about/subcommittees",
+    "url": "https://www.house.gov/committees",
     "says": "does not carry the name House Committees"
    },
    {
@@ -850,48 +934,6 @@
    {
     "role": "this graph (curated)",
     "says": "names it Human Rights & the Law"
-   }
-  ]
- },
- {
-  "key": "verification_failure:812d70de1843",
-  "kind": "verification_failure",
-  "status": "open",
-  "opened": "2026-10-22",
-  "closed": null,
-  "nodeId": "exec-independent",
-  "nodeName": "Independent Establishments & Government Corporations",
-  "detail": "a document was read and does not carry this node's name (not_found); a name question or a curation decision",
-  "documents": [
-   {
-    "role": "own_official_page",
-    "url": "https://www.archives.gov/presidential-libraries",
-    "says": "does not carry the name Independent Establishments & Government Corporations"
-   },
-   {
-    "role": "this graph (curated)",
-    "says": "names it Independent Establishments & Government Corporations"
-   }
-  ]
- },
- {
-  "key": "verification_failure:94fcb9109fcf",
-  "kind": "verification_failure",
-  "status": "open",
-  "opened": "2026-10-22",
-  "closed": null,
-  "nodeId": "jud-support",
-  "nodeName": "Judicial Support Organizations",
-  "detail": "a document was read and does not carry this node's name (not_found); a name question or a curation decision",
-  "documents": [
-   {
-    "role": "own_official_page",
-    "url": "https://www.uscourts.gov/about-federal-courts/defender-services",
-    "says": "does not carry the name Judicial Support Organizations"
-   },
-   {
-    "role": "this graph (curated)",
-    "says": "names it Judicial Support Organizations"
    }
   ]
  },
@@ -1732,6 +1774,90 @@
     "role": "the copy in use",
     "url": "https://www.opm.gov/data/datasets/",
     "says": "dated 2025-03-31, read 2026-09-08"
+   }
+  ]
+ },
+ {
+  "key": "verification_failure:d90ad00baa3d",
+  "kind": "verification_failure",
+  "status": "closed",
+  "opened": "2026-10-22",
+  "closed": "2026-12-19",
+  "nodeId": "leg-support",
+  "nodeName": "Congressional Support Agencies",
+  "detail": "a document was read and does not carry this node's name (not_found); a name question or a curation decision",
+  "documents": [
+   {
+    "role": "own_official_page",
+    "url": "https://www.aoc.gov/explore-capitol-campus/buildings-grounds",
+    "says": "does not carry the name Congressional Support Agencies"
+   },
+   {
+    "role": "this graph (curated)",
+    "says": "names it Congressional Support Agencies"
+   }
+  ]
+ },
+ {
+  "key": "verification_failure:5593bc7fe379",
+  "kind": "verification_failure",
+  "status": "closed",
+  "opened": "2026-12-19",
+  "closed": "2026-12-19",
+  "nodeId": "exec-dept-doj-div-enrd",
+  "nodeName": "Environment & Natural Resources Division",
+  "detail": "a document was read and does not carry this node's name (not_found); a name question or a curation decision",
+  "documents": [
+   {
+    "role": "own_official_page",
+    "url": "https://www.justice.gov/enrd",
+    "says": "does not carry the name Environment & Natural Resources Division"
+   },
+   {
+    "role": "this graph (curated)",
+    "says": "names it Environment & Natural Resources Division"
+   }
+  ]
+ },
+ {
+  "key": "verification_failure:812d70de1843",
+  "kind": "verification_failure",
+  "status": "closed",
+  "opened": "2026-10-22",
+  "closed": "2026-12-19",
+  "nodeId": "exec-independent",
+  "nodeName": "Independent Establishments & Government Corporations",
+  "detail": "a document was read and does not carry this node's name (not_found); a name question or a curation decision",
+  "documents": [
+   {
+    "role": "own_official_page",
+    "url": "https://www.archives.gov/presidential-libraries",
+    "says": "does not carry the name Independent Establishments & Government Corporations"
+   },
+   {
+    "role": "this graph (curated)",
+    "says": "names it Independent Establishments & Government Corporations"
+   }
+  ]
+ },
+ {
+  "key": "verification_failure:94fcb9109fcf",
+  "kind": "verification_failure",
+  "status": "closed",
+  "opened": "2026-10-22",
+  "closed": "2026-12-19",
+  "nodeId": "jud-support",
+  "nodeName": "Judicial Support Organizations",
+  "detail": "a document was read and does not carry this node's name (not_found); a name question or a curation decision",
+  "documents": [
+   {
+    "role": "own_official_page",
+    "url": "https://www.uscourts.gov/about-federal-courts/defender-services",
+    "says": "does not carry the name Judicial Support Organizations"
+   },
+   {
+    "role": "this graph (curated)",
+    "says": "names it Judicial Support Organizations"
    }
   ]
  },

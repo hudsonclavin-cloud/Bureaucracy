@@ -737,6 +737,7 @@ def apply_position_evidence(
                 node["placementMatchedText"] = record.get("listedTitle")
                 node["placementMethod"] = PLUM_PLACEMENT_METHOD
                 node.pop("placementCheckable", None)
+                node.pop("placementUrlsRead", None)  # a listing replaces the negative
                 stats["placements_listed"] += 1
         verify_node_sources(node)
     return stats

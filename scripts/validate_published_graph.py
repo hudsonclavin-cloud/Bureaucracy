@@ -8260,6 +8260,191 @@ def extends_published_name(name_key, published_keys):
     return None
 
 
+PLACEMENT_EVIDENCE_PATH = PROJECT_ROOT / "data" / "verification" / "evidence.json"
+PLACEMENT_SITES_PATH = PROJECT_ROOT / "data" / "verification" / "official_sites.json"
+
+
+def placement_exporter_official(url):
+    """`classify_source_url(url) == "official_site"`, mirrored stdlib-only.
+
+    Not `is_official_site`: the exporter reads `urlparse(url).netloc` (so a port
+    or userinfo is part of the "host"), and the question this gate asks is what
+    the EXPORTER publishes. A `https://a.gov:8080/` page is not an official site
+    to the exporter and would be to a hostname-based reading.
+    """
+    try:
+        host = urlparse(str(url or "")).netloc.lower()
+    except ValueError:
+        return False
+    if "federalregister.gov" in host:
+        return False
+    if any(host == d or host.endswith("." + d) for d in GOVERNMENT_DATASET_HOSTS):
+        return False
+    return host.endswith(".gov") or host.endswith(".mil")
+
+
+def official_sites_for_placement(sites_path=None):
+    """node id -> candidate URLs of `official_sites.json`, or None if unreadable."""
+    path = Path(sites_path) if sites_path else Path(globals()["PLACEMENT_SITES_PATH"])
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    sites = {}
+    for node_id, value in payload.items():
+        if str(node_id).startswith("_"):
+            continue
+        urls = value if isinstance(value, list) else [value]
+        cleaned = [u.strip() for u in urls if isinstance(u, str) and u.strip().startswith("http")]
+        if cleaned:
+            sites[str(node_id)] = cleaned
+    return sites
+
+
+def page_filed_under_parent(url, parent_id, sites):
+    """Mirror of `evidence.page_on_record_for_parent`: sites None -> nothing to check."""
+    if sites is None:
+        return True
+    if not parent_id or not url:
+        return False
+    key = document_key(str(url))
+    return any(document_key(str(known)) == key for known in sites.get(str(parent_id), []))
+
+
+def placement_urls_read_violations(nodes, tree_parents, label, evidence_path=None, sites=None):
+    """`placementUrlsRead`: the pages a not-listed placement read, mirrored.
+
+    The verifier records `urlsRead` on a `not_listed` placement block (only
+    pages it actually read, never one that failed). The published field must be
+    EXACTLY the set of pages the exporter's rule publishes from that record, for
+    the parent the tree gives the node: the record's pages, each once, that the
+    exporter classifies as an official site and that `official_sites.json` still
+    files under that parent. Beside `placementVerified: true` it would say a
+    page was read and did not list a unit the same node claims is listed; a URL
+    the record does not carry would be a page nobody read; a page the exporter
+    would not publish, or one the parent no longer carries, is not the parent's
+    page; a block recorded against another parent says nothing about this edge;
+    and a node that publishes SOME of the pages but not all is a negative that
+    hides part of what was read. A negative with no such page left is not
+    published at all. Read stdlib-only off the committed evidence and sites
+    files (at call time, so a test may point them elsewhere).
+    """
+    path = Path(evidence_path) if evidence_path else Path(globals()["PLACEMENT_EVIDENCE_PATH"])
+    try:
+        records = json.loads(path.read_text(encoding="utf-8")).get("nodes") or {}
+    except (OSError, ValueError, AttributeError):
+        records = {}
+    if sites is None:
+        sites = official_sites_for_placement()
+    out = []
+    for node in nodes:
+        node_id = str(node.get("id") or "")
+        tree_parent = str(tree_parents.get(node_id) or "")
+        record = records.get(node_id)
+        block = record.get("placement") if isinstance(record, dict) else None
+        carried = []
+        if (
+            isinstance(block, dict)
+            and block.get("status") == "not_listed"
+            and tree_parent
+            and str(block.get("parentId") or "") == tree_parent
+        ):
+            carried = [str(u) for u in (block.get("urlsRead") or []) if isinstance(u, str)]
+        expected = []
+        for u in carried:
+            if u and u not in expected and placement_exporter_official(u) and page_filed_under_parent(u, tree_parent, sites):
+                expected.append(u)
+        published = node.get("placementUrlsRead")
+        if published is None:
+            if node.get("placementVerified") is False and expected:
+                out.append("{} was checked and not listed, and its record carries {} page(s) read that its parent still files, but the node does not publish them".format(label(node), len(expected)))
+            elif node.get("placementVerified") is False and carried and sites is not None:
+                out.append("{} publishes a negative placement though no page its record read is on record under its parent".format(label(node)))
+            continue
+        if node.get("placementVerified") is not False:
+            out.append("{} publishes pages read beside placementVerified {!r}".format(label(node), node.get("placementVerified")))
+            continue
+        if not isinstance(published, list) or not published or not all(isinstance(u, str) and u for u in published):
+            out.append("{} placementUrlsRead is not a non-empty list of URL strings".format(label(node)))
+            continue
+        if len(set(published)) != len(published):
+            out.append("{} placementUrlsRead repeats a page".format(label(node)))
+        if str(node.get("placementParentId") or "") != tree_parent:
+            out.append("{} placementUrlsRead sits beside a parent the tree does not give".format(label(node)))
+            continue
+        if not carried:
+            out.append("{} placementUrlsRead has no not-listed record for the parent the tree gives it".format(label(node)))
+            continue
+        for url in published:
+            if not placement_exporter_official(url):
+                out.append("{} placementUrlsRead names {!r}, which the exporter does not publish as an official page".format(label(node), url))
+            elif url not in carried:
+                out.append("{} placementUrlsRead names {!r}, which its record does not carry as read".format(label(node), url))
+            elif not page_filed_under_parent(url, tree_parent, sites):
+                out.append("{} placementUrlsRead names {!r}, which is not on record under its parent".format(label(node), url))
+        missing = [u for u in expected if u not in published]
+        if missing:
+            out.append("{} placementUrlsRead leaves out {} of the page(s) its record read and its parent still files (e.g. {!r})".format(label(node), len(missing), missing[0]))
+    return out
+
+
+def placement_checkable_violations(nodes, tree_parents, label, sites=None):
+    """`placementCheckable: false` is stamped exactly where the exporter stamps it.
+
+    The exporter marks an organisation "could not be checked" only when it carries
+    no placement claim and its tree parent has no entry in `official_sites.json`.
+    So the stamp beside a parent that HAS pages on record is a lie about what was
+    tried, and a node with no claim and no such parent that lacks the stamp reads
+    as "no evidence recorded" where the truth is "no page to check against".
+    """
+    if sites is None:
+        sites = official_sites_for_placement()
+    if sites is None:
+        return []
+    out = []
+    for node in nodes:
+        node_id = str(node.get("id") or "")
+        parent = tree_parents.get(node_id)
+        if not parent or "position" in str(node.get("type") or "").casefold():
+            continue
+        stamped = node.get("placementCheckable") is False
+        expected = node.get("placementVerified") is None and str(parent) not in sites
+        if stamped and not expected:
+            if node.get("placementVerified") is not None:
+                out.append("{} is marked placement-uncheckable though it carries a placement claim".format(label(node)))
+            else:
+                out.append("{} is marked placement-uncheckable though its parent has pages on record".format(label(node)))
+        elif expected and not stamped:
+            out.append("{} has no placement claim and its parent has no page on record, but is not marked placement-uncheckable".format(label(node)))
+    return out
+
+
+def placement_page_on_record_violations(nodes, tree_parents, label, sites=None):
+    """A page-derived placement claim needs its page on record for the tree parent.
+
+    `name_labelled_on_parent_official_page` says the parent's own page lists the
+    node; the page it cites must still be one `official_sites.json` files under
+    the parent the tree gives the node. A parent whose entry was removed, or a
+    page moved to another key, leaves a claim about a page nobody files there.
+    """
+    if sites is None:
+        sites = official_sites_for_placement()
+    if sites is None:
+        return []
+    out = []
+    for node in nodes:
+        if node.get("placementMethod") != "name_labelled_on_parent_official_page":
+            continue
+        node_id = str(node.get("id") or "")
+        tree_parent = str(tree_parents.get(node_id) or "")
+        url = node.get("placementUrl")
+        if not page_filed_under_parent(url, tree_parent, sites):
+            out.append("{} placementUrl {!r} is not a page on record under its parent".format(label(node), url))
+    return out
+
+
 def host_of(url):
     """The URL's real host, lowercased, or "".
 
@@ -8414,6 +8599,8 @@ NODE_ALIASES = {
     "exec-ind-misc-privacy-civil-liberties-oversight-board-pclob": (
         "Privacy & Civil Liberties Oversight Board (PCLOB)",
         ("Privacy and Civil Liberties and Oversight Board",)),
+    "exec-dept-doj-div-enrd": ("Environment & Natural Resources Division",
+                               ("Energy and Natural Resources Division",)),
 }
 #: The blocks an alias may never appear on. An alias is a claim about two
 #: NAMES, and every one of these lands a NUMBER; each already has its own
@@ -11355,7 +11542,7 @@ def name_decisions_standing(nodes):
         else:
             standing.add(node_id)
             continue
-        if node is not None and node.get("verificationFailure"):
+        if source == "name_decisions" or (node is not None and node.get("verificationFailure")):
             stale[node_id] = why
     return standing, stale
 
@@ -12443,6 +12630,18 @@ def main(argv):
             placement_wrong_parent.append("{} claims parent {!r}, tree has {!r}".format(label(node), claimed, actual))
     gate.check("every placement claim has an official URL and a date", placement_unbacked)
     gate.check("every placement claim names the parent the tree actually has", placement_wrong_parent)
+    gate.check(
+        "the pages a not-listed placement read are exactly the committed record's own that the exporter publishes and the parent still files, and never beside a listing",
+        placement_urls_read_violations(nodes, tree_parents, label),
+    )
+    gate.check(
+        "placementCheckable is false exactly where the parent has no page on record and the node carries no placement claim",
+        placement_checkable_violations(nodes, tree_parents, label),
+    )
+    gate.check(
+        "a placement that rests on a parent's page cites a page still on record under that parent",
+        placement_page_on_record_violations(nodes, tree_parents, label),
+    )
 
     gate.check("no node claims a failed check beside a source", failure_beside_source)
     gate.check("an unread page says which host, why, and when, and never beside a page method", unread_violations)
@@ -13823,6 +14022,11 @@ def main(argv):
     open_negatives = [n for n in neither if n not in decided_negatives]
     print("  evidence gap         : {:,} of {:,} current organisations carry neither a verification method nor a recorded reason, or were checked and not found and left undecided (criterion 3); {:,} more were checked and not found and carry a standing decision to keep the name".format(
         len(open_negatives), len(current_orgs), len(decided_negatives)))
+    gate.check(
+        "every name decision still explains a negative the node it names carries",
+        ["{}: {}".format(k, v) for k, v in sorted(stale_decisions.items()) if k in {str(n.get("id")) for n in nodes}],
+    )
+    print("  name decisions       : {:,} row(s) stand, each beside a negative they explain".format(len(standing)))
     if stale_decisions:
         print("  stale decisions      : {:,} decision row(s) no longer stand against the graph: {}".format(len(stale_decisions), sorted(stale_decisions)[:5]))
     # Positions are 85% of this graph and carried no evidence of any kind

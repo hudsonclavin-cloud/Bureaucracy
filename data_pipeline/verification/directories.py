@@ -440,6 +440,7 @@ def apply_directory_evidence(
                 node["placementMatchedText"] = record.get("listedName")
                 node["placementMethod"] = words["placement_method"]
                 node.pop("placementCheckable", None)
+                node.pop("placementUrlsRead", None)  # a listing replaces the negative
                 stats["placements_listed"] += 1
         elif placement and placement.get("status") == STATUS_ANCESTOR:
             if placement.get("ancestorId") in _ancestors_of(node_id, parent_map):

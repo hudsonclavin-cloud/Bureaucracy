@@ -5,7 +5,22 @@ the graph just built, `output/change_history.json` and `data/audit/review_queue.
 Do not edit by hand. `docs/DEFINITION_OF_DONE.md` Part 2 ("Change history"), criterion 5
 (the change budget) and criterion 7 (the review queue).
 
-**Review queue: 60 open**, 0 resolved, 24 closed. The queue is the only thing a person is asked to look at between cycles.
+**Review queue: 62 open**, 0 resolved, 28 closed. The queue is the only thing a person is asked to look at between cycles.
+
+### Open: `method_withdrawn` (4)
+
+- opened 2026-12-19 — Architect of the Capitol (`leg-support-aoc`): placementMethod name_labelled_on_parent_official_page withdrawn: the record was withdrawn or no longer applies
+  - the previous record: name_labelled_on_parent_official_page — https://www.aoc.gov/explore-capitol-campus/buildings-grounds
+  - this build: the record was withdrawn or no longer applies
+- opened 2026-12-19 — Library of Congress (`leg-support-loc`): placementMethod name_labelled_on_parent_official_page withdrawn: the record was withdrawn or no longer applies
+  - the previous record: name_labelled_on_parent_official_page — https://www.aoc.gov/explore-capitol-campus/buildings-grounds
+  - this build: the record was withdrawn or no longer applies
+- opened 2026-12-19 — National Archives & Records Administration (NARA) (`exec-ind-nara`): placementMethod name_labelled_on_parent_official_page withdrawn: the record was withdrawn or no longer applies
+  - the previous record: name_labelled_on_parent_official_page — https://www.archives.gov/presidential-libraries
+  - this build: the record was withdrawn or no longer applies
+- opened 2026-12-19 — United States Botanic Garden (`leg-support-usbg`): placementMethod name_labelled_on_parent_official_page withdrawn: the record was withdrawn or no longer applies
+  - the previous record: name_labelled_on_parent_official_page — https://www.aoc.gov/explore-capitol-campus/buildings-grounds
+  - this build: the record was withdrawn or no longer applies
 
 ### Open: `measured_cost_moved_with_new_statement` (7)
 
@@ -76,14 +91,11 @@ Do not edit by hand. `docs/DEFINITION_OF_DONE.md` Part 2 ("Change history"), cri
   - the curated file: employees ~550
   - OPM Federal Workforce Data 2026-08: employees 293 — https://data.opm.gov/data/blob/download/chunked/employment_202608_1.txt?customFileName=employment_202608_1.txt&fileType=application/json
 
-### Open: `verification_failure` (39)
+### Open: `verification_failure` (36)
 
 - opened 2026-10-22 — Children & Families (`leg-senate-cmte-health-education-labor-pensions-sub-children-families`): a document was read and does not carry this node's name (not_in_official_list); a name question or a curation decision
   - senate_committee_list: does not carry the name Children & Families — https://www.senate.gov/general/committee_membership/committee_memberships_SSHR.xml
   - this graph (curated): names it Children & Families
-- opened 2026-10-22 — Congressional Support Agencies (`leg-support`): a document was read and does not carry this node's name (not_found); a name question or a curation decision
-  - own_official_page: does not carry the name Congressional Support Agencies — https://www.aoc.gov/explore-capitol-campus/buildings-grounds
-  - this graph (curated): names it Congressional Support Agencies
 - opened 2026-10-22 — Defense (`leg-senate-cmte-appropriations-sub-defense`): a document was read and does not carry this node's name (not_in_official_list); a name question or a curation decision
   - senate_committee_list: does not carry the name Defense — https://www.senate.gov/general/committee_membership/committee_memberships_SSAP.xml
   - this graph (curated): names it Defense
@@ -133,17 +145,11 @@ Do not edit by hand. `docs/DEFINITION_OF_DONE.md` Part 2 ("Change history"), cri
   - own_official_page: does not carry the name House Chaplain — https://chaplain.house.gov/
   - this graph (curated): names it House Chaplain
 - opened 2026-10-22 — House Committees (`leg-house-committees`): a document was read and does not carry this node's name (not_found); a name question or a curation decision
-  - own_official_page: does not carry the name House Committees — https://rules.house.gov/about/subcommittees
+  - own_official_page: does not carry the name House Committees — https://www.house.gov/committees
   - this graph (curated): names it House Committees
 - opened 2026-10-22 — Human Rights & the Law (`leg-senate-cmte-judiciary-sub-human-rights-the-law`): a document was read and does not carry this node's name (not_in_official_list); a name question or a curation decision
   - senate_committee_list: does not carry the name Human Rights & the Law — https://www.senate.gov/general/committee_membership/committee_memberships_SSJU.xml
   - this graph (curated): names it Human Rights & the Law
-- opened 2026-10-22 — Independent Establishments & Government Corporations (`exec-independent`): a document was read and does not carry this node's name (not_found); a name question or a curation decision
-  - own_official_page: does not carry the name Independent Establishments & Government Corporations — https://www.archives.gov/presidential-libraries
-  - this graph (curated): names it Independent Establishments & Government Corporations
-- opened 2026-10-22 — Judicial Support Organizations (`jud-support`): a document was read and does not carry this node's name (not_found); a name question or a curation decision
-  - own_official_page: does not carry the name Judicial Support Organizations — https://www.uscourts.gov/about-federal-courts/defender-services
-  - this graph (curated): names it Judicial Support Organizations
 - opened 2026-10-22 — Oceans, Fisheries, Climate Change & Manufacturing (`leg-senate-cmte-commerce-science-transportation-sub-oceans-fisheries-climate-change-manufacturing`): a document was read and does not carry this node's name (not_in_official_list); a name question or a curation decision
   - senate_committee_list: does not carry the name Oceans, Fisheries, Climate Change & Manufacturing — https://www.senate.gov/general/committee_membership/committee_memberships_SSCM.xml
   - this graph (curated): names it Oceans, Fisheries, Climate Change & Manufacturing
@@ -196,13 +202,107 @@ Do not edit by hand. `docs/DEFINITION_OF_DONE.md` Part 2 ("Change history"), cri
   - own_official_page: does not carry the name USSOCOM — Special Operations Command — https://www.socom.mil/
   - this graph (curated): names it USSOCOM — Special Operations Command
 
-### Open: `source_overdue` (1)
+### Open: `source_overdue` (2)
 
 - opened 2026-10-22: U.S. Attorneys' Administratively Determined pay plan chart: the edition for 2026-01-12 was expected by 2026-03-13; the copy in use is dated 2025-01-12
   - the registry: expected by 2026-03-13, overdue after 2026-05-12
   - the copy in use: dated 2025-01-12, read 2026-11-16 — https://www.justice.gov/usao/career-center/salary-information/administratively-determined-pay-plan-charts
+- opened 2026-12-19: Federal Workforce Data civilian employment (headcount by agency and sub-element): the edition for 2026-09-30 was expected by 2026-11-09; the copy in use is dated 2026-08-31
+  - the registry: expected by 2026-11-09, overdue after 2026-12-09
+  - the copy in use: dated 2026-08-31, read 2026-11-03 — https://data.opm.gov/api/v1/files/employment?current=true
 
 ## Builds, newest first
+
+### 2026-12-19T08:18:06.013069+00:00 — within the budget
+
+the Treasury anchor is still the statement of 2026-09-30; 5,527 nodes before and 5,527 after (0 added, 0 removed, 0 newly marked replaced, 0 renamed); 0 measured costs moved, 0 gained a measured figure, 0 lost one; 0 estimates moved; pay claims 1,258 -> 1,258 (0 added, 0 withdrawn, 0 changed figure); verification or placement methods: 0 added, 0 withdrawn, 0 changed; within the change budget.
+
+- `node_count_drops`: ok — 5,527 nodes before, 5,527 after; 0 removed
+- `anchor_lost`: ok — anchor record date after: 2026-09-30
+- `anchor_period_goes_backwards`: ok — anchor 2026-09-30 -> 2026-09-30
+- `measured_cost_moved_without_a_new_statement`: ok — the statement is unchanged (2026-09-30) and 0 measured costs moved
+- `pay_claims_withdrawn_above_5_percent`: ok — 0 of 1,258 pay claims withdrawn (0.0%; the limit is 5%)
+- `rebuilt_without_a_statement`: ok — the build read a statement
+- `anchor_fiscal_year_changes`: ok — the anchor stays in fiscal year 2026
+
+### 2026-12-19T07:54:25.505636+00:00 — within the budget
+
+the Treasury anchor is still the statement of 2026-09-30; 5,527 nodes before and 5,527 after (0 added, 0 removed, 0 newly marked replaced, 0 renamed); 0 measured costs moved, 0 gained a measured figure, 0 lost one; 0 estimates moved; pay claims 1,258 -> 1,258 (0 added, 0 withdrawn, 0 changed figure); verification or placement methods: 11 added, 4 withdrawn, 3 changed; within the change budget.
+
+- `node_count_drops`: ok — 5,527 nodes before, 5,527 after; 0 removed
+- `anchor_lost`: ok — anchor record date after: 2026-09-30
+- `anchor_period_goes_backwards`: ok — anchor 2026-09-30 -> 2026-09-30
+- `measured_cost_moved_without_a_new_statement`: ok — the statement is unchanged (2026-09-30) and 0 measured costs moved
+- `pay_claims_withdrawn_above_5_percent`: ok — 0 of 1,258 pay claims withdrawn (0.0%; the limit is 5%)
+- `rebuilt_without_a_statement`: ok — the build read a statement
+- `anchor_fiscal_year_changes`: ok — the anchor stays in fiscal year 2026
+
+Methods withdrawn (4):
+
+- National Archives & Records Administration (NARA) (`exec-ind-nara`), `placementMethod` name_labelled_on_parent_official_page: the record was withdrawn or no longer applies
+- Architect of the Capitol (`leg-support-aoc`), `placementMethod` name_labelled_on_parent_official_page: the record was withdrawn or no longer applies
+- Library of Congress (`leg-support-loc`), `placementMethod` name_labelled_on_parent_official_page: the record was withdrawn or no longer applies
+- United States Botanic Garden (`leg-support-usbg`), `placementMethod` name_labelled_on_parent_official_page: the record was withdrawn or no longer applies
+
+Methods added (11):
+
+- House Committee on Armed Services (`leg-house-cmte-armed-services`), `placementMethod` name_labelled_on_parent_official_page
+- House Committee on Energy & Commerce (`leg-house-cmte-energy-commerce`), `placementMethod` name_labelled_on_parent_official_page
+- House Committee on Financial Services (`leg-house-cmte-financial-services`), `placementMethod` name_labelled_on_parent_official_page
+- House Committee on Foreign Affairs (`leg-house-cmte-foreign-affairs`), `placementMethod` name_labelled_on_parent_official_page
+- House Committee on Homeland Security (`leg-house-cmte-homeland-security`), `placementMethod` name_labelled_on_parent_official_page
+- House Committee on Natural Resources (`leg-house-cmte-natural-resources`), `placementMethod` name_labelled_on_parent_official_page
+- House Committee on Oversight and Government Reform (`leg-house-cmte-oversight-accountability`), `placementMethod` name_labelled_on_parent_official_page
+- House Committee on Science, Space & Technology (`leg-house-cmte-science-space-technology`), `placementMethod` name_labelled_on_parent_official_page
+- Select Committee on the Strategic Competition Between the United States and the Chinese Communist Party (`leg-house-cmte-select-committee-on-the-chinese-communist-party`), `placementMethod` name_labelled_on_parent_official_page
+- House Committee on Ways & Means (`leg-house-cmte-ways-means`), `placementMethod` name_labelled_on_parent_official_page
+- Senate Committees (`leg-senate-committees`), `placementMethod` name_labelled_on_parent_official_page
+
+### 2026-12-19T07:31:50.933916+00:00 — within the budget
+
+the Treasury anchor is still the statement of 2026-09-30; 5,527 nodes before and 5,527 after (0 added, 0 removed, 0 newly marked replaced, 0 renamed); 0 measured costs moved, 0 gained a measured figure, 0 lost one; 0 estimates moved; pay claims 1,258 -> 1,258 (0 added, 0 withdrawn, 0 changed figure); verification or placement methods: 1 added, 0 withdrawn, 0 changed; within the change budget.
+
+- `node_count_drops`: ok — 5,527 nodes before, 5,527 after; 0 removed
+- `anchor_lost`: ok — anchor record date after: 2026-09-30
+- `anchor_period_goes_backwards`: ok — anchor 2026-09-30 -> 2026-09-30
+- `measured_cost_moved_without_a_new_statement`: ok — the statement is unchanged (2026-09-30) and 0 measured costs moved
+- `pay_claims_withdrawn_above_5_percent`: ok — 0 of 1,258 pay claims withdrawn (0.0%; the limit is 5%)
+- `rebuilt_without_a_statement`: ok — the build read a statement
+- `anchor_fiscal_year_changes`: ok — the anchor stays in fiscal year 2026
+
+Methods added (1):
+
+- Environment & Natural Resources Division (`exec-dept-doj-div-enrd`), `verificationMethod` name_labelled_on_own_official_page
+
+### 2026-12-19T06:59:15.516963+00:00 — within the budget
+
+the Treasury anchor is still the statement of 2026-09-30; 5,527 nodes before and 5,527 after (0 added, 0 removed, 0 newly marked replaced, 0 renamed); 0 measured costs moved, 0 gained a measured figure, 0 lost one; 0 estimates moved; pay claims 1,258 -> 1,258 (0 added, 0 withdrawn, 0 changed figure); verification or placement methods: 11 added, 0 withdrawn, 1 changed; within the change budget.
+
+- `node_count_drops`: ok — 5,527 nodes before, 5,527 after; 0 removed
+- `anchor_lost`: ok — anchor record date after: 2026-09-30
+- `anchor_period_goes_backwards`: ok — anchor 2026-09-30 -> 2026-09-30
+- `measured_cost_moved_without_a_new_statement`: ok — the statement is unchanged (2026-09-30) and 0 measured costs moved
+- `pay_claims_withdrawn_above_5_percent`: ok — 0 of 1,258 pay claims withdrawn (0.0%; the limit is 5%)
+- `rebuilt_without_a_statement`: ok — the build read a statement
+- `anchor_fiscal_year_changes`: ok — the anchor stays in fiscal year 2026
+
+Methods added (11):
+
+- Cybersecurity & Infrastructure Security Agency (CISA) (`exec-dept-dhs-cisa`), `verificationMethod` name_labelled_on_own_official_page
+- Federal Law Enforcement Training Centers (FLETC) (`exec-dept-dhs-fletc`), `verificationMethod` name_labelled_on_own_official_page
+- Civil Division (`exec-dept-doj-div-civil`), `placementMethod` name_labelled_on_parent_official_page
+- Civil Division (`exec-dept-doj-div-civil`), `verificationMethod` name_labelled_on_own_official_page
+- Civil Rights Division (`exec-dept-doj-div-civil-rights`), `placementMethod` name_labelled_on_parent_official_page
+- Criminal Division (`exec-dept-doj-div-criminal`), `placementMethod` name_labelled_on_parent_official_page
+- Environment & Natural Resources Division (`exec-dept-doj-div-enrd`), `placementMethod` name_labelled_on_parent_official_page
+- National Security Division (`exec-dept-doj-div-nsd`), `placementMethod` name_labelled_on_parent_official_page
+- Office on Violence Against Women (`exec-dept-doj-office-violence-against-women`), `placementMethod` name_labelled_on_parent_official_page
+- Office of the Solicitor General (`exec-dept-doj-solicitor`), `placementMethod` name_labelled_on_parent_official_page
+- Office of the Solicitor General (`exec-dept-doj-solicitor`), `verificationMethod` name_labelled_on_own_official_page
+
+Sources whose copy changed:
+
+- `official_pages`: 2026-10-28 → 2026-12-19 (current)
 
 ### 2026-12-07T00:33:26.695881+00:00 — within the budget
 
@@ -243,10 +343,6 @@ the Treasury anchor is still the statement of 2026-09-30; 5,527 nodes before and
 - `pay_claims_withdrawn_above_5_percent`: ok — 0 of 1,258 pay claims withdrawn (0.0%; the limit is 5%)
 - `rebuilt_without_a_statement`: ok — the build read a statement
 
-Sources whose copy changed:
-
-- `opm_fwd_employment`: — → 2026-08-31 (current)
-
 ### 2026-11-03T17:26:15.598505+00:00 — within the budget
 
 the Treasury anchor is still the statement of 2026-09-30; 5,527 nodes before and 5,527 after (0 added, 0 removed, 0 newly marked replaced, 0 renamed); 0 measured costs moved, 0 gained a measured figure, 0 lost one; 0 estimates moved; pay claims 1,258 -> 1,258 (0 added, 0 withdrawn, 0 changed figure); verification or placement methods: 0 added, 0 withdrawn, 0 changed; within the change budget.
@@ -257,10 +353,6 @@ the Treasury anchor is still the statement of 2026-09-30; 5,527 nodes before and
 - `measured_cost_moved_without_a_new_statement`: ok — the statement is unchanged (2026-09-30) and 0 measured costs moved
 - `pay_claims_withdrawn_above_5_percent`: ok — 0 of 1,258 pay claims withdrawn (0.0%; the limit is 5%)
 - `rebuilt_without_a_statement`: ok — the build read a statement
-
-Sources whose copy changed:
-
-- `opm_fwd_employment`: — → 2026-08-31 (current)
 
 ### 2026-11-02T20:41:06.806886+00:00 — within the budget
 
@@ -283,14 +375,6 @@ the Treasury anchor is still the statement of 2026-09-30; 5,526 nodes before and
 - `measured_cost_moved_without_a_new_statement`: ok — the statement is unchanged (2026-09-30) and 0 measured costs moved
 - `pay_claims_withdrawn_above_5_percent`: ok — 0 of 1,258 pay claims withdrawn (0.0%; the limit is 5%)
 - `rebuilt_without_a_statement`: ok — the build read a statement
-
-Nodes added (1):
-
-- Defense Acquisition University (`exec-dept-defense-agency-defense-acquisition-university`)
-
-Methods added (1):
-
-- Defense Acquisition University (`exec-dept-defense-agency-defense-acquisition-university`), `verificationMethod` listed_in_us_government_manual
 
 ### 2026-11-02T19:21:10.425726+00:00 — within the budget
 

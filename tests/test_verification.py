@@ -1627,7 +1627,9 @@ class PlacementRetractionTests(unittest.TestCase):
                 reuse_existing_graph_payload=False, enforce_export_gate=True, evidence_path=evidence_path, sites_path=sites_path,
             )
             out = io.StringIO()
-            with redirect_stdout(out):
+            # The gate mirrors `placementUrlsRead` against the committed
+            # evidence file; this synthetic graph's records are in a temp file.
+            with redirect_stdout(out), mock.patch("scripts.validate_published_graph.PLACEMENT_EVIDENCE_PATH", evidence_path):
                 code = gate_main(["gate", str(result.graph_path)])
             self.assertEqual(code, 0, out.getvalue())
             self.assertIn("1 checked and not listed", out.getvalue())
@@ -1654,7 +1656,7 @@ class PlacementRetractionTests(unittest.TestCase):
                     path = tmp / f"{uuid.uuid4().hex}.json"
                     path.write_text(json.dumps(corrupted), encoding="utf-8")
                     out = io.StringIO()
-                    with redirect_stdout(out):
+                    with redirect_stdout(out), mock.patch("scripts.validate_published_graph.PLACEMENT_EVIDENCE_PATH", evidence_path):
                         code = gate_main(["gate", str(path)])
                     self.assertEqual(code, 1, f"{name}:\n{out.getvalue()}")
         finally:

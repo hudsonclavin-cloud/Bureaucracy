@@ -1443,6 +1443,7 @@ def apply_current_listing(
                 node["placementMatchedText"] = record.get("listedTitle")
                 node["placementMethod"] = PLACEMENT_METHOD
                 node.pop("placementCheckable", None)
+                node.pop("placementUrlsRead", None)  # a listing replaces the negative
                 stats["placements_listed"] += 1
         verify_node_sources(node)
     return stats

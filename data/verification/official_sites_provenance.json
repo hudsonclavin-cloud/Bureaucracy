@@ -3325,17 +3325,6 @@
   "nominatedAt": "2026-09-18T22:51:51Z",
   "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it."
  },
- "leg-senate-committees": {
-  "url": "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues",
-  "source": "agent_nomination",
-  "role": "parent_listing",
-  "basis": "Fetched https://www.foreign.senate.gov/about/subcommittees (200 OK). It renders an <h2> heading reading exactly 'Western Hemisphere, Transnational Crime, Civilian Security, Democracy, Human Rights, & Global Women's Issues' (comma before '&' vs none in curated name, otherwise identical), inside a div with id matching the subcommittee slug. This is the parent committee's own page listing this subcommittee as a labeled heading, and it is a different/more specific URL than the bare https://www.foreign.senate.gov/ already on file for the parent.",
-  "confidence": "likely",
-  "run": "recheck1",
-  "nominatedAt": "2026-09-13T21:58:58Z",
-  "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it.",
-  "nominatedFor": "leg-senate-cmte-foreign-relations"
- },
  "leg-senate-leadership": {
   "url": "https://www.senate.gov/senators/leadership.htm",
   "source": "agent_nomination",
@@ -3410,17 +3399,6 @@
   "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it.",
   "nominatedFor": "exec-dept-va-vha-visn-5-capitol-health-care-network"
  },
- "exec-independent": {
-  "url": "https://www.archives.gov/presidential-libraries",
-  "source": "agent_nomination",
-  "role": "parent_listing",
-  "basis": "This archives.gov page (NARA's own domain) is a fuller listing than the currently registered parent page (archives.gov/about): it names this specific library as an <h3> heading 'Barack Obama Presidential Library', which archives.gov/about does not do.",
-  "confidence": "likely",
-  "run": "recheck1",
-  "nominatedAt": "2026-09-13T21:58:58Z",
-  "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it.",
-  "nominatedFor": "exec-ind-nara"
- },
  "exec-ind-nasa-centers": {
   "url": "https://www.nasa.gov/centers-and-facilities/",
   "source": "agent_nomination",
@@ -3465,17 +3443,6 @@
   "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it.",
   "nominatedFor": "jud-circuit-1st-circuit"
  },
- "jud-support": {
-  "url": "https://www.uscourts.gov/about-federal-courts/defender-services",
-  "source": "agent_nomination",
-  "role": "parent_listing",
-  "basis": "Fetched 200, linked from the on-file candidate uscourts.gov/about-federal-courts/court-role-and-structure via a 'Defender Services' link. 7347 content chars, readable. Label test for 'Federal Public Defender Offices (82)' returned None: the page does not use that phrase or count -- it says 'there are 83 authorized federal defender organizations ... serve 92 of the 94 federal judicial districts', and distinguishes 'federal public defender organizations' from 'community defender organizations' as the two types. Nominated speculative on that count/spelling mismatch; see auditNotes.",
-  "confidence": "speculative",
-  "run": "brute1",
-  "nominatedAt": "2026-09-13T23:37:50Z",
-  "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it.",
-  "nominatedFor": "jud-support-fpd"
- },
  "leg-house-admin": {
   "url": "https://www.house.gov/the-house-explained/officers-and-organizations",
   "source": "agent_nomination",
@@ -3487,17 +3454,6 @@
   "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it.",
   "nominatedFor": "leg-house-saa"
  },
- "leg-house-committees": {
-  "url": "https://veterans.house.gov/issues",
-  "source": "agent_nomination",
-  "role": "parent_listing",
-  "basis": "Fetched live: 200 OK, distinct from registered parent homepage. Page content has '<li><a href=\"/issues/issue/?IssueID=117990\">Disability Assistance and Memorial Affairs</a></li>' plus a second content block '<li class=\"117990\"><h2 class=\"middleheadline h4\"><a href=\"...\">Disability Assistance and Memorial Affairs</a></h2>' -- a list item AND heading AND link all carrying the exact name.",
-  "confidence": "likely",
-  "run": "recheck1",
-  "nominatedAt": "2026-09-13T21:58:58Z",
-  "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it.",
-  "nominatedFor": "leg-house-cmte-veterans-affairs"
- },
  "leg-senate-admin": {
   "url": "https://www.senate.gov/",
   "source": "agent_nomination",
@@ -3508,17 +3464,6 @@
   "nominatedAt": "2026-09-13T23:37:50Z",
   "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it.",
   "nominatedFor": "leg-senate-admin-secretary"
- },
- "leg-support": {
-  "url": "https://www.aoc.gov/explore-capitol-campus/buildings-grounds",
-  "source": "agent_nomination",
-  "role": "parent_listing",
-  "basis": "AOC's own Buildings & Grounds index, probed the same day (2,318 readable characters): the label test matches \"Capitol Power Plant\" in content there too. A second, shallower page on the same host, so if the dedicated page moves this one still names the unit.",
-  "confidence": "likely",
-  "run": "probe-15",
-  "nominatedAt": "2026-09-18T21:55:31Z",
-  "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it.",
-  "nominatedFor": "leg-support-aoc"
  },
  "exec-dept-defense-agency-dcsa": {
   "url": "https://www.dcsa.mil/",
@@ -4574,6 +4519,94 @@
   "confidence": "likely",
   "run": "pass-2026-10-28",
   "nominatedAt": "2026-10-28T19:35:18Z",
+  "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it."
+ },
+ "exec-dept-doj": {
+  "url": "https://www.justice.gov/agencies/chart/grid",
+  "source": "agent_nomination",
+  "role": "parent_listing",
+  "nominatedFor": "exec-dept-doj-div-civil",
+  "basis": "The Department of Justice's own organisational chart (grid view) was read with scripts/probe_candidate_pages.py on 2026-12-19 and its verifier label test finds this unit as a link label; the page carries content, not navigation.",
+  "confidence": "likely",
+  "run": "s4-2026-12-19",
+  "nominatedAt": "2026-12-19T06:57:55Z",
+  "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it."
+ },
+ "jud-support-fpd": {
+  "url": "https://www.uscourts.gov/about-federal-courts/defender-services",
+  "source": "agent_nomination",
+  "role": "own_site",
+  "nominatedFor": "jud-support-fpd",
+  "basis": "Correction of an earlier nomination. This URL is the federal courts' own page on defender services, not a page of a parent that lists this unit; the earlier record filed it as parent_listing (or nominated it for another role) in error, which put it under the wrong key. Re-nominated as this unit's own site. Fetched and read 2026-12-19 in the 2026-12-19 probe of the page; the verifier decides by label as ever.",
+  "confidence": "likely",
+  "run": "s4b-2026-12-19",
+  "nominatedAt": "2026-12-19T07:51:00Z",
+  "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it."
+ },
+ "leg-house-cmte-rules": {
+  "url": "https://rules.house.gov/about/subcommittees",
+  "source": "agent_nomination",
+  "role": "own_site",
+  "nominatedFor": "leg-house-cmte-rules",
+  "basis": "Correction of an earlier nomination. This URL is the House Committee on Rules' subcommittees page on its own site, not a page of a parent that lists this unit; the earlier record filed it as parent_listing (or nominated it for another role) in error, which put it under the wrong key. Re-nominated as this unit's own site. Fetched and read 2026-12-19 in the 2026-12-19 probe of the page; the verifier decides by label as ever.",
+  "confidence": "likely",
+  "run": "s4b-2026-12-19",
+  "nominatedAt": "2026-12-19T07:51:00Z",
+  "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it."
+ },
+ "leg-house-cmte-science-space-technology": {
+  "url": "https://science.house.gov/subcommittees",
+  "source": "agent_nomination",
+  "role": "own_site",
+  "nominatedFor": "leg-house-cmte-science-space-technology",
+  "basis": "Correction of an earlier nomination. This URL is the Committee on Science, Space, and Technology's subcommittees page on its own site, not a page of a parent that lists this unit; the earlier record filed it as parent_listing (or nominated it for another role) in error, which put it under the wrong key. Re-nominated as this unit's own site. Fetched and read 2026-12-19 in the 2026-12-19 probe of the page; the verifier decides by label as ever.",
+  "confidence": "likely",
+  "run": "s4b-2026-12-19",
+  "nominatedAt": "2026-12-19T07:51:00Z",
+  "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it."
+ },
+ "leg-house-cmte-small-business": {
+  "url": "https://smallbusiness.house.gov/subcommittees/",
+  "source": "agent_nomination",
+  "role": "own_site",
+  "nominatedFor": "leg-house-cmte-small-business",
+  "basis": "Correction of an earlier nomination. This URL is the Committee on Small Business's subcommittees page on its own site, not a page of a parent that lists this unit; the earlier record filed it as parent_listing (or nominated it for another role) in error, which put it under the wrong key. Re-nominated as this unit's own site. Fetched and read 2026-12-19 in the 2026-12-19 probe of the page; the verifier decides by label as ever.",
+  "confidence": "likely",
+  "run": "s4b-2026-12-19",
+  "nominatedAt": "2026-12-19T07:51:00Z",
+  "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it."
+ },
+ "leg-house-cmte-transportation-infrastructure": {
+  "url": "https://transportation.house.gov/subcommittees/",
+  "source": "agent_nomination",
+  "role": "own_site",
+  "nominatedFor": "leg-house-cmte-transportation-infrastructure",
+  "basis": "Correction of an earlier nomination. This URL is the Committee on Transportation and Infrastructure's subcommittees page on its own site, not a page of a parent that lists this unit; the earlier record filed it as parent_listing (or nominated it for another role) in error, which put it under the wrong key. Re-nominated as this unit's own site. Fetched and read 2026-12-19 in the 2026-12-19 probe of the page; the verifier decides by label as ever.",
+  "confidence": "likely",
+  "run": "s4b-2026-12-19",
+  "nominatedAt": "2026-12-19T07:51:00Z",
+  "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it."
+ },
+ "leg-house-cmte-veterans-affairs": {
+  "url": "https://veterans.house.gov/issues",
+  "source": "agent_nomination",
+  "role": "own_site",
+  "nominatedFor": "leg-house-cmte-veterans-affairs",
+  "basis": "Correction of an earlier nomination. This URL is the Committee on Veterans' Affairs' issues page on its own site, not a page of a parent that lists this unit; the earlier record filed it as parent_listing (or nominated it for another role) in error, which put it under the wrong key. Re-nominated as this unit's own site. Fetched and read 2026-12-19 in the 2026-12-19 probe of the page; the verifier decides by label as ever.",
+  "confidence": "likely",
+  "run": "s4b-2026-12-19",
+  "nominatedAt": "2026-12-19T07:51:00Z",
+  "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it."
+ },
+ "leg-house-committees": {
+  "url": "https://www.house.gov/committees",
+  "source": "agent_nomination",
+  "role": "parent_listing",
+  "nominatedFor": "leg-house-cmte-armed-services",
+  "basis": "The House's own list of its committees (www.house.gov/committees), probed 2026-12-19 by the repository's label test: it labels this committee as a heading or link, and sits on the House's own site, so it is the page of the parent body that lists this unit -- the role is true here, as the Senate's committees page is for the Senate.",
+  "confidence": "likely",
+  "run": "s4b-2026-12-19",
+  "nominatedAt": "2026-12-19T07:51:00Z",
   "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it."
  }
 }
