@@ -4,6 +4,8 @@
 // line, the description label, the placement line, the cost and the pay
 // block are each ported from the panel rather than paraphrased, because a
 // second view that hedges less is a second site that claims more.
+import { buildMoneyBar } from "./moneyBar.js?v=20261206a";
+
 const MAX_GENERATION = 6;
 
 const atlas = document.getElementById("atlas");
@@ -1211,6 +1213,23 @@ function renderDetail(node) {
     </div>
     <dl class="detail-meta">${rows.join("")}</dl>`;
   detail.classList.add("open");
+  // The Treasury statement's lines under this unit, drawn as a bar inside the
+  // cost row (js/moneyBar.js, shared with the inspector).
+  const bar = buildMoneyBar(node, {
+    select: (id) => {
+      const target = state.nodes.get(id);
+      if (!target) return;
+      selectNode(target);
+      announceSelection(target);
+      revealDetail();
+    },
+    canSelect: (id) => {
+      const target = state.nodes.get(id);
+      return Boolean(target) && !unopenedReason(target);
+    },
+  });
+  const costCell = detail.querySelector(".cost-row dd");
+  if (bar && costCell) costCell.appendChild(bar);
 }
 
 function selectNode(node) {

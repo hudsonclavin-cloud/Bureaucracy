@@ -1,0 +1,226 @@
+// The Treasury statement's own lines under a measured unit, drawn as one bar.
+//
+// Shared by the inspector (js/ui.js) and the Directory (js/atlas.js). It has no
+// imports, so it can sit under both without a cycle, and it reads exactly one
+// published block: node.treasury_sum (data_pipeline/exporter/treasury_sums.py).
+//
+//   parts[]      the statement's direct items beneath the unit's header, in
+//                print order: name as printed, exact amount, kind, and where
+//                it landed in this graph: child | descendant | elsewhere | none
+//   total        the Treasury's net figure for the unit (what the marker shows)
+//   notAttributed  total - partsSum, the arithmetic gap (0 on all 57 today)
+//   toNoNode     the unit's own printed lines this graph has no node for
+//   estimatedChildren  names only; no amounts are published, so none are drawn
+//
+// Rules this file keeps, each pinned by scripts/frontend_money_check.mjs:
+//   * One segment per part, from parts[] alone. The children's own figures are
+//     never read. Two parts on one node stay two segments.
+//   * Positive parts stack right of a zero line and negative parts left of it,
+//     each at its own signed amount. Nothing is taken in absolute value for
+//     what is printed; widths are lengths on the axis, never a printed figure.
+//   * The net total is marked at the published `total`.
+//   * Every segment is a printed line, so every segment is filled (measured).
+//     Estimates are not drawn: the block publishes their names, not amounts.
+//   * "Not attributed" is the arithmetic gap and is never used for toNoNode.
+
+const FINITE = (value) => {
+  if (value === null || value === undefined || value === "") return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) ? amount : null;
+};
+
+// The panel's whole-dollar format, with a true minus sign.
+export function formatMoneyBarAmount(value) {
+  const amount = FINITE(value);
+  if (amount === null) return "amount not stated";
+  return `${amount < 0 ? "\u2212" : ""}$${Math.round(Math.abs(amount)).toLocaleString("en-US")}`;
+}
+
+export const MONEY_BAR_TITLE = "The Treasury statement\u2019s lines under this unit, and where each landed in this graph";
+
+const LANDING = {
+  child: { cls: "is-landed", words: (name) => `landed on ${name}, a child of this unit` },
+  descendant: { cls: "is-landed", words: (name) => `landed on ${name}, deeper in this unit` },
+  elsewhere: { cls: "is-elsewhere", words: (name) => `measured as ${name}, drawn outside this unit; the money stays in this total` },
+  none: { cls: "is-no-node", words: () => "a line printed beneath this unit that this graph has no node for" },
+};
+const KIND_WORDS = { receipts: "receipts line", header: "header, at the sum of its lines", line: "line" };
+
+export function moneyBarParts(node) {
+  const block = node && node.treasury_sum;
+  if (!block || typeof block !== "object" || !Array.isArray(block.parts) || !block.parts.length) return null;
+  return block;
+}
+
+// One part's label: the printed name and the exact amount, nothing else.
+export function moneyBarLabel(part) {
+  return `${String(part.name || "unnamed part")} \u2014 ${formatMoneyBarAmount(part.amount)}`;
+}
+
+function describePart(part) {
+  const landing = LANDING[part.where] || LANDING.none;
+  const name = String(part.nodeName || part.nodeId || "a node");
+  const kind = KIND_WORDS[part.kind] || KIND_WORDS.line;
+  return `${moneyBarLabel(part)}. ${kind[0].toUpperCase()}${kind.slice(1)}; ${landing.words(name)}.`;
+}
+
+// options.select(id): called when a segment that landed on a node is chosen.
+// options.canSelect(id): false when this view cannot open that node, in which
+// case the segment is drawn but is not a control.
+export function buildMoneyBar(node, options = {}) {
+  const block = moneyBarParts(node);
+  if (!block) return null;
+  const select = typeof options.select === "function" ? options.select : null;
+  const canSelect = typeof options.canSelect === "function" ? options.canSelect : () => true;
+  const parts = block.parts;
+
+  // Axis geometry only: the longest negative run and the longest positive run
+  // fix where the zero line sits. No figure derived here is ever printed.
+  let positive = 0;
+  let negative = 0;
+  for (const part of parts) {
+    const amount = FINITE(part.amount);
+    if (amount === null) continue;
+    if (amount < 0) negative += -amount;
+    else positive += amount;
+  }
+  const net = FINITE(block.total);
+  const low = Math.min(-negative, net === null ? 0 : net, 0);
+  const high = Math.max(positive, net === null ? 0 : net, 0);
+  const span = high - low || 1;
+  const at = (value) => ((value - low) / span) * 100;
+
+  const root = document.createElement("figure");
+  root.className = "money-bar";
+  root.setAttribute("data-money-bar", "");
+
+  const title = document.createElement("figcaption");
+  title.className = "money-bar-title";
+  title.textContent = MONEY_BAR_TITLE;
+  root.appendChild(title);
+
+  const track = document.createElement("div");
+  track.className = "money-bar-track";
+  track.setAttribute("role", "group");
+  track.setAttribute("aria-label", MONEY_BAR_TITLE);
+
+  const read = document.createElement("div");
+  read.className = "money-bar-read";
+  read.setAttribute("aria-live", "polite");
+  const idleText = "Hover over or focus a segment to read its line.";
+  read.textContent = idleText;
+
+  let cursorPositive = 0;
+  let cursorNegative = 0;
+  parts.forEach((part, index) => {
+    const amount = FINITE(part.amount);
+    const landing = LANDING[part.where] || LANDING.none;
+    const text = describePart(part);
+    const openable = Boolean(select) && (part.where === "child" || part.where === "descendant") && part.nodeId && canSelect(part.nodeId);
+    const seg = document.createElement(openable ? "button" : "span");
+    if (openable) seg.type = "button";
+    else seg.tabIndex = 0;
+    seg.className = `money-seg ${landing.cls}${amount !== null && amount < 0 ? " is-negative" : ""}${openable ? " is-control" : ""}`;
+    seg.setAttribute("data-part-index", String(index));
+    seg.setAttribute("data-where", String(part.where));
+    seg.setAttribute("data-label", moneyBarLabel(part));
+    seg.setAttribute("data-side", amount !== null && amount < 0 ? "negative" : "positive");
+    if (openable) seg.setAttribute("data-select-id", String(part.nodeId));
+    seg.setAttribute("aria-label", openable ? `${text} Select ${part.nodeName || part.nodeId}.` : text);
+    if (!openable) seg.setAttribute("role", "img");
+    seg.title = text;
+    let start = 0;
+    let width = 0;
+    if (amount !== null && amount < 0) {
+      start = at(-cursorNegative + amount);
+      width = (-amount / span) * 100;
+      cursorNegative += -amount;
+    } else if (amount !== null) {
+      start = at(cursorPositive);
+      width = (amount / span) * 100;
+      cursorPositive += amount;
+    }
+    seg.style.left = `${start.toFixed(4)}%`;
+    seg.style.width = `${width.toFixed(4)}%`;
+    const show = () => { read.textContent = text; };
+    const hide = () => { if (!root.contains(document.activeElement) || document.activeElement === document.body) read.textContent = idleText; };
+    seg.addEventListener("mouseenter", show);
+    seg.addEventListener("focus", show);
+    seg.addEventListener("mouseleave", hide);
+    seg.addEventListener("blur", hide);
+    if (openable) seg.addEventListener("click", () => select(part.nodeId));
+    track.appendChild(seg);
+  });
+
+  const zero = document.createElement("div");
+  zero.className = "money-zero";
+  zero.setAttribute("aria-hidden", "true");
+  zero.style.left = `${at(0).toFixed(4)}%`;
+  track.appendChild(zero);
+
+  if (net !== null) {
+    const mark = document.createElement("div");
+    mark.className = "money-net";
+    mark.setAttribute("data-net-total", String(net));
+    mark.setAttribute("role", "img");
+    mark.tabIndex = 0;
+    const netText = `Net total of this unit: ${formatMoneyBarAmount(net)}. This is the Treasury\u2019s own figure for it.`;
+    mark.setAttribute("aria-label", netText);
+    mark.title = netText;
+    mark.style.left = `${at(net).toFixed(4)}%`;
+    mark.addEventListener("mouseenter", () => { read.textContent = netText; });
+    mark.addEventListener("focus", () => { read.textContent = netText; });
+    mark.addEventListener("mouseleave", () => { read.textContent = idleText; });
+    mark.addEventListener("blur", () => { read.textContent = idleText; });
+    track.appendChild(mark);
+  }
+  root.appendChild(track);
+  root.appendChild(read);
+
+  const key = document.createElement("ul");
+  key.className = "money-key";
+  const entry = (cls, label) => {
+    const li = document.createElement("li");
+    const swatch = document.createElement("span");
+    swatch.className = `money-swatch ${cls}`;
+    swatch.setAttribute("aria-hidden", "true");
+    li.appendChild(swatch);
+    li.appendChild(document.createTextNode(label));
+    key.appendChild(li);
+  };
+  const used = new Set(parts.map((p) => (LANDING[p.where] || LANDING.none).cls));
+  if (used.has("is-landed")) entry("is-landed", "landed on a node in this unit (select it)");
+  if (used.has("is-no-node")) entry("is-no-node", "the unit\u2019s own printed line, no node in this graph");
+  if (used.has("is-elsewhere")) entry("is-elsewhere", "measured under a unit drawn elsewhere");
+  const zeroKey = document.createElement("li");
+  const zeroSwatch = document.createElement("span");
+  zeroSwatch.className = "money-swatch is-zero";
+  zeroSwatch.setAttribute("aria-hidden", "true");
+  zeroKey.appendChild(zeroSwatch);
+  zeroKey.appendChild(document.createTextNode("zero line: receipts and other negative lines sit to its left"));
+  key.appendChild(zeroKey);
+  if (net !== null) {
+    const netKey = document.createElement("li");
+    const netSwatch = document.createElement("span");
+    netSwatch.className = "money-swatch is-net";
+    netSwatch.setAttribute("aria-hidden", "true");
+    netKey.appendChild(netSwatch);
+    netKey.appendChild(document.createTextNode(`net total ${formatMoneyBarAmount(net)}`));
+    key.appendChild(netKey);
+  }
+  root.appendChild(key);
+
+  const notes = document.createElement("p");
+  notes.className = "money-bar-notes";
+  const gap = FINITE(block.notAttributed) || 0;
+  const bits = ["Every segment is a line the Treasury prints, so every segment is filled: none is an estimate."];
+  if (Array.isArray(block.estimatedChildren) && block.estimatedChildren.length) {
+    bits.push("Estimated shares of this unit\u2019s unlined children are not drawn: the statement\u2019s block names those children and publishes no amount for them.");
+  }
+  const smallest = Math.min(...parts.map((p) => (FINITE(p.amount) === null ? Infinity : Math.abs(FINITE(p.amount)))));
+  if (smallest / span < 0.01) bits.push("A part too small to see at this scale is still a segment, drawn at its true width: tab to it, or read it in the list below.");
+  if (Math.abs(gap) > 0.005) bits.push(`Not attributed: ${formatMoneyBarAmount(gap)} \u2014 the parts do not sum to the total by this amount, so the net marker does not meet the end of the stack.`);
+  notes.textContent = bits.join(" ");
+  root.appendChild(notes);
+  return root;
+}

@@ -280,6 +280,46 @@ a { color: var(--gold); } a:hover { color: var(--gold-bright); }
 .info-cost-badge.is-estimate { color: var(--estimate); border-color: var(--estimate); background: transparent; }
 .info-cost-badge.is-none { color: var(--text-3); border-color: var(--text-3); border-style: dashed; background: transparent; }
 .info-cost-note { font-size: 12px; color: var(--text-2); line-height: 1.55; margin-top: 8px; }
+/* The Treasury statement's lines under a unit, as one bar (js/moneyBar.js; the
+   Directory draws the same element). Filled means a printed, measured line; the
+   bar never draws an estimate. Gold = landed on a node, slate = the unit's own
+   line with no node, blue = measured under a unit drawn elsewhere. */
+.money-bar { margin: 10px 0 4px; padding: 0; }
+.money-bar-title { font: 500 12px/1.45 var(--sans); color: var(--text); margin: 0 0 12px; }
+.money-bar-track {
+  position: relative; height: 30px; margin: 0 0 8px; border-radius: var(--r-s);
+  background: var(--ink-2); border: 1px solid var(--line-strong);
+}
+.money-seg {
+  position: absolute; top: 0; bottom: 0; min-width: 0; margin: 0; padding: 0; box-sizing: border-box;
+  border: 0; border-right: 1px solid var(--ink); border-radius: 0; appearance: none; font: inherit; cursor: default;
+  background: var(--treasury);
+}
+.money-seg.is-landed { background: var(--gold); }
+.money-seg.is-no-node { background: var(--treasury); }
+.money-seg.is-elsewhere { background: var(--reported); }
+.money-seg.is-control { cursor: pointer; }
+/* A part can be a fraction of a pixel wide at this scale. It is drawn at its true width,
+   and only its hit area is widened, so a pointer or a finger can still reach it. */
+.money-seg::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 9px; margin-left: -4.5px; }
+.money-seg.is-control:hover, .money-seg.is-control:focus-visible { background: var(--gold-bright); }
+.money-seg:hover, .money-seg:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; z-index: 2; }
+.money-zero { position: absolute; top: -5px; bottom: -5px; width: 0; border-left: 2px dashed var(--text-2); pointer-events: none; z-index: 1; }
+.money-net { position: absolute; top: -9px; bottom: -5px; width: 12px; margin-left: -6px; z-index: 3; pointer-events: none; }
+.money-net::before { content: ""; position: absolute; left: 5px; top: 6px; bottom: 0; width: 2px; background: var(--signal); }
+.money-net::after { content: ""; position: absolute; left: 1px; top: 0; border: 5px solid transparent; border-top: 7px solid var(--signal); border-bottom: 0; }
+.money-net:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+.money-bar-read { min-height: 36px; font: 12px/1.5 var(--mono); color: var(--text); overflow-wrap: anywhere; }
+.money-key { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font: 12px/1.45 var(--sans); color: var(--text-2); }
+.money-key li { display: flex; gap: 8px; align-items: baseline; }
+.money-swatch { flex: 0 0 auto; display: inline-block; width: 14px; height: 10px; border-radius: 2px; background: var(--treasury); }
+.money-swatch.is-landed { background: var(--gold); }
+.money-swatch.is-no-node { background: var(--treasury); }
+.money-swatch.is-elsewhere { background: var(--reported); }
+.money-swatch.is-zero { height: 12px; width: 0; border-radius: 0; background: none; border-left: 2px dashed var(--text-2); margin: 0 6px; }
+.money-swatch.is-net { height: 12px; width: 2px; border-radius: 0; background: var(--signal); margin: 0 6px; }
+.money-bar-notes { margin: 8px 0 4px; font: 12px/1.55 var(--sans); color: var(--text-3); }
+@media (max-width: 600px) { .money-bar-track { height: 34px; } }
 .info-spend { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .info-spend-staff { font-size: 13px; color: var(--text); margin: 4px 0 8px; }
 .info-spend-row { margin: 6px 0; }
