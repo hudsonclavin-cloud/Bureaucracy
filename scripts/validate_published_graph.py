@@ -8283,9 +8283,39 @@ def placement_exporter_official(url):
     return host.endswith(".gov") or host.endswith(".mil")
 
 
+def placement_sites_file_violations():
+    """The sites file the placement checks read must be readable.
+
+    Three checks compare the graph with `official_sites.json`, and with no file
+    they have nothing to compare against. That may never happen silently: a
+    missing or unparseable file is a violation of its own, so a renamed or
+    corrupt file cannot switch the three checks off. `PLACEMENT_SITES_PATH = None`
+    is the one way to say "this graph is not the committed one, do not compare
+    it" (tests/conftest.py does, for graphs a test builds), and it is explicit.
+    """
+    chosen = globals()["PLACEMENT_SITES_PATH"]
+    if chosen is None:
+        return []
+    path = Path(chosen)
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return ["{} could not be read, so no placement claim was checked against the pages on record for its parent: {}".format(path, error)]
+    if not isinstance(payload, dict):
+        return ["{} is not an object keyed by node id, so no placement claim was checked against it".format(path)]
+    return []
+
+
 def official_sites_for_placement(sites_path=None):
-    """node id -> candidate URLs of `official_sites.json`, or None if unreadable."""
-    path = Path(sites_path) if sites_path else Path(globals()["PLACEMENT_SITES_PATH"])
+    """node id -> candidate URLs of `official_sites.json`, or None when there is none to read.
+
+    None means the three checks that use it compare nothing; `placement_sites_file_violations`
+    is what refuses a file that should have been there.
+    """
+    chosen = sites_path if sites_path else globals()["PLACEMENT_SITES_PATH"]
+    if chosen is None:
+        return None
+    path = Path(chosen)
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -12633,6 +12663,10 @@ def main(argv):
     gate.check(
         "the pages a not-listed placement read are exactly the committed record's own that the exporter publishes and the parent still files, and never beside a listing",
         placement_urls_read_violations(nodes, tree_parents, label),
+    )
+    gate.check(
+        "the file of pages on record, which the placement checks compare against, is readable",
+        placement_sites_file_violations(),
     )
     gate.check(
         "placementCheckable is false exactly where the parent has no page on record and the node carries no placement claim",

@@ -154,6 +154,36 @@ class GateTests(unittest.TestCase):
             code = gate.main(["gate", str(path)])
         return code, out.getvalue()
 
+    def _gate_with_sites_path(self, sites_path):
+        path = self.tmp / f"{uuid.uuid4().hex}.json"
+        path.write_text(json.dumps(self.graph), encoding="utf-8")
+        out = io.StringIO()
+        with mock.patch.object(gate, "PLACEMENT_SITES_PATH", sites_path), redirect_stdout(out):
+            code = gate.main(["gate", str(path)])
+        return code, out.getvalue()
+
+    def test_a_sites_file_that_cannot_be_read_is_refused_not_skipped(self) -> None:
+        missing = self.tmp / "renamed-away.json"
+        code, out = self._gate_with_sites_path(missing)
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("could not be read, so no placement claim was checked", out)
+        corrupt = self.tmp / "corrupt.json"
+        corrupt.write_text("{not json", encoding="utf-8")
+        code, out = self._gate_with_sites_path(corrupt)
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("could not be read, so no placement claim was checked", out)
+        a_list = self.tmp / "list.json"
+        a_list.write_text("[]", encoding="utf-8")
+        code, out = self._gate_with_sites_path(a_list)
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("is not an object keyed by node id", out)
+
+    def test_only_an_explicit_none_switches_the_comparison_off(self) -> None:
+        code, out = self._gate_with_sites_path(None)
+        self.assertEqual(code, 0, out)
+        code, out = self._gate_with_sites_path(self.sites)
+        self.assertEqual(code, 0, out)
+
     def test_the_good_build_passes_and_carries_the_pages(self) -> None:
         nnsa = index_tree(self.graph)[0]["doe-nnsa"]
         self.assertEqual(nnsa["placementUrlsRead"], [PARENT_PAGE, SECOND_PAGE])
