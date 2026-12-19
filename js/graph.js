@@ -414,6 +414,10 @@ export function createGovernmentGraph({
     renderDirty: false,
     forceFullRenderRefresh: true,
     lastCameraSignature: "",
+    // When the camera last moved, and how many labels the last label pass kept
+    // hidden only for want of clearance (suppressOverlappingLabels).
+    lastCameraMoveAt: performance.now(),
+    labelsHeldByClearance: 0,
     flyMode: false,
     flyPosition: new THREE.Vector3(),
     flyVelocity: new THREE.Vector3(),
@@ -2127,7 +2131,13 @@ export function createGovernmentGraph({
   // Tried and dropped, because removing either changed nothing the check
   // could see once this was in: a priority bonus for the shown label, and a
   // minimum time hidden after a collision.
+  //
+  // The clearance is for a picture in MOTION. Once the camera has been at rest
+  // for LABEL_SETTLE_MS it is dropped and one more pass is run, so a label
+  // that ended up between 0 and 8 px from a neighbour is not left hidden for
+  // good: what a reader sees at rest must not depend on how they got there.
   const LABEL_CLEARANCE_PX = 8;
+  const LABEL_SETTLE_MS = 450;
   // One memory per kind of label: the branches are halo ids at every tier and
   // a selected branch's child badge can name the same node, so one id can be
   // a cluster's, a halo's and a brood's at once.
@@ -2169,6 +2179,8 @@ export function createGovernmentGraph({
       candidate.held = 0;
     }
     candidates.sort((a, b) => b.priority - a.priority);
+    const cameraAtRest = performance.now() - state.lastCameraMoveAt >= LABEL_SETTLE_MS;
+    let heldByClearance = 0;
     let margin = 0;
     const collides = (box) => chrome.some((other) => labelsClash(box, other, margin)) || accepted.some((other) => labelsClash(box, other, margin));
     for (const candidate of candidates) {
@@ -2176,7 +2188,7 @@ export function createGovernmentGraph({
         continue;
       }
       const rec = candidate.rec;
-      margin = rec && !rec.shown && rec.serial === labelPassSerial - 1 && candidate.priority < 1_000_000 ? LABEL_CLEARANCE_PX : 0;
+      margin = !cameraAtRest && rec && !rec.shown && rec.serial === labelPassSerial - 1 && candidate.priority < 1_000_000 ? LABEL_CLEARANCE_PX : 0;
       let bounds = measureLabelBounds(candidate.sprite, candidate.priority);
       let blocked = false;
       let contextBlocked = false;
@@ -2224,6 +2236,7 @@ export function createGovernmentGraph({
       // been placed without one, the margin is what held it (for the probe).
       if (blocked && margin > 0 && !contextBlocked && !collides0(bounds, chrome, accepted)) {
         candidate.held = 2;
+        heldByClearance += 1;
       }
       candidate.sprite.visible = !blocked;
       candidate.box = bounds;
@@ -2244,6 +2257,7 @@ export function createGovernmentGraph({
         }
       }
     }
+    state.labelsHeldByClearance = heldByClearance;
     lastLabelPass = candidates;
     lastLabelPassCount += 1;
   }
@@ -5072,6 +5086,11 @@ export function createGovernmentGraph({
     ].join("|");
     if (cameraSignature !== state.lastCameraSignature) {
       state.lastCameraSignature = cameraSignature;
+      state.lastCameraMoveAt = performance.now();
+      state.renderDirty = true;
+    } else if (state.labelsHeldByClearance > 0 && performance.now() - state.lastCameraMoveAt >= LABEL_SETTLE_MS) {
+      // The camera has settled with a label still held back by the clearance:
+      // one more pass, in which the clearance no longer applies.
       state.renderDirty = true;
     }
 

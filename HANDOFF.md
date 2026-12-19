@@ -444,6 +444,10 @@ artifacts ("Bureaucracy — Unified Explorer").
 - Before push: derive → regenerate → reports → gate → full suite → smoke
   (`CHROMIUM_PATH=/opt/pw-browsers/chromium-1194/chrome-linux/chrome node scripts/frontend_smoke.mjs`,
   check the output says `"ok": true`, not just exit code).
+  Since 2026-12-19 the same goes for the four other browser checks when `js/`
+  or `css/` changed: `frontend_stability.mjs`, `frontend_label_stability.mjs`,
+  `frontend_lineage_check.mjs`, `frontend_money_check.mjs` (same flags; each
+  prints `"ok"` and its measurements).
 - Push: `git push -u origin main`, then `git branch -f claude/serene-darwin-a79mop main && git push -u origin claude/serene-darwin-a79mop`.
 - Commit trailer: the `Co-Authored-By: Claude <model> <noreply@anthropic.com>` line the session is given, and the session line.
 

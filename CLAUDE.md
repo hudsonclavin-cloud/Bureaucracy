@@ -89,6 +89,10 @@ python scripts/derive_omb_budget_evidence.py --dry-run     # OMB's Public Budget
 python scripts/verify_base_graph.py --dry-run    # existence checks planned against official pages; no fetch, no write
 python scripts/verify_base_graph.py              # run them; writes data/verification/evidence.json only (needs the .gov hosts)
 node scripts/frontend_smoke.mjs                  # headless-browser check of the page's claims (needs playwright-core + three locally)
+node scripts/frontend_stability.mjs               # why each node is or is not drawn, frame by frame: fails on a node that leaves and returns for any cause but leaving the screen (docs/STABILITY_FINDINGS.md)
+node scripts/frontend_label_stability.mjs         # the same for name badges: reversals at rest and under a zoom wobble, and no two shown labels overlapping (docs/LABEL_STABILITY_FINDINGS.md)
+node scripts/frontend_lineage_check.mjs           # the panel's "Sits under" row and lineage marks against the raw placement fields, both views, and on the stage the selection's chain and its lines (--only-stage)
+node scripts/frontend_money_check.mjs             # the bar of a measured unit's Treasury parts against treasury_sum, both views and a phone
 python -m http.server 8080                       # serve the site locally
 python data_expansion/extract_and_expand.py      # regenerate the corporate overlay (needs `requests`, SEC network)
 ```
@@ -5022,6 +5026,64 @@ each kind the graph has (audited is recorded as skipped while no node is
 headed by it), a negative OMB figure, a unit beneath a negative pool and a
 measured node carrying an OMB block, and holds the card's count to the served
 graph.
+
+**A unit's link to its parent, and a picture that holds still (since
+2026-12-19; `docs/BURN_PLAN_2026-12-19.md` is the plan and its record).** The
+owner's ask was that a reader can go to one node and see how it connects to
+its parent, that nothing is false, that the money can be followed, and that
+nodes stop "spotting in and out" on a zoom. What was measured, and what
+changed:
+
+- **The tier flipped at its boundaries** (`docs/STABILITY_FINDINGS.md`). With
+  the camera hovering near 900, 500 or 250 units the level of detail changed
+  every few frames and every node past the tier's depth blinked: 3,785 nodes
+  on a tree opened to depth 5. `lodManager.levelWithHold` holds a tier until
+  the camera is 10% past its boundary and makes a change that reverses the
+  last one wait 300 ms; `tierMixAt` in `graph.js` staggers a crossing by a hash
+  of the node's id over 320 ms and ramps scale over 200 ms (not under
+  `prefers-reduced-motion`, not in the Whole lens). An earlier probe had
+  blamed clustering and the density cap; neither acts on a node a reader
+  opened, and what it had counted was nodes leaving the screen.
+- **A line needed both ends on screen.** `renderVisible` is false for a node
+  the frustum culls, so zoomed in on a unit none of the lines of its chain was
+  drawn, and each unit crossing the screen edge took its lines with it. A
+  line is drawn when both ends are in the scene (`offstage` marks one that is
+  off screen) and at least one is on screen.
+- **The selection was drawn with nothing above it.** The units above the
+  selection (`state.selectionChain`, eight at most) are exempt from the tier
+  as the selection is, their lines and the selection's own are exempt from the
+  depth rule, and the line to its parent is the brightest on the stage.
+- **A name badge traded places with a panel edge or a neighbour it merely
+  touched** (`docs/LABEL_STABILITY_FINDINGS.md`): `suppressOverlappingLabels`
+  remembers each label's last state and a hidden one must clear by 8 px to
+  return. None of this was seen with the camera still.
+- **The panel says what a unit sits under.** `#info-sits-under` names the
+  parent (a button that selects it) and carries the placement sentence, one
+  per state from one classifier (`classifyPlacement` in `ui.js`), and each
+  lineage chip has a mark for its own link with a key. The Directory prints
+  the same sentences; `frontend_lineage_check.mjs` derives the expected
+  sentence from the raw fields with code of its own and compares both views.
+  A parent with no entry in `official_sites.json` reads "its parent has no
+  official page on record to read this link against"; the older "is a curated
+  grouping" was false of sixteen former VISNs and supported by no field.
+- **A not-listed placement names the pages that were read**
+  (`placementUrlsRead`, from the verifier record's `urlsRead`), and a
+  placement claim from a page is published only while that page is still on
+  record under the tree parent's key. Both are mirrored in the gate, which
+  also refuses a sites file it cannot read. Making the pages visible showed
+  that five groupings carried a child's own page as theirs (the House
+  Agriculture Committee was checked against the Rules Committee's
+  subcommittee page): `nominate.py promote --refile-misplaced` now follows
+  the node's latest ledger record, nine URLs were moved, and "House
+  Committees" has the House's own list as "Senate Committees" has the
+  Senate's. Placement evidenced 415 → 429 of 935 organisation edges; checked
+  and not listed 188 → 155; unreachable 241 → 269. Most unevidenced links
+  hang from this graph's own groupings, which no page is expected to state.
+- **A measured unit's Treasury parts are one bar** (`js/moneyBar.js`, shared
+  by the panel and the Directory): a segment per part of `treasury_sum`, a
+  header's segment said to be a sum of printed lines and never a printed line,
+  negatives left of a zero line, the net total marked, and an "Open" button in
+  the readout for a part that landed on a node. No estimate is drawn.
 
 **Five lenses on one picture (since 2026-10-14).** `#lens-ctrl` and keys
 1–5 switch the universe between Structure (the branch-hue drawing), Money,

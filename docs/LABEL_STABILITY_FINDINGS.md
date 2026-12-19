@@ -114,3 +114,17 @@ sample, and the intermittent cases above show a single run can miss them.
 Residual sweep reversals are labels genuinely crossing a panel edge or a
 neighbour while the camera moves; the rule cannot hold a label that is moving
 under a panel.
+
+## Changed at merge (2026-12-19): the clearance is for a picture in motion
+
+An independent review found that the rule above made the picture at rest depend
+on history: a label hidden during motion whose gap to a neighbour or a panel
+ended up between 0 and 8 px stayed hidden for as long as the camera did not
+move, though a fresh load of the same view would show it. The clearance now
+applies only while the camera is moving. Once the camera has been at rest for
+`LABEL_SETTLE_MS` (450 ms) one more label pass runs without it, and a label
+with real room comes back. The review also noted that Whole-lens captions
+(priority 1.6 million and above) are exempt from the rule, so the Whole rows of
+the table above do not exercise it, and that the still phase of the check sees
+only a handful of label passes, because a label pass runs only when something
+moved.
