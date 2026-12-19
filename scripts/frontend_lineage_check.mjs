@@ -17,7 +17,11 @@
  * shares nothing with js/ui.js: a regular expression per state, not a copy of
  * the page's wording. Same conventions as scripts/frontend_smoke.mjs:
  *
- *   node scripts/frontend_lineage_check.mjs [--modules DIR] [--port 8211] [--chromium PATH] [--per-state 3] [--simulate-urls-read]
+ *   node scripts/frontend_lineage_check.mjs [--modules DIR] [--port 8211] [--chromium PATH] [--per-state 3] [--simulate-urls-read] [--only-stage]
+ *
+ * It also checks the 3D stage: for a unit selected by link, every unit above it
+ * and every line between them is drawn, as selected and pulled back to a far
+ * tier (--only-stage runs that part alone).
  *
  * Exit 0 and "ok": true when every assertion holds; findings are JSON.
  */
@@ -92,6 +96,8 @@ const server = http.createServer((req, res) => {
 await new Promise((resolve) => server.listen(PORT, "127.0.0.1", resolve));
 
 const failures = [];
+// Thrown, deliberately, to leave after the stage section under --only-stage.
+const STAGE_ONLY_DONE = Symbol("stage only");
 const measurements = { states: {} };
 const check = (name, ok, detail) => {
   if (!ok) failures.push(`${name}: ${detail}`);
@@ -337,6 +343,79 @@ try {
     await settle();
   };
 
+  // ---- the stage: the selection's chain to the root is drawn, lines included ----
+  // The panel says what a unit sits under; the 3D stage must be able to show
+  // it. A unit selected by link or search is drawn at any zoom, and so must be
+  // every unit above it and the line between each pair, or the selection is a
+  // dot with nothing leading anywhere. Examples are picked from the served
+  // graph by depth, never by id; a unit beneath a replaced one is skipped (the
+  // default view hides it), as is a Treasury accounting line.
+  {
+    const beneathReplaced = (r) => { for (let c = r; c; c = c.parent ? byId.get(String(c.parent.id)) : null) if (c.node.lifecycle === "superseded") return true; return false; };
+    const stageable = rows.filter((r) => r.parent && !beneathReplaced(r) && r.node.type !== "Treasury accounting line");
+    const isPostRow = (r) => /position|role|office holder/i.test(String(r.node.type || ""));
+    const maxDepth = Math.max(...stageable.map((r) => r.depth));
+    const stagePicks = [];
+    const sample = (list, count) => (count === 1 ? list.slice(Math.floor(list.length / 2), Math.floor(list.length / 2) + 1) : spread(list, count));
+    const take = (list, count, why) => { for (const r of sample(list, count)) if (!stagePicks.some((x) => x.node.id === r.node.id)) stagePicks.push({ ...r, why }); };
+    take(stageable.filter((r) => r.depth === maxDepth), 2, "deepest");
+    take(stageable.filter((r) => r.depth >= 5 && !isPostRow(r)), 2, "deep unit");
+    take(stageable.filter((r) => r.depth === 4 && isPostRow(r)), 1, "post at depth 4");
+    take(stageable.filter((r) => r.depth === 3 && !isPostRow(r)), 1, "unit at depth 3");
+    const stage = await openPage({ width: 1400, height: 900 });
+    const chainOf = (id) => stage.evaluate((target) => window.__bureaucracy_lineage_drawn__(target), id);
+    const cameraOf = () => stage.evaluate(() => window.__bureaucracy_camera__());
+    const summarise = (chain) => ({
+      hops: chain.length,
+      drawn: chain.filter((h) => h.inScene).length,
+      onScreen: chain.filter((h) => h.onScreen).length,
+      // A line is owed when it has an end on the screen; one whose two ends are
+      // both off screen is not drawn, and need not be.
+      lines: chain.filter((h, i) => h.edgeToParent === true && (h.onScreen || (chain[i + 1] && chain[i + 1].onScreen))).length,
+      linesExpected: chain.filter((h, i) => h.edgeToParent !== null && (h.onScreen || (chain[i + 1] && chain[i + 1].onScreen))).length,
+      ownLine: chain[0] ? chain[0].edgeToParent : null,
+    });
+    measurements.stage = [];
+    for (const r of stagePicks) {
+      const n = r.node;
+      const label = `stage ${r.why}: ${n.name} (${n.id}, depth ${r.depth})`;
+      await stage.evaluate((target) => { window.location.hash = `#node=${encodeURIComponent(target)}`; }, n.id);
+      await stage.waitForFunction((target) => (window.__bureaucracy_lineage_drawn__(target) || []).length > 1, n.id, { timeout: 20000 }).catch(() => {});
+      await stage.waitForTimeout(2500);
+      const record = { id: n.id, depth: r.depth, why: r.why, views: [] };
+      const assertChain = async (where) => {
+        const chain = await chainOf(n.id);
+        const cam = await cameraOf();
+        const sum = summarise(chain);
+        record.views.push({ where, lod: cam && cam.lodLabel, zoom: cam && Number(cam.zoom).toFixed(3), ...sum });
+        check(`${label} — ${where}: the chain reaches the root`, chain.length === r.depth + 1, `${chain.length} hops for depth ${r.depth}`);
+        check(`${label} — ${where}: every unit above it is in the scene (drawn, or off the edge of the screen)`, sum.drawn === sum.hops, `${sum.drawn} of ${sum.hops} at ${cam && cam.lodLabel}: ${chain.filter((h) => !h.inScene).map((h) => h.id).join(", ")}`);
+        check(`${label} — ${where}: the selection itself is on screen`, chain[0] && chain[0].onScreen === true, JSON.stringify(chain[0]));
+        check(`${label} — ${where}: every line of the chain with an end on screen is drawn`, sum.lines === sum.linesExpected, `${sum.lines} of ${sum.linesExpected} lines at ${cam && cam.lodLabel}: missing below ${chain.filter((h, i) => h.edgeToParent === false && (h.onScreen || (chain[i + 1] && chain[i + 1].onScreen))).map((h) => h.id).join(", ")}`);
+        check(`${label} — ${where}: the selection's own line to its parent is drawn`, sum.ownLine === true, `edgeToParent ${sum.ownLine} at ${cam && cam.lodLabel}`);
+      };
+      await assertChain("as selected");
+      // Pull back with the wheel until the page reports a far tier (or the zoom floor).
+      await stage.mouse.move(632, 470);
+      for (let i = 0; i < 40; i += 1) {
+        const cam = await cameraOf();
+        if (cam && /Cosmic|Branch/i.test(String(cam.lodLabel || ""))) break;
+        await stage.mouse.wheel(0, 500);
+        await stage.waitForTimeout(250);
+      }
+      await stage.waitForTimeout(2200);
+      await assertChain("pulled back");
+      const far = record.views[record.views.length - 1];
+      check(`${label} — pulled back: the whole chain is on screen, with every line`, far.onScreen === far.hops && far.lines === far.hops - 1, JSON.stringify(far));
+      check(`${label} — the pull-back reached a far tier`, /Cosmic|Branch/i.test(String(far.lod || "")), `stopped at ${far.lod}`);
+      measurements.stage.push(record);
+      // Back in, so the next example starts from a near view.
+      for (let i = 0; i < 12; i += 1) { await stage.mouse.wheel(0, -500); await stage.waitForTimeout(120); }
+    }
+    await stage.close();
+  }
+  if (args.includes("--only-stage")) throw STAGE_ONLY_DONE;
+
   for (const r of picked) {
     const { node: n, parent: p } = r;
     const label = `${r.why}: ${n.name} (${n.id})`;
@@ -517,7 +596,7 @@ try {
   measurements.examples = picked.length;
   await browser.close();
 } catch (error) {
-  failures.push(`harness: ${error && error.stack ? error.stack.split("\n").slice(0, 4).join(" | ") : error}`);
+  if (error !== STAGE_ONLY_DONE) failures.push(`harness: ${error && error.stack ? error.stack.split("\n").slice(0, 4).join(" | ") : error}`);
 } finally {
   server.close();
 }

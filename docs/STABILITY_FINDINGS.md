@@ -265,3 +265,75 @@ window is later than.
   a reader, so no fix could be demonstrated.
 * A fast machine: the ramp and the per-frame numbers are from swiftshader.
 * A ramp for edges (a line has no scale); they appear at half-way in.
+
+## What the second review found (2026-12-19), and what this check cannot do
+
+An independent review of round 2 removed each fix in a scratch copy and ran
+the hover phases at the 500 boundary. Three things in this document read
+stronger than they are, and two defects were left in the code.
+
+**The page dither is weaker than its phase names.** A phase asks for ±12% and
+is accepted once the camera reaches 85% of that, which is 10.2%: barely past
+the 10% hold. The phase named for a 150 ms period delivered 15 switches in six
+seconds, a period of about 800 ms, because the camera eases toward its target
+and cannot swing faster. So in the page the bound of four tier changes a
+second **cannot fail, with or without the dwell**: with the dwell removed the
+page phases still pass. The dwell is tested by the model at the end of the
+check, which imports the page's own `levelWithHold` from `js/lodManager.js`
+and drives it with a synthetic distance; removing the dwell fails there and
+only there. Setting the hold back to 6% fails in the page (11 tier changes at
+±8%) and in the model. The outward side of the 900 boundary is never asserted:
+the zoom floor stops the camera at +9.5%.
+
+**A delayed tier change was reported and not drawn.** The dwell lets a change
+land on a later frame. `updateLodState` did not mark the scene dirty when the
+level changed, and the visibility pass runs only when something moved, so a
+camera that came to rest inside the 300 ms left the page naming the new tier
+while drawing the old one until the next touch. Fixed at merge: a change of
+level marks the scene dirty.
+
+**Lines to a depth that was ramping out still left in one frame.** The parent
+end of a line was held to the depth test, and on a tier drop the parent is
+inside the new limit by the strict rule while still fully drawn. Fixed at
+merge: the parent end is tested on its ramp alone.
+
+## Lines to a unit off the edge of the screen, and the selection's own chain (2026-12-19)
+
+Found by `scripts/frontend_lineage_check.mjs`'s stage section, written to
+check that a selected unit's link to its parent can be seen, and measured
+before anything was changed.
+
+A line was drawn only when BOTH of its ends were on screen
+(`renderVisible` is false for a node the frustum culls). Two consequences,
+both the owner's complaint in other words. With a depth-6 post selected and
+the camera close, none of the six lines of its chain was drawn, not even its
+own line to its parent, because the parent was past the edge of the view. And
+during any pan or zoom, each unit that crossed the screen edge took all of its
+lines with it in one frame. A line is now drawn when both ends are in the
+scene and at least one is on screen; the renderer clips the rest.
+
+Separately, a unit selected by link or search is exempt from the tier and was
+drawn with nothing above it. Pulled back to Cosmic View, 3 of the 7 units of a
+depth-6 chain were drawn and 1 of its 6 lines. The units above the selection
+(eight at most) are now exempt from the tier as the selection is, their lines
+and the selection's own lines are exempt from the depth rule, and the line from
+the selection to its parent is the brightest on the stage.
+
+| selected unit | view | units of its chain drawn on screen | lines of its chain drawn |
+|---|---|---|---|
+| depth-6 post (Senate) | as selected, Position View | 2 of 7 → 2 of 7 | 0 → 2 |
+| | pulled back, Cosmic View | 3 of 7 → 7 of 7 | 1 of 6 → 6 of 6 |
+| depth-6 post (NSF) | as selected, Position View | 2 of 7 → 2 of 7 | 0 → 2 |
+| | pulled back, Cosmic View | 4 of 7 → 7 of 7 | 1 of 6 → 6 of 6 |
+| depth-4 post (Labor) | as selected, Position View | 3 of 5 → 4 of 5 | 0 of 4 → 4 of 4 |
+| | pulled back, Cosmic View | 4 of 5 → 5 of 5 | 1 of 4 → 4 of 4 |
+| depth-3 unit (SSA) | as selected, Position View | 3 of 4 → 3 of 4 | 1 of 3 → 3 of 3 |
+| | pulled back, Cosmic View | 4 of 4 → 4 of 4 | 1 of 3 → 3 of 3 |
+
+Close in, most of a chain is past the edge of the view, which is as it should
+be; the two lines the depth-6 posts gained are the selection's own line to its
+parent and the root's, and the other four have both ends off screen. (The
+selection and the root are always counted as on screen.)
+
+Not measured: how many more lines a dense view now draws, and what that costs
+on a phone. A line whose two ends are both off screen is still not drawn.

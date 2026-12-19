@@ -380,6 +380,9 @@ export function createGovernmentGraph({
     highlightedPathNodes: [],
     highlightedPathIds: new Set(),
     highlightedPathEdgeSlots: new Set(),
+    // Every unit above the selection, up to the root (node objects). Rebuilt
+    // when the selection changes; see isNodeRenderableAtCurrentLod.
+    selectionChain: new Set(),
     hoveredNode: null,
     highlightVersion: 0,
     countsVersion: 0,
@@ -1721,11 +1724,19 @@ export function createGovernmentGraph({
   }
 
   function updateLodState() {
+    const levelBefore = state.lod ? state.lod.level : undefined;
     state.lod = lodManager.updateLOD({
       cameraDistance: getNavigationDistance(),
       rootNode: state.rootObj,
       maxDepthFilter: state.manualDepthFilter,
     });
+    // A tier change the dwell delayed lands on a later frame, possibly one on
+    // which the camera is already at rest, and the visibility pass only runs
+    // when something moved. Without this the page named the new tier while
+    // still drawing the old one until the next touch.
+    if (state.lod.level !== levelBefore) {
+      state.renderDirty = true;
+    }
     if (state.lens === "whole") {
       const manualDepth = Number.isFinite(state.manualDepthFilter) ? Math.min(state.manualDepthFilter, MAX_DEPTH) : MAX_DEPTH;
       // The two sectors are masses of their own on the sphere, so each gets
@@ -2698,6 +2709,10 @@ export function createGovernmentGraph({
         // The brood's own edges carry the child's hue, so the fan a reader
         // asked for is the brightest thing on the stage.
         edge.color.set(lensHex || getNodeColor(edge.to.data)).lerp(whiteColor, 0.1);
+      } else if (edge.type === "hierarchy" && selected && edge.to === selected) {
+        // The one line that says where the selection sits: its own hue (or the
+        // lens's verdict for that link), brighter than anything around it.
+        edge.color.set(lensHex || getNodeColor(edge.to.data)).lerp(whiteColor, 0.55);
       } else if (state.lens !== "whole" && !(state.focusIds.has(edge.from.data.id) && state.focusIds.has(edge.to.data.id))) {
         edge.color.lerp(inkColor, 0.62);
       } else if (state.framed?.nodes.has(edge.from) && state.framed.nodes.has(edge.to)) {
@@ -2751,6 +2766,13 @@ export function createGovernmentGraph({
     edge.active = false;
   }
 
+  // One end of a hierarchy edge, for the depth rule: at least half-way through
+  // its tier ramp, and not a node drawn past the tier's depth by an exemption.
+  // Hoisted: applyEdgeVisibility runs per edge per pass and must not allocate.
+  function edgeEndRampedIn(n, depthLimit) {
+    return (n.tierMix ?? 1) >= 0.5 && !(n.tierRenderable !== false && n.depth > depthLimit);
+  }
+
   function applyEdgeVisibility(edge) {
     const zoomAllowed =
       edge.type === "relationship" ? state.lod.showRelationshipEdges : state.lod.showHierarchyEdges;
@@ -2768,18 +2790,41 @@ export function createGovernmentGraph({
     // in to half-way out), so a depth's edges do not leave or arrive in one
     // frame while its nodes stagger. Nodes drawn past the tier's depth by an
     // exemption (selection, brood) keep the old rule: their edge is not drawn.
+    //
+    // The selection's own lines are the exception to that last rule: the line
+    // from the selection to its parent, every line of the chain above it, and
+    // the lines to its own children. Those units are drawn past the tier's
+    // depth precisely so a reader can see how the selection connects, and a
+    // dot without its line says nothing about that.
     const max = state.maxVisibleDepth;
-    const rampedIn = (n, depthLimit) =>
-      (n.tierMix ?? 1) >= 0.5 && !(n.tierRenderable !== false && n.depth > depthLimit);
+    const selected = state.selectedNode;
+    const lineageEdge = edge.type === "hierarchy" && selected !== null && !selected.isCluster
+      && (edge.to === selected || edge.from === selected || state.selectionChain.has(edge.to))
+      && (edge.from.tierMix ?? 1) >= 0.5 && (edge.to.tierMix ?? 1) >= 0.5;
     const depthAllowed =
       heldEdge ||
+      lineageEdge ||
       (edge.type === "relationship"
         ? edge.from.depth <= max && edge.to.depth <= max
-        : rampedIn(edge.from, max - 1) && rampedIn(edge.to, max));
+        // The parent end is tested on its ramp alone. On a tier drop the
+        // parent is one level inside the new limit by the strict rule while
+        // still fully drawn, and holding it to the depth test took every line
+        // to the depth that was ramping out away in a single frame.
+        : (edge.from.tierMix ?? 1) >= 0.5 && edgeEndRampedIn(edge.to, max));
+    // A line is drawn when both of its ends are in the scene and at least one
+    // of them is on the screen. Until 2026-12-19 both had to be on screen, so
+    // the moment a unit's parent slid past the edge of the view the line to it
+    // vanished whole: zoomed in on a unit, none of the six lines of its chain
+    // was drawn, and every unit crossing the screen edge during a pan or a
+    // zoom took all of its lines with it in one frame. The renderer clips the
+    // part of a line that is off screen; nothing else needs to.
+    const fromInScene = edge.from.renderVisible || edge.from.offstage;
+    const toInScene = edge.to.renderVisible || edge.to.offstage;
     const show =
       zoomAllowed &&
-      edge.from.renderVisible &&
-      edge.to.renderVisible &&
+      fromInScene &&
+      toInScene &&
+      (edge.from.renderVisible || edge.to.renderVisible) &&
       !edge.from.clustered &&
       !edge.to.clustered &&
       depthAllowed;
@@ -3393,6 +3438,12 @@ export function createGovernmentGraph({
     }
 
     state.selectedNode = nodeObj;
+    state.selectionChain.clear();
+    if (!nodeObj.isCluster) {
+      for (let cursor = nodeObj.parent; cursor; cursor = cursor.parent) {
+        state.selectionChain.add(cursor);
+      }
+    }
     state.lastUserDrillAt = performance.now();
     if (state.framed && !isDescendantOf(nodeObj, state.framed.root)) {
       state.framed = null;
@@ -4378,7 +4429,21 @@ export function createGovernmentGraph({
     ) {
       return shouldDisplayNodeByVerification(nodeObj.data);
     }
-    return lodManager.shouldRenderNode(nodeObj, state.lod) && shouldDisplayNodeByVerification(nodeObj.data);
+    if (lodManager.shouldRenderNode(nodeObj, state.lod)) {
+      return shouldDisplayNodeByVerification(nodeObj.data);
+    }
+    // ...and so is every unit ABOVE the selection, up to the root. The panel
+    // says what the selection sits under, and the stage has to be able to
+    // show it: a post reached by link or search from far out was drawn with
+    // nothing above it, a dot with no line leading anywhere (measured on
+    // 2026-12-19 by scripts/frontend_lineage_check.mjs: 3 of 7 units of a
+    // depth-6 chain drawn at Cosmic View, 1 of its 6 lines). Bounded by the
+    // tree's depth, eight nodes at most; the verification toggles still
+    // decide what may be shown at all.
+    if (nodeObj.visible && state.selectionChain.has(nodeObj)) {
+      return shouldDisplayNodeByVerification(nodeObj.data);
+    }
+    return false;
   }
 
   // Where a node stands in its tier ramp at `now`, 0 (not drawn) to 1 (drawn at
@@ -4468,6 +4533,7 @@ export function createGovernmentGraph({
 
     for (const nodeObj of state.allNodes) {
       nodeObj.renderVisible = false;
+      nodeObj.offstage = false;
       if (!nodeObj.visible) {
         nodeObj.tierWas = undefined;
         hideNodeInstance(nodeObj);
@@ -4494,6 +4560,9 @@ export function createGovernmentGraph({
       }
 
       if (nodeObj.culled) {
+        // In the scene and off the screen: nothing of it is drawn, but a line
+        // from it to a unit that IS on screen still is (applyEdgeVisibility).
+        nodeObj.offstage = Boolean(nodeObj.tierRenderable);
         hideNodeInstance(nodeObj);
       } else if (lodManager.shouldRenderHalo(nodeObj, state.lod)) {
         hideNodeInstance(nodeObj);
@@ -5522,6 +5591,25 @@ export function createGovernmentGraph({
         screen: { x: (projected.x + 1) * width / 2, y: (1 - projected.y) * height / 2 },
         drawn: Boolean(nodeObj.renderVisible && !nodeObj.culled && !nodeObj.clustered),
       };
+    },
+    // The chain from a node up to the root, as the stage draws it this frame:
+    // for each unit on it, whether it is drawn and whether the line to its
+    // parent is. For scripts/frontend_lineage_check.mjs; read-only.
+    lineageDrawnFor(nodeId) {
+      const chain = [];
+      let cursor = state.nodeMap.get(nodeId) || null;
+      while (cursor) {
+        chain.push({
+          id: String(cursor.data?.id || ""),
+          depth: cursor.depth,
+          drawn: Boolean(cursor.renderVisible && !cursor.clustered),
+          inScene: Boolean((cursor.renderVisible || cursor.offstage) && !cursor.clustered),
+          onScreen: Boolean(cursor.renderVisible),
+          edgeToParent: cursor.parent ? Boolean(cursor.edgeToParent?.active) : null,
+        });
+        cursor = cursor.parent;
+      }
+      return chain;
     },
     lensVerdictFor(nodeId) {
       const data = state.dataMap.get(nodeId);

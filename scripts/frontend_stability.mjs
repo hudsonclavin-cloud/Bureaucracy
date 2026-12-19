@@ -42,6 +42,13 @@
  * cannot pass. The zoom floor (0.28, distance 1000) caps the 900 boundary at
  * +11.1%; its achieved amplitude is reported as such.
  *
+ * What the page dither cannot do (docs/STABILITY_FINDINGS.md, second review):
+ * a phase passes its reach test at 85% of the amplitude asked, and the camera's
+ * own easing slows the fastest swing to a period of about 800 ms whatever half
+ * period is asked. So the bound on tier changes a second cannot fail in the
+ * page; the dwell is tested by the model below, which imports the page's own
+ * tier chooser from js/lodManager.js. The phase names say what was ASKED.
+ *
  * Assertions (every failure is listed in "failures"):
  *   - monotonic phases and the still phases: zero non-cull reversals
  *   - dither at 8%: zero tier changes (the hold is 10%)
@@ -602,8 +609,8 @@ if (WANT.includes("phone")) {
   await env.context.close();
 }
 
-// Verdicts.
-const DWELL_MS = 300;
+// Verdicts. The dwell is the page's own constant, not a copy that can drift.
+const { TIER_DWELL_MS: DWELL_MS } = await import(`${path.join(ROOT, "js", "lodManager.js")}?verdicts`);
 const summary = { reversalNodes: 0, reversalEvents: 0, maxSingleFrameNonCullChange: 0, stillChurn: 0, capHides: 0, worstShareIn100ms: 0, worstDitherFlipsPerSecond12: 0, worstDitherFlips8: 0, minCycleGapMs12: null };
 for (const sc of scenarios) {
   for (const ph of sc.phases) {
