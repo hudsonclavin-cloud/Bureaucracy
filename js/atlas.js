@@ -4,7 +4,7 @@
 // line, the description label, the placement line, the cost and the pay
 // block are each ported from the panel rather than paraphrased, because a
 // second view that hedges less is a second site that claims more.
-import { buildMoneyBar } from "./moneyBar.js?v=20261206a";
+import { buildMoneyBar } from "./moneyBar.js?v=20261219a";
 
 const MAX_GENERATION = 6;
 

@@ -1,6 +1,6 @@
-import { createGovernmentGraph } from "./graph.js?v=20261206a";
-import { loadMergedGraphData } from "./graphLoader.js?v=20261206a";
-import { buildMoneyBar } from "./moneyBar.js?v=20261206a";
+import { createGovernmentGraph } from "./graph.js?v=20261219a";
+import { loadMergedGraphData } from "./graphLoader.js?v=20261219a";
+import { buildMoneyBar } from "./moneyBar.js?v=20261219a";
 
 const shouldBootUi = (() => {
   if (typeof window === "undefined") {
