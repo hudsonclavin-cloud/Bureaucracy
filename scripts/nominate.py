@@ -193,6 +193,28 @@ def read_ledger(kind) -> dict[str, dict]:
     return records
 
 
+def read_ledger_history(kind) -> dict[str, list[dict]]:
+    """Every record of every node, oldest first (by nominatedAt, then file order).
+
+    `read_ledger` keeps only the latest record per node, which is right for
+    what a node's nomination IS; a correction needs the earlier ones too, to
+    know where a URL may still sit because of what an agent once said."""
+    stamped: dict[str, list[tuple[tuple[str, int, int], dict]]] = {}
+    for order, path in enumerate(ledger_paths(kind)):
+        for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines()):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                record = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(record, dict) and record.get("id"):
+                stamped.setdefault(str(record["id"]), []).append(
+                    ((str(record.get("nominatedAt") or ""), order, line_no), record))
+    return {node_id: [r for _, r in sorted(items, key=lambda x: x[0])] for node_id, items in stamped.items()}
+
+
 def is_organisation(node) -> bool:
     type_text = str(node.get("type") or "").casefold()
     return not node.get("synthetic") and not any(
@@ -364,7 +386,7 @@ def validate_probe(node_id, reason, probe):
         raise Rejected(f"{node_id}: a probe needs a detail saying what the reading actually was")
 
 
-def validate_source(record, node, sites, tried, tried_for_node=None):
+def validate_source(record, node, sites, tried, tried_for_node=None, earlier_records=None):
     node_id = record["id"]
     if not is_organisation(node):
         # Still the right refusal, and since 2026-09-15 no longer a dead end:
@@ -388,6 +410,15 @@ def validate_source(record, node, sites, tried, tried_for_node=None):
         raise Rejected(f"{node_id}: no nominations and noCandidate is not set")
     seen = set()
     existing = set(sites.get(node_id) or [])
+    # What this node's ledger records, taken oldest to newest, last said about each URL. The
+    # same URL re-nominated under a DIFFERENT role is a correction (the agent
+    # that filed it was wrong about what the page is), accepted whichever way
+    # it goes; the same URL under the same role is a repeat, refused as ever.
+    said = {}
+    for earlier_record in (earlier_records or []):
+        for earlier in (earlier_record.get("nominations") or []):
+            if isinstance(earlier, dict) and earlier.get("url"):
+                said[str(earlier["url"])] = earlier.get("role")
     for nomination in nominations:
         if not isinstance(nomination, dict):
             raise Rejected(f"{node_id}: a nomination is not an object")
@@ -396,14 +427,15 @@ def validate_source(record, node, sites, tried, tried_for_node=None):
         if url in seen:
             raise Rejected(f"{node_id}: {url} nominated twice")
         seen.add(url)
-        if url in existing and nomination.get("role") == "own_site":
+        correction = url in said and said[url] != nomination.get("role")
+        if url in existing and nomination.get("role") == "own_site" and not correction:
             raise Rejected(f"{node_id}: {url} is already a candidate for this node")
         # A URL already queued under this node's OWN key, re-nominated under a
         # role that files it elsewhere, is a REFILING -- the one input
         # `promote --refile-misplaced` acts on -- and not a wasted fetch. The
         # 2026-09-20 adversarial pass found 35 subcommittees carrying their
         # committee's index page as their own, published as verified on it.
-        if nomination.get("role") == "own_site" and url in tried and url in (tried_for_node or ()):
+        if nomination.get("role") == "own_site" and url in tried and url in (tried_for_node or ()) and not correction:
             # Only a page already read FOR THIS NODE is a wasted nomination. The
             # first version refused any URL the verifier had ever fetched, so
             # senate.gov — read once to confirm the Senate — could never be
@@ -471,6 +503,7 @@ def cmd_record(args):
     evidence = load_json(EVIDENCE_DIR / "evidence.json").get("nodes") or {}
     sites = {k: v for k, v in load_json(SITES).items() if not k.startswith("_")}
     tried = urls_already_tried(evidence)
+    history_records = read_ledger_history(args.kind) if args.kind == "source" else {}
     payload = load_json(Path(args.file))
     records = payload.get("records") if isinstance(payload, dict) else payload
     if not isinstance(records, list) or not records:
@@ -484,7 +517,7 @@ def cmd_record(args):
             if node_id not in by_id:
                 raise Rejected(f"{node_id!r} is not a node in the published graph")
             if args.kind == "source":
-                validate_source(record, by_id[node_id], sites, tried, urls_tried_for(evidence, node_id))
+                validate_source(record, by_id[node_id], sites, tried, urls_tried_for(evidence, node_id), history_records.get(node_id))
             else:
                 validate_cost(record, by_id[node_id])
             record["kind"] = args.kind
@@ -606,6 +639,90 @@ def refile_misplaced(sites, records, parents, by_id, provenance=None):
     return moved, dropped
 
 
+def refile_superseded(sites, history, parents, by_id, provenance=None):
+    """Move a URL the LATEST record of a node files elsewhere than an earlier one did.
+
+    For each (node, URL) the latest ledger record's role decides the one key
+    the URL belongs under. If the URL sits under another key only because an
+    EARLIER record of the same node's role files it there, it moves (its
+    provenance record with it) or, where the latest role files nowhere, is
+    dropped. Never moved: a URL whose latest record does not mention it, a URL
+    some OTHER node's latest record still files under that key, a URL whose
+    provenance record is tied to another node, or one no record of the node
+    ever nominated (seeded). Idempotent. Returns (moved, dropped), each entry a
+    dict naming the url, both keys, the node, and both records' roles and dates.
+    """
+    provenance = provenance if provenance is not None else {}
+    latest_of = {n: recs[-1] for n, recs in history.items() if recs}
+    filed_by_latest = {}
+    for node_id, record in latest_of.items():
+        if record.get("noCandidate") or node_id not in by_id:
+            continue
+        for nomination in record.get("nominations") or []:
+            key, _ = filing_id_for_role(node_id, nomination.get("role"), parents)
+            if key is not None and nomination.get("url"):
+                filed_by_latest.setdefault((key, str(nomination["url"])), set()).add(node_id)
+    moved, dropped = [], []
+    for node_id in sorted(history):
+        records = history[node_id]
+        latest = records[-1] if records else None
+        if not latest or latest.get("noCandidate") or node_id not in by_id:
+            continue
+        latest_said = {str(n.get("url")): n for n in latest.get("nominations") or [] if n.get("url")}
+        done = set()
+        for earlier in records[:-1]:
+            if earlier.get("noCandidate"):
+                continue
+            for old in earlier.get("nominations") or []:
+                url = str(old.get("url") or "")
+                new = latest_said.get(url)
+                if not url or new is None:
+                    continue
+                old_key, _ = filing_id_for_role(node_id, old.get("role"), parents)
+                new_key, why = filing_id_for_role(node_id, new.get("role"), parents)
+                if old_key is None or old_key == new_key or (old_key, url) in done:
+                    continue
+                if url not in (sites.get(old_key) or []):
+                    continue
+                if filed_by_latest.get((old_key, url), set()) - {node_id}:
+                    continue
+                record_here = provenance.get(old_key)
+                if (isinstance(record_here, dict) and record_here.get("url") == url
+                        and record_here.get("nominatedFor", node_id) != node_id):
+                    continue
+                done.add((old_key, url))
+                here = [u for u in sites[old_key] if u != url]
+                if here:
+                    sites[old_key] = here
+                else:
+                    sites.pop(old_key, None)
+                tied = isinstance(record_here, dict) and record_here.get("url") == url
+                if tied:
+                    provenance.pop(old_key, None)
+                detail = {
+                    "url": url, "from": old_key, "to": new_key, "node": node_id,
+                    "earlierRole": old.get("role"), "earlierDate": str(earlier.get("nominatedAt") or ""),
+                    "latestRole": new.get("role"), "latestDate": str(latest.get("nominatedAt") or ""),
+                    "why": why,
+                }
+                if new_key is None:
+                    dropped.append(detail)
+                    continue
+                there = list(sites.get(new_key) or [])
+                if url not in there:
+                    there.append(url)
+                    sites[new_key] = there
+                if tied or new_key not in provenance:
+                    provenance[new_key] = {
+                        "url": url, "source": "agent_nomination", "role": new.get("role"), "nominatedFor": node_id,
+                        "basis": new.get("basis"), "confidence": new.get("confidence"),
+                        "run": latest.get("run"), "nominatedAt": latest.get("nominatedAt"),
+                        "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it.",
+                    }
+                moved.append(detail)
+    return moved, dropped
+
+
 def cmd_promote(args):
     """Move accepted page nominations into the verifier's fetch queue.
 
@@ -629,6 +746,12 @@ def cmd_promote(args):
             print("  DROPPED  {:15s} {}\n             from {}  ({})".format(role, url[:62], node_id, why))
         print("  refiled {}, dropped {}: each sat under a key that made the verifier "
               "call it the node's own page\n".format(len(moved), len(dropped)))
+        moved2, dropped2 = refile_superseded(sites, read_ledger_history("source"), parents, by_id, provenance)
+        for d in moved2 + dropped2:
+            print("  {}: {}: from {} (earlier record: {}, {}, {}) to {} (latest record: {}, {})".format(
+                "REFILED" if d["to"] else "DROPPED", d["url"], d["from"], d["node"], d["earlierRole"],
+                d["earlierDate"][:10], d["to"] or "nowhere", d["latestRole"], d["latestDate"][:10]))
+        print("  corrected by a later record: refiled {}, dropped {}\n".format(len(moved2), len(dropped2)))
     for node_id, record in sorted(records.items()):
         if record.get("noCandidate") or node_id not in by_id:
             continue

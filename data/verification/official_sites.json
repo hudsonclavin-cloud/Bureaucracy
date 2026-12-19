@@ -495,19 +495,24 @@
   "https://intelligence.house.gov/subcommittees/"
  ],
  "leg-house-cmte-rules": [
-  "https://rules.house.gov/"
+  "https://rules.house.gov/",
+  "https://rules.house.gov/about/subcommittees"
  ],
  "leg-house-cmte-science-space-technology": [
-  "https://science.house.gov/"
+  "https://science.house.gov/",
+  "https://science.house.gov/subcommittees"
  ],
  "leg-house-cmte-small-business": [
-  "https://smallbusiness.house.gov/"
+  "https://smallbusiness.house.gov/",
+  "https://smallbusiness.house.gov/subcommittees/"
  ],
  "leg-house-cmte-transportation-infrastructure": [
-  "https://transportation.house.gov/"
+  "https://transportation.house.gov/",
+  "https://transportation.house.gov/subcommittees/"
  ],
  "leg-house-cmte-veterans-affairs": [
-  "https://veterans.house.gov/"
+  "https://veterans.house.gov/",
+  "https://veterans.house.gov/issues"
  ],
  "leg-house-cmte-ways-means": [
   "https://waysandmeans.house.gov/",
@@ -560,7 +565,8 @@
   "https://www.foreign.senate.gov/about/subcommittees#europe-regional-security-cooperation",
   "https://www.foreign.senate.gov/about/subcommittees#multilateral-international-development-multilateral-institutions-international-economic-energy-environmental-policy",
   "https://www.foreign.senate.gov/about/subcommittees#near-east-south-asia-central-asia-counterterrorism",
-  "https://www.foreign.senate.gov/about/subcommittees#state-department-usaid-management-international-operations-bilateral-international-development"
+  "https://www.foreign.senate.gov/about/subcommittees#state-department-usaid-management-international-operations-bilateral-international-development",
+  "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
  ],
  "leg-senate-cmte-health-education-labor-pensions": [
   "https://www.help.senate.gov/",
@@ -1396,8 +1402,7 @@
   "https://www.appropriations.senate.gov/subcommittees/state-foreign-operations-and-related-programs"
  ],
  "leg-senate-committees": [
-  "https://www.senate.gov/committees/",
-  "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
+  "https://www.senate.gov/committees/"
  ],
  "leg-senate-leadership": [
   "https://www.senate.gov/senators/leadership.htm"
@@ -1418,9 +1423,6 @@
  "exec-dept-va-vha-visns": [
   "https://department.va.gov/integrated-service-networks/"
  ],
- "exec-independent": [
-  "https://www.archives.gov/presidential-libraries"
- ],
  "exec-ind-nasa-centers": [
   "https://www.nasa.gov/centers-and-facilities/"
  ],
@@ -1431,26 +1433,13 @@
  "jud-specialized": [
   "https://www.uscourts.gov/about-federal-courts/court-role-and-structure"
  ],
- "jud-support": [
-  "https://www.uscourts.gov/about-federal-courts/defender-services"
- ],
  "leg-house-admin": [
   "https://www.house.gov/the-house-explained/officers-and-organizations",
   "https://www.house.gov/"
  ],
- "leg-house-committees": [
-  "https://rules.house.gov/about/subcommittees",
-  "https://science.house.gov/subcommittees",
-  "https://smallbusiness.house.gov/subcommittees/",
-  "https://transportation.house.gov/subcommittees/",
-  "https://veterans.house.gov/issues"
- ],
  "leg-senate-admin": [
   "https://www.senate.gov/about/officers-staff.htm",
   "https://www.senate.gov/"
- ],
- "leg-support": [
-  "https://www.aoc.gov/explore-capitol-campus/buildings-grounds"
  ],
  "exec-dept-defense-agency-dcsa": [
   "https://www.dcsa.mil/"
@@ -1706,5 +1695,11 @@
  ],
  "exec-ind-misc-southwest-border-regional-commission": [
   "https://sbrc.gov/"
+ ],
+ "jud-support-fpd": [
+  "https://www.uscourts.gov/about-federal-courts/defender-services"
+ ],
+ "leg-house-committees": [
+  "https://www.house.gov/committees"
  ]
 }

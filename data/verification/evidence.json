@@ -693,7 +693,7 @@
       "name": "Other Independent Agencies (25+)",
       "status": "not_checkable",
       "reason": "curated_count_label",
-      "checkedAt": "2026-09-21T05:26:27+00:00"
+      "checkedAt": "2026-12-19T07:51:23+00:00"
     },
     "jud-appeals": {
       "name": "U.S. Courts of Appeals (13 Circuits)",
@@ -998,7 +998,7 @@
       "name": "Federal Public Defender Offices (82)",
       "status": "not_checkable",
       "reason": "curated_count_label",
-      "checkedAt": "2026-09-21T05:26:27+00:00"
+      "checkedAt": "2026-12-19T07:51:23+00:00"
     },
     "legislative-branch": {
       "name": "Legislative Branch",
@@ -1100,12 +1100,12 @@
         }
       ],
       "placement": {
-        "status": "not_listed",
+        "status": "listed",
         "parentId": "leg-senate",
-        "urlsRead": [
-          "https://www.senate.gov/"
-        ],
-        "checkedAt": "2026-09-21T05:26:27+00:00"
+        "url": "https://www.senate.gov/",
+        "matchedText": "History of Senate Committees",
+        "matchedIn": "content",
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-senate-admin": {
@@ -1183,32 +1183,14 @@
     },
     "leg-house-committees": {
       "name": "House Committees",
-      "checkedAt": "2026-10-26T00:02:46+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "leg-house-committees",
       "ownPage": true,
       "status": "not_found",
-      "pagesRead": 3,
+      "pagesRead": 1,
       "failures": [
         {
-          "url": "https://rules.house.gov/about/subcommittees",
-          "reason": "name_not_labelled_on_page"
-        },
-        {
-          "url": "https://science.house.gov/subcommittees",
-          "reason": "no_readable_text",
-          "contentChars": 351
-        },
-        {
-          "url": "https://smallbusiness.house.gov/subcommittees/",
-          "reason": "no_readable_text",
-          "contentChars": 288
-        },
-        {
-          "url": "https://transportation.house.gov/subcommittees/",
-          "reason": "name_not_labelled_on_page"
-        },
-        {
-          "url": "https://veterans.house.gov/issues",
+          "url": "https://www.house.gov/committees",
           "reason": "name_not_labelled_on_page"
         }
       ],
@@ -1218,7 +1200,7 @@
         "urlsRead": [
           "https://www.house.gov/"
         ],
-        "checkedAt": "2026-10-26T00:02:46+00:00"
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-house-admin": {
@@ -1282,14 +1264,19 @@
     },
     "leg-support": {
       "name": "Congressional Support Agencies",
-      "checkedAt": "2026-10-26T00:02:46+00:00",
-      "siteFrom": "leg-support",
-      "ownPage": true,
-      "status": "not_found",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
+      "siteFrom": "legislative-branch",
+      "ownPage": false,
+      "status": "inconclusive",
+      "reason": "only_an_ancestor_page_was_read",
       "pagesRead": 1,
       "failures": [
         {
-          "url": "https://www.aoc.gov/explore-capitol-campus/buildings-grounds",
+          "url": "https://www.congress.gov/",
+          "reason": "HTTPError: HTTP Error 403: Forbidden"
+        },
+        {
+          "url": "https://www.usa.gov/branches-of-government",
           "reason": "name_not_labelled_on_page"
         }
       ],
@@ -1299,7 +1286,7 @@
         "urlsRead": [
           "https://www.usa.gov/branches-of-government"
         ],
-        "checkedAt": "2026-10-26T00:02:46+00:00",
+        "checkedAt": "2026-12-19T07:51:23+00:00",
         "failures": [
           {
             "url": "https://www.congress.gov/",
@@ -1310,7 +1297,7 @@
     },
     "leg-support-gao": {
       "name": "Government Accountability Office (GAO)",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "leg-support-gao",
       "ownPage": true,
       "status": "fetch_failed",
@@ -1332,7 +1319,7 @@
     },
     "leg-support-cbo": {
       "name": "Congressional Budget Office (CBO)",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "leg-support-cbo",
       "ownPage": true,
       "status": "fetch_failed",
@@ -1513,7 +1500,7 @@
     },
     "leg-support-gpo": {
       "name": "Government Publishing Office (GPO)",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "leg-support-gpo",
       "ownPage": true,
       "status": "inconclusive",
@@ -1754,7 +1741,7 @@
     },
     "leg-support-aoc-library-of-congress-buildings": {
       "name": "Library of Congress Buildings",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "leg-support-aoc",
       "ownPage": false,
       "status": "inconclusive",
@@ -1777,7 +1764,7 @@
           "https://www.aoc.gov/about-us",
           "https://www.aoc.gov/explore-capitol-campus/buildings-grounds"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00"
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-support-aoc-capitol-visitor-center": {
@@ -5755,21 +5742,22 @@
     },
     "exec-independent": {
       "name": "Independent Establishments & Government Corporations",
-      "checkedAt": "2026-12-19T06:53:33+00:00",
-      "siteFrom": "exec-independent",
-      "ownPage": true,
-      "status": "not_found",
-      "pagesRead": 1,
+      "checkedAt": "2026-12-19T07:51:23+00:00",
+      "siteFrom": "executive-branch",
+      "ownPage": false,
+      "status": "fetch_failed",
+      "pagesRead": 0,
       "failures": [
         {
-          "url": "https://www.archives.gov/presidential-libraries",
-          "reason": "name_not_labelled_on_page"
+          "url": "https://www.whitehouse.gov/government/executive-branch/",
+          "reason": "no_readable_text",
+          "contentChars": 38
         }
       ]
     },
     "exec-ind-cia": {
       "name": "Central Intelligence Agency (CIA)",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "exec-ind-cia",
       "ownPage": true,
       "status": "inconclusive",
@@ -5929,7 +5917,7 @@
     },
     "exec-ind-epa": {
       "name": "Environmental Protection Agency (EPA)",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "exec-ind-epa",
       "ownPage": true,
       "status": "inconclusive",
@@ -6536,7 +6524,7 @@
     },
     "exec-ind-ssa": {
       "name": "Social Security Administration (SSA)",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "exec-ind-ssa",
       "ownPage": true,
       "status": "fetch_failed",
@@ -6950,7 +6938,7 @@
     },
     "exec-ind-nara-dwight-d-eisenhower-presidential-library-abilene-ks": {
       "name": "Dwight D. Eisenhower Presidential Library and Museum (Abilene, KS)",
-      "checkedAt": "2026-10-26T00:02:46+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "exec-ind-nara-dwight-d-eisenhower-presidential-library-abilene-ks",
       "ownPage": true,
       "status": "not_found",
@@ -7662,14 +7650,19 @@
     },
     "jud-support": {
       "name": "Judicial Support Organizations",
-      "checkedAt": "2026-10-26T00:02:46+00:00",
-      "siteFrom": "jud-support",
-      "ownPage": true,
-      "status": "not_found",
-      "pagesRead": 1,
+      "checkedAt": "2026-12-19T07:51:23+00:00",
+      "siteFrom": "judicial-branch",
+      "ownPage": false,
+      "status": "inconclusive",
+      "reason": "only_an_ancestor_page_was_read",
+      "pagesRead": 2,
       "failures": [
         {
-          "url": "https://www.uscourts.gov/about-federal-courts/defender-services",
+          "url": "https://www.uscourts.gov/about-federal-courts",
+          "reason": "name_not_labelled_on_page"
+        },
+        {
+          "url": "https://www.usa.gov/branches-of-government",
           "reason": "name_not_labelled_on_page"
         }
       ],
@@ -7680,12 +7673,12 @@
           "https://www.uscourts.gov/about-federal-courts",
           "https://www.usa.gov/branches-of-government"
         ],
-        "checkedAt": "2026-10-26T00:02:46+00:00"
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "jud-support-aousc": {
       "name": "Administrative Office of U.S. Courts (AOUSC)",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "jud-support-aousc",
       "ownPage": true,
       "status": "fetch_failed",
@@ -8165,10 +8158,9 @@
         "status": "not_listed",
         "parentId": "leg-senate-committees",
         "urlsRead": [
-          "https://www.senate.gov/committees/",
-          "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
+          "https://www.senate.gov/committees/"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00"
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-senate-cmte-appropriations-sub-agriculture-rural-development-fda-related-agencies": {
@@ -8876,10 +8868,9 @@
         "status": "not_listed",
         "parentId": "leg-senate-committees",
         "urlsRead": [
-          "https://www.senate.gov/committees/",
-          "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
+          "https://www.senate.gov/committees/"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00"
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-senate-cmte-commerce-science-transportation": {
@@ -9374,10 +9365,9 @@
         "status": "not_listed",
         "parentId": "leg-senate-committees",
         "urlsRead": [
-          "https://www.senate.gov/committees/",
-          "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
+          "https://www.senate.gov/committees/"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00"
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-senate-cmte-finance-sub-energy-natural-resources-infrastructure": {
@@ -10229,10 +10219,9 @@
         "status": "not_listed",
         "parentId": "leg-senate-committees",
         "urlsRead": [
-          "https://www.senate.gov/committees/",
-          "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
+          "https://www.senate.gov/committees/"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00"
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-senate-cmte-judiciary-sub-competition-policy-antitrust-consumer-rights": {
@@ -10503,10 +10492,9 @@
         "status": "not_listed",
         "parentId": "leg-senate-committees",
         "urlsRead": [
-          "https://www.senate.gov/committees/",
-          "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
+          "https://www.senate.gov/committees/"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00"
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-senate-cmte-special-committee-on-aging": {
@@ -10528,10 +10516,9 @@
         "status": "not_listed",
         "parentId": "leg-senate-committees",
         "urlsRead": [
-          "https://www.senate.gov/committees/",
-          "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
+          "https://www.senate.gov/committees/"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00"
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-senate-cmte-select-committee-on-ethics": {
@@ -10553,10 +10540,9 @@
         "status": "not_listed",
         "parentId": "leg-senate-committees",
         "urlsRead": [
-          "https://www.senate.gov/committees/",
-          "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
+          "https://www.senate.gov/committees/"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00"
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-senate-cmte-indian-affairs": {
@@ -10604,23 +10590,9 @@
         "status": "not_listed",
         "parentId": "leg-house-committees",
         "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
+          "https://www.house.gov/committees"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-house-cmte-agriculture-sub-commodity-markets-digital-assets-rural-development": {
@@ -10798,23 +10770,9 @@
         "status": "not_listed",
         "parentId": "leg-house-committees",
         "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
+          "https://www.house.gov/committees"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-house-cmte-appropriations-sub-agriculture-rural-development-fda-related-agencies": {
@@ -11133,26 +11091,13 @@
       "method": "name_labelled_on_own_official_page",
       "pagesRead": 1,
       "placement": {
-        "status": "not_listed",
+        "status": "listed",
         "parentId": "leg-house-committees",
-        "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
-        ],
-        "checkedAt": "2026-09-21T05:26:27+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "url": "https://www.house.gov/committees",
+        "matchedText": "Armed Services",
+        "matchedIn": "content",
+        "checkedAt": "2026-12-19T07:51:23+00:00",
+        "matchRule": "committee_scaffolding_folded"
       }
     },
     "leg-house-cmte-armed-services-sub-cyber-information-technology-innovation": {
@@ -11304,7 +11249,7 @@
     },
     "leg-house-cmte-budget": {
       "name": "House Committee on Budget",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "leg-house-cmte-budget",
       "ownPage": true,
       "status": "not_found",
@@ -11319,23 +11264,9 @@
         "status": "not_listed",
         "parentId": "leg-house-committees",
         "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
+          "https://www.house.gov/committees"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-house-cmte-energy-commerce": {
@@ -11354,26 +11285,13 @@
       "method": "name_labelled_on_own_official_page",
       "pagesRead": 1,
       "placement": {
-        "status": "not_listed",
+        "status": "listed",
         "parentId": "leg-house-committees",
-        "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
-        ],
-        "checkedAt": "2026-09-21T05:26:27+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "url": "https://www.house.gov/committees",
+        "matchedText": "Energy and Commerce",
+        "matchedIn": "content",
+        "checkedAt": "2026-12-19T07:51:23+00:00",
+        "matchRule": "committee_scaffolding_folded"
       }
     },
     "leg-house-cmte-energy-commerce-sub-communications-technology": {
@@ -11539,26 +11457,13 @@
       "method": "name_labelled_on_own_official_page",
       "pagesRead": 1,
       "placement": {
-        "status": "not_listed",
+        "status": "listed",
         "parentId": "leg-house-committees",
-        "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
-        ],
-        "checkedAt": "2026-09-21T05:26:27+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "url": "https://www.house.gov/committees",
+        "matchedText": "Financial Services",
+        "matchedIn": "content",
+        "checkedAt": "2026-12-19T07:51:23+00:00",
+        "matchRule": "committee_scaffolding_folded"
       }
     },
     "leg-house-cmte-financial-services-sub-capital-markets": {
@@ -11713,38 +11618,29 @@
     },
     "leg-house-cmte-foreign-affairs": {
       "name": "House Committee on Foreign Affairs",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "leg-house-cmte-foreign-affairs",
       "ownPage": true,
       "status": "not_found",
-      "pagesRead": 1,
+      "pagesRead": 2,
       "failures": [
         {
           "url": "https://foreignaffairs.house.gov/",
           "reason": "name_not_labelled_on_page"
+        },
+        {
+          "url": "https://foreignaffairs.house.gov/subcommittees/",
+          "reason": "name_not_labelled_on_page"
         }
       ],
       "placement": {
-        "status": "not_listed",
+        "status": "listed",
         "parentId": "leg-house-committees",
-        "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
-        ],
-        "checkedAt": "2026-09-21T05:26:27+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "url": "https://www.house.gov/committees",
+        "matchedText": "Foreign Affairs",
+        "matchedIn": "content",
+        "checkedAt": "2026-12-19T07:51:23+00:00",
+        "matchRule": "committee_scaffolding_folded"
       }
     },
     "leg-house-cmte-foreign-affairs-sub-africa": {
@@ -11920,26 +11816,13 @@
       "method": "name_labelled_on_own_official_page",
       "pagesRead": 2,
       "placement": {
-        "status": "not_listed",
+        "status": "listed",
         "parentId": "leg-house-committees",
-        "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
-        ],
-        "checkedAt": "2026-09-21T05:26:27+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "url": "https://www.house.gov/committees",
+        "matchedText": "Homeland Security",
+        "matchedIn": "content",
+        "checkedAt": "2026-12-19T07:51:23+00:00",
+        "matchRule": "committee_scaffolding_folded"
       }
     },
     "leg-house-cmte-homeland-security-sub-border-security-enforcement": {
@@ -12116,23 +11999,9 @@
         "status": "not_listed",
         "parentId": "leg-house-committees",
         "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
+          "https://www.house.gov/committees"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-house-cmte-house-administration-sub-committees": {
@@ -12187,14 +12056,18 @@
     },
     "leg-house-cmte-judiciary": {
       "name": "House Committee on Judiciary",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "leg-house-cmte-judiciary",
       "ownPage": true,
       "status": "not_found",
-      "pagesRead": 1,
+      "pagesRead": 2,
       "failures": [
         {
           "url": "https://judiciary.house.gov/",
+          "reason": "name_not_labelled_on_page"
+        },
+        {
+          "url": "https://judiciary.house.gov/about/subcommittees",
           "reason": "name_not_labelled_on_page"
         }
       ],
@@ -12202,23 +12075,9 @@
         "status": "not_listed",
         "parentId": "leg-house-committees",
         "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
+          "https://www.house.gov/committees"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-house-cmte-judiciary-sub-administrative-state-regulatory-reform-antitrust": {
@@ -12417,26 +12276,13 @@
       "method": "name_labelled_on_own_official_page",
       "pagesRead": 1,
       "placement": {
-        "status": "not_listed",
+        "status": "listed",
         "parentId": "leg-house-committees",
-        "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
-        ],
-        "checkedAt": "2026-09-21T05:26:27+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "url": "https://www.house.gov/committees",
+        "matchedText": "Natural Resources",
+        "matchedIn": "content",
+        "checkedAt": "2026-12-19T07:51:23+00:00",
+        "matchRule": "committee_scaffolding_folded"
       }
     },
     "leg-house-cmte-natural-resources-sub-energy-mineral-resources": {
@@ -12567,15 +12413,19 @@
     },
     "leg-house-cmte-rules": {
       "name": "House Committee on Rules",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "leg-house-cmte-rules",
       "ownPage": true,
       "status": "inconclusive",
       "reason": "named_on_the_page_but_not_as_a_label",
-      "pagesRead": 1,
+      "pagesRead": 2,
       "failures": [
         {
           "url": "https://rules.house.gov/",
+          "reason": "name_not_labelled_on_page"
+        },
+        {
+          "url": "https://rules.house.gov/about/subcommittees",
           "reason": "name_not_labelled_on_page"
         }
       ],
@@ -12583,23 +12433,9 @@
         "status": "not_listed",
         "parentId": "leg-house-committees",
         "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
+          "https://www.house.gov/committees"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-house-cmte-rules-sub-legislative-budget-process": {
@@ -12618,12 +12454,12 @@
       "method": "name_labelled_on_own_official_page",
       "pagesRead": 1,
       "placement": {
-        "status": "not_listed",
+        "status": "listed",
         "parentId": "leg-house-cmte-rules",
-        "urlsRead": [
-          "https://rules.house.gov/"
-        ],
-        "checkedAt": "2026-09-21T05:26:27+00:00"
+        "url": "https://rules.house.gov/about/subcommittees",
+        "matchedText": "Subcommittee on Legislative and Budget Process",
+        "matchedIn": "content",
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-house-cmte-rules-sub-rules-the-organization-of-the-house": {
@@ -12642,17 +12478,17 @@
       "method": "name_labelled_on_own_official_page",
       "pagesRead": 1,
       "placement": {
-        "status": "not_listed",
+        "status": "listed",
         "parentId": "leg-house-cmte-rules",
-        "urlsRead": [
-          "https://rules.house.gov/"
-        ],
-        "checkedAt": "2026-09-21T05:26:27+00:00"
+        "url": "https://rules.house.gov/about/subcommittees",
+        "matchedText": "Subcommittee on Rules and Organization of the House",
+        "matchedIn": "content",
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-house-cmte-science-space-technology": {
       "name": "House Committee on Science, Space & Technology",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "leg-house-cmte-science-space-technology",
       "ownPage": true,
       "status": "inconclusive",
@@ -12662,29 +12498,21 @@
         {
           "url": "https://science.house.gov/",
           "reason": "name_not_labelled_on_page"
+        },
+        {
+          "url": "https://science.house.gov/subcommittees",
+          "reason": "no_readable_text",
+          "contentChars": 351
         }
       ],
       "placement": {
-        "status": "not_listed",
+        "status": "listed",
         "parentId": "leg-house-committees",
-        "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
-        ],
-        "checkedAt": "2026-09-21T05:26:27+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "url": "https://www.house.gov/committees",
+        "matchedText": "Science, Space, and Technology",
+        "matchedIn": "content",
+        "checkedAt": "2026-12-19T07:51:23+00:00",
+        "matchRule": "committee_scaffolding_folded"
       }
     },
     "leg-house-cmte-science-space-technology-sub-energy": {
@@ -12708,7 +12536,14 @@
         "urlsRead": [
           "https://science.house.gov/"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00"
+        "checkedAt": "2026-12-19T07:51:23+00:00",
+        "failures": [
+          {
+            "url": "https://science.house.gov/subcommittees",
+            "reason": "no_readable_text",
+            "contentChars": 351
+          }
+        ]
       }
     },
     "leg-house-cmte-science-space-technology-sub-environment": {
@@ -12732,7 +12567,14 @@
         "urlsRead": [
           "https://science.house.gov/"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00"
+        "checkedAt": "2026-12-19T07:51:23+00:00",
+        "failures": [
+          {
+            "url": "https://science.house.gov/subcommittees",
+            "reason": "no_readable_text",
+            "contentChars": 351
+          }
+        ]
       }
     },
     "leg-house-cmte-science-space-technology-sub-investigations-oversight": {
@@ -12812,7 +12654,7 @@
     },
     "leg-house-cmte-small-business": {
       "name": "House Committee on Small Business",
-      "checkedAt": "2026-09-20T00:33:15+00:00",
+      "checkedAt": "2026-12-19T07:54:05+00:00",
       "siteFrom": "leg-house-cmte-small-business",
       "ownPage": true,
       "status": "confirmed",
@@ -12821,17 +12663,23 @@
           "url": "https://smallbusiness.house.gov/",
           "matchedText": "House Committee on Small Business",
           "matchedIn": "content"
+        },
+        {
+          "url": "https://smallbusiness.house.gov/subcommittees/",
+          "matchedText": "Subcommittees | House Committee on Small Business",
+          "matchedIn": "content"
         }
       ],
       "method": "name_labelled_on_own_official_page",
-      "pagesRead": 1,
+      "pagesRead": 2,
       "placement": {
         "status": "listed",
         "parentId": "leg-house-committees",
-        "url": "https://smallbusiness.house.gov/subcommittees/",
-        "matchedText": "Subcommittees | House Committee on Small Business",
+        "url": "https://www.house.gov/committees",
+        "matchedText": "Small Business",
         "matchedIn": "content",
-        "checkedAt": "2026-09-20T00:33:15+00:00"
+        "checkedAt": "2026-12-19T07:54:05+00:00",
+        "matchRule": "committee_scaffolding_folded"
       }
     },
     "leg-house-cmte-small-business-sub-contracting-infrastructure": {
@@ -12964,7 +12812,7 @@
     },
     "leg-house-cmte-transportation-infrastructure": {
       "name": "House Committee on Transportation & Infrastructure",
-      "checkedAt": "2026-09-20T00:33:15+00:00",
+      "checkedAt": "2026-12-19T07:54:05+00:00",
       "siteFrom": "leg-house-cmte-transportation-infrastructure",
       "ownPage": true,
       "status": "confirmed",
@@ -12974,23 +12822,29 @@
           "matchedText": "Transportation & Infrastructure Committee",
           "matchedIn": "content",
           "matchRule": "committee_scaffolding_folded"
+        },
+        {
+          "url": "https://transportation.house.gov/subcommittees/",
+          "matchedText": "Subcommittees | Transportation and Infrastructure Committee",
+          "matchedIn": "content",
+          "matchRule": "committee_scaffolding_folded"
         }
       ],
       "method": "name_labelled_on_own_official_page",
-      "pagesRead": 1,
+      "pagesRead": 2,
       "placement": {
         "status": "listed",
         "parentId": "leg-house-committees",
-        "url": "https://transportation.house.gov/subcommittees/",
-        "matchedText": "Subcommittees | Transportation and Infrastructure Committee",
+        "url": "https://www.house.gov/committees",
+        "matchedText": "Transportation and Infrastructure",
         "matchedIn": "content",
-        "checkedAt": "2026-09-20T00:33:15+00:00",
+        "checkedAt": "2026-12-19T07:54:05+00:00",
         "matchRule": "committee_scaffolding_folded"
       }
     },
     "leg-house-cmte-transportation-infrastructure-sub-aviation": {
       "name": "Subcommittee on Aviation",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "leg-house-cmte-transportation-infrastructure-sub-aviation",
       "ownPage": true,
       "status": "inconclusive",
@@ -13006,9 +12860,10 @@
         "status": "not_listed",
         "parentId": "leg-house-cmte-transportation-infrastructure",
         "urlsRead": [
-          "https://transportation.house.gov/"
+          "https://transportation.house.gov/",
+          "https://transportation.house.gov/subcommittees/"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00"
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-house-cmte-transportation-infrastructure-sub-coast-guard-maritime-transportation": {
@@ -13143,7 +12998,7 @@
     },
     "leg-house-cmte-veterans-affairs": {
       "name": "House Committee on Veterans' Affairs",
-      "checkedAt": "2026-09-20T00:33:15+00:00",
+      "checkedAt": "2026-12-19T07:54:05+00:00",
       "siteFrom": "leg-house-cmte-veterans-affairs",
       "ownPage": true,
       "status": "confirmed",
@@ -13152,30 +13007,40 @@
           "url": "https://veterans.house.gov/",
           "matchedText": "House Committee on Veterans' Affairs",
           "matchedIn": "content"
+        },
+        {
+          "url": "https://veterans.house.gov/issues",
+          "matchedText": "Subcommittees | House Committee on Veterans Affairs",
+          "matchedIn": "content"
         }
       ],
       "method": "name_labelled_on_own_official_page",
-      "pagesRead": 1,
+      "pagesRead": 2,
       "placement": {
         "status": "listed",
         "parentId": "leg-house-committees",
-        "url": "https://veterans.house.gov/issues",
-        "matchedText": "Subcommittees | House Committee on Veterans Affairs",
+        "url": "https://www.house.gov/committees",
+        "matchedText": "Veterans’ Affairs",
         "matchedIn": "content",
-        "checkedAt": "2026-09-20T00:33:15+00:00"
+        "checkedAt": "2026-12-19T07:54:05+00:00",
+        "matchRule": "committee_scaffolding_folded"
       }
     },
     "leg-house-cmte-veterans-affairs-sub-benefits": {
       "name": "Subcommittee on Benefits",
-      "checkedAt": "2026-10-26T00:02:46+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "leg-house-cmte-veterans-affairs",
       "ownPage": false,
       "status": "inconclusive",
       "reason": "only_an_ancestor_page_was_read",
-      "pagesRead": 1,
+      "pagesRead": 2,
       "failures": [
         {
           "url": "https://veterans.house.gov/",
+          "reason": "name_not_labelled_on_page"
+        },
+        {
+          "url": "https://veterans.house.gov/issues",
           "reason": "name_not_labelled_on_page"
         }
       ],
@@ -13183,9 +13048,10 @@
         "status": "not_listed",
         "parentId": "leg-house-cmte-veterans-affairs",
         "urlsRead": [
-          "https://veterans.house.gov/"
+          "https://veterans.house.gov/",
+          "https://veterans.house.gov/issues"
         ],
-        "checkedAt": "2026-10-26T00:02:46+00:00"
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-house-cmte-veterans-affairs-sub-disability-assistance-memorial-affairs": {
@@ -13242,25 +13108,25 @@
     },
     "leg-house-cmte-veterans-affairs-sub-health": {
       "name": "Subcommittee on Health",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "leg-house-cmte-veterans-affairs-sub-health",
       "ownPage": true,
-      "status": "inconclusive",
-      "reason": "named_on_the_page_but_not_as_a_label",
-      "pagesRead": 1,
+      "status": "fetch_failed",
+      "pagesRead": 0,
       "failures": [
         {
           "url": "https://veterans.house.gov/issues/issue/?IssueID=117992",
-          "reason": "name_not_labelled_on_page"
+          "reason": "TimeoutError: The read operation timed out"
         }
       ],
       "placement": {
         "status": "not_listed",
         "parentId": "leg-house-cmte-veterans-affairs",
         "urlsRead": [
-          "https://veterans.house.gov/"
+          "https://veterans.house.gov/",
+          "https://veterans.house.gov/issues"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00"
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-house-cmte-veterans-affairs-sub-oversight-investigations": {
@@ -13332,26 +13198,13 @@
       "method": "name_labelled_on_own_official_page",
       "pagesRead": 1,
       "placement": {
-        "status": "not_listed",
+        "status": "listed",
         "parentId": "leg-house-committees",
-        "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
-        ],
-        "checkedAt": "2026-09-21T05:26:27+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "url": "https://www.house.gov/committees",
+        "matchedText": "Ways and Means",
+        "matchedIn": "content",
+        "checkedAt": "2026-12-19T07:51:23+00:00",
+        "matchRule": "committee_scaffolding_folded"
       }
     },
     "leg-house-cmte-ways-means-sub-health": {
@@ -13588,23 +13441,9 @@
         "status": "not_listed",
         "parentId": "leg-house-committees",
         "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
+          "https://www.house.gov/committees"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "exec-dept-defense-agency-dia": {
@@ -13944,23 +13783,9 @@
         "status": "not_listed",
         "parentId": "leg-house-committees",
         "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
+          "https://www.house.gov/committees"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-house-cmte-education-the-workforce-sub-early-childhood-elementary-secondary-education": {
@@ -14085,26 +13910,13 @@
       "method": "name_labelled_on_own_official_page",
       "pagesRead": 1,
       "placement": {
-        "status": "not_listed",
+        "status": "listed",
         "parentId": "leg-house-committees",
-        "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
-        ],
-        "checkedAt": "2026-09-21T05:26:27+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "url": "https://www.house.gov/committees",
+        "matchedText": "Oversight and Government Reform",
+        "matchedIn": "content",
+        "checkedAt": "2026-12-19T07:51:23+00:00",
+        "matchRule": "committee_scaffolding_folded"
       }
     },
     "leg-house-cmte-oversight-accountability-sub-cybersecurity-information-technology-government-innovation": {
@@ -14267,7 +14079,7 @@
     },
     "leg-house-cmte-select-committee-on-the-chinese-communist-party": {
       "name": "Select Committee on the Strategic Competition Between the United States and the Chinese Communist Party",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "leg-house-cmte-select-committee-on-the-chinese-communist-party",
       "ownPage": true,
       "status": "not_found",
@@ -14279,26 +14091,12 @@
         }
       ],
       "placement": {
-        "status": "not_listed",
+        "status": "listed",
         "parentId": "leg-house-committees",
-        "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
-        ],
-        "checkedAt": "2026-09-21T05:26:27+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "url": "https://www.house.gov/committees",
+        "matchedText": "Select Committee on the Strategic Competition Between the United States and the Chinese Communist Party",
+        "matchedIn": "content",
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-house-clerk": {
@@ -64104,7 +63902,7 @@
     },
     "exec-independent-agency-for-international-development": {
       "name": "Agency for International Development",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "exec-independent-agency-for-international-development",
       "ownPage": true,
       "status": "fetch_failed",
@@ -66971,23 +66769,9 @@
         "status": "not_listed",
         "parentId": "leg-house-committees",
         "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
+          "https://www.house.gov/committees"
         ],
-        "checkedAt": "2026-10-26T00:07:26+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "exec-ind-misc-southwest-border-regional-commission": {
@@ -67008,33 +66792,15 @@
     },
     "leg-house-cmte-jan6-select": {
       "name": "Select Subcommittee to Investigate the Remaining Questions Surrounding January 6, 2021",
-      "checkedAt": "2026-12-19T06:53:33+00:00",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
       "siteFrom": "leg-house-committees",
       "ownPage": false,
       "status": "inconclusive",
       "reason": "only_an_ancestor_page_was_read",
-      "pagesRead": 3,
+      "pagesRead": 1,
       "failures": [
         {
-          "url": "https://rules.house.gov/about/subcommittees",
-          "reason": "name_not_labelled_on_page"
-        },
-        {
-          "url": "https://science.house.gov/subcommittees",
-          "reason": "no_readable_text",
-          "contentChars": 351
-        },
-        {
-          "url": "https://smallbusiness.house.gov/subcommittees/",
-          "reason": "no_readable_text",
-          "contentChars": 288
-        },
-        {
-          "url": "https://transportation.house.gov/subcommittees/",
-          "reason": "name_not_labelled_on_page"
-        },
-        {
-          "url": "https://veterans.house.gov/issues",
+          "url": "https://www.house.gov/committees",
           "reason": "name_not_labelled_on_page"
         }
       ],
@@ -67042,23 +66808,9 @@
         "status": "not_listed",
         "parentId": "leg-house-committees",
         "urlsRead": [
-          "https://rules.house.gov/about/subcommittees",
-          "https://transportation.house.gov/subcommittees/",
-          "https://veterans.house.gov/issues"
+          "https://www.house.gov/committees"
         ],
-        "checkedAt": "2026-12-19T06:53:33+00:00",
-        "failures": [
-          {
-            "url": "https://science.house.gov/subcommittees",
-            "reason": "no_readable_text",
-            "contentChars": 351
-          },
-          {
-            "url": "https://smallbusiness.house.gov/subcommittees/",
-            "reason": "no_readable_text",
-            "contentChars": 288
-          }
-        ]
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     },
     "leg-support-uscc": {
@@ -67082,6 +66834,62 @@
           "https://www.aoc.gov/explore-capitol-campus/buildings-grounds"
         ],
         "checkedAt": "2026-12-19T06:53:33+00:00"
+      }
+    },
+    "leg-support-aoc-capital-construction-and-operations": {
+      "name": "Capital Construction and Operations",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
+      "siteFrom": "leg-support-aoc",
+      "ownPage": false,
+      "status": "inconclusive",
+      "reason": "only_an_ancestor_page_was_read",
+      "pagesRead": 2,
+      "failures": [
+        {
+          "url": "https://www.aoc.gov/about-us",
+          "reason": "name_not_labelled_on_page"
+        },
+        {
+          "url": "https://www.aoc.gov/explore-capitol-campus/buildings-grounds",
+          "reason": "name_not_labelled_on_page"
+        }
+      ],
+      "placement": {
+        "status": "not_listed",
+        "parentId": "leg-support-aoc",
+        "urlsRead": [
+          "https://www.aoc.gov/about-us",
+          "https://www.aoc.gov/explore-capitol-campus/buildings-grounds"
+        ],
+        "checkedAt": "2026-12-19T07:51:23+00:00"
+      }
+    },
+    "leg-support-aoc-capitol-police-buildings-and-grounds": {
+      "name": "Capitol Police Buildings and Grounds",
+      "checkedAt": "2026-12-19T07:51:23+00:00",
+      "siteFrom": "leg-support-aoc",
+      "ownPage": false,
+      "status": "inconclusive",
+      "reason": "only_an_ancestor_page_was_read",
+      "pagesRead": 2,
+      "failures": [
+        {
+          "url": "https://www.aoc.gov/about-us",
+          "reason": "name_not_labelled_on_page"
+        },
+        {
+          "url": "https://www.aoc.gov/explore-capitol-campus/buildings-grounds",
+          "reason": "name_not_labelled_on_page"
+        }
+      ],
+      "placement": {
+        "status": "not_listed",
+        "parentId": "leg-support-aoc",
+        "urlsRead": [
+          "https://www.aoc.gov/about-us",
+          "https://www.aoc.gov/explore-capitol-campus/buildings-grounds"
+        ],
+        "checkedAt": "2026-12-19T07:51:23+00:00"
       }
     }
   }

@@ -579,3 +579,161 @@ class RefileMisplacedTests(unittest.TestCase):
         moved, dropped = nominate.refile_misplaced(sites, records, self.PARENTS, self.BY_ID)
         self.assertEqual((moved, dropped), ([], []))
         self.assertEqual(sites, after_first)
+
+
+class SupersededFilingTests(unittest.TestCase):
+    """`promote --refile-misplaced`, by the LATEST ledger record for a node.
+
+    A re-nomination of the same URL for the same node under another role is a
+    correction. The latest record decides the one key the URL belongs under;
+    an earlier record's key is where the URL may still sit.
+    """
+
+    URL = "https://veterans.house.gov/issues"
+    PARENTS = {"cmte": "grp", "other": "grp", "grp": "house", "house": None}
+    BY_ID = {k: {"id": k} for k in ("cmte", "other", "grp", "house")}
+
+    @staticmethod
+    def rec(node, role, stamp, url=URL):
+        return {"id": node, "nominatedAt": stamp, "run": "r", "nominations": [
+            {"url": url, "role": role, "basis": "b", "confidence": "likely"}]}
+
+    def history(self, *records):
+        out = {}
+        for record in records:
+            out.setdefault(record["id"], []).append(record)
+        return out
+
+    def test_parent_listing_corrected_to_own_site_moves_the_url_to_the_node_and_its_provenance_with_it(self) -> None:
+        sites = {"grp": [self.URL, "https://seeded.gov/"]}
+        provenance = {"grp": {"url": self.URL, "role": "parent_listing", "nominatedFor": "cmte", "basis": "old"}}
+        history = self.history(self.rec("cmte", "parent_listing", "2026-09-13"), self.rec("cmte", "own_site", "2026-12-19"))
+        moved, dropped = nominate.refile_superseded(sites, history, self.PARENTS, self.BY_ID, provenance)
+        self.assertEqual(dropped, [])
+        self.assertEqual(sites, {"grp": ["https://seeded.gov/"], "cmte": [self.URL]})
+        self.assertNotIn("grp", provenance)
+        self.assertEqual(provenance["cmte"]["url"], self.URL)
+        self.assertEqual(provenance["cmte"]["nominatedFor"], "cmte")
+        self.assertEqual(provenance["cmte"]["role"], "own_site")
+        self.assertEqual((moved[0]["from"], moved[0]["to"], moved[0]["node"]), ("grp", "cmte", "cmte"))
+        self.assertEqual((moved[0]["earlierRole"], moved[0]["latestRole"]), ("parent_listing", "own_site"))
+
+    def test_the_other_direction_own_site_corrected_to_parent_listing_moves_it_up(self) -> None:
+        sites = {"cmte": [self.URL]}
+        history = self.history(self.rec("cmte", "own_site", "2026-09-13"), self.rec("cmte", "parent_listing", "2026-12-19"))
+        moved, _ = nominate.refile_superseded(sites, history, self.PARENTS, self.BY_ID)
+        self.assertEqual(sites, {"grp": [self.URL]})
+        self.assertEqual(len(moved), 1)
+
+    def test_a_latest_role_that_files_nowhere_drops_the_url_and_its_record(self) -> None:
+        sites = {"grp": [self.URL]}
+        provenance = {"grp": {"url": self.URL, "nominatedFor": "cmte"}}
+        history = self.history(self.rec("cmte", "parent_listing", "2026-09-13"), self.rec("cmte", "official_list", "2026-12-19"))
+        moved, dropped = nominate.refile_superseded(sites, history, self.PARENTS, self.BY_ID, provenance)
+        self.assertEqual((moved, len(dropped)), ([], 1))
+        self.assertEqual((sites, provenance), ({}, {}))
+
+    def test_another_nodes_latest_record_still_filing_the_url_there_keeps_it(self) -> None:
+        sites = {"grp": [self.URL]}
+        history = self.history(
+            self.rec("cmte", "parent_listing", "2026-09-13"), self.rec("cmte", "own_site", "2026-12-19"),
+            self.rec("other", "parent_listing", "2026-09-14"))
+        moved, dropped = nominate.refile_superseded(sites, history, self.PARENTS, self.BY_ID)
+        self.assertEqual((moved, dropped), ([], []))
+        self.assertEqual(sites, {"grp": [self.URL]})
+
+    def test_a_url_with_no_nomination_behind_it_is_never_touched(self) -> None:
+        sites = {"grp": ["https://seeded.gov/"]}
+        history = self.history(self.rec("cmte", "parent_listing", "2026-09-13"), self.rec("cmte", "own_site", "2026-12-19"))
+        moved, dropped = nominate.refile_superseded(sites, history, self.PARENTS, self.BY_ID)
+        self.assertEqual((moved, dropped, sites), ([], [], {"grp": ["https://seeded.gov/"]}))
+
+    def test_a_url_the_latest_record_does_not_mention_is_left_where_it_is(self) -> None:
+        sites = {"grp": [self.URL]}
+        history = self.history(self.rec("cmte", "parent_listing", "2026-09-13"),
+                               self.rec("cmte", "own_site", "2026-12-19", url="https://cmte.house.gov/"))
+        moved, dropped = nominate.refile_superseded(sites, history, self.PARENTS, self.BY_ID)
+        self.assertEqual((moved, dropped, sites), ([], [], {"grp": [self.URL]}))
+
+    def test_a_url_already_where_the_latest_record_files_it_does_not_move(self) -> None:
+        sites = {"grp": [self.URL]}
+        history = self.history(self.rec("cmte", "own_site", "2026-09-13"), self.rec("cmte", "parent_listing", "2026-12-19"))
+        moved, dropped = nominate.refile_superseded(sites, history, self.PARENTS, self.BY_ID)
+        self.assertEqual((moved, dropped), ([], []))
+
+    def test_a_provenance_record_tied_to_another_node_is_not_this_nodes_to_move(self) -> None:
+        sites = {"grp": [self.URL]}
+        provenance = {"grp": {"url": self.URL, "nominatedFor": "elsewhere"}}
+        history = self.history(self.rec("cmte", "parent_listing", "2026-09-13"), self.rec("cmte", "own_site", "2026-12-19"))
+        moved, _ = nominate.refile_superseded(sites, history, self.PARENTS, self.BY_ID, provenance)
+        self.assertEqual(moved, [])
+        self.assertEqual(sites, {"grp": [self.URL]})
+
+    def test_running_it_twice_moves_nothing_the_second_time(self) -> None:
+        sites = {"grp": [self.URL]}
+        history = self.history(self.rec("cmte", "parent_listing", "2026-09-13"), self.rec("cmte", "own_site", "2026-12-19"))
+        nominate.refile_superseded(sites, history, self.PARENTS, self.BY_ID)
+        after = json.loads(json.dumps(sites))
+        moved, dropped = nominate.refile_superseded(sites, history, self.PARENTS, self.BY_ID)
+        self.assertEqual((moved, dropped, sites), ([], [], after))
+
+    def test_the_history_reader_keeps_every_record_in_time_order_across_files(self) -> None:
+        tmp = TEST_TMP_ROOT / f"hist-{uuid.uuid4().hex}"
+        tmp.mkdir(parents=True)
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "source-a.jsonl").write_text(json.dumps(self.rec("cmte", "own_site", "2026-12-19")) + "\n", encoding="utf-8")
+        (tmp / "source-b.jsonl").write_text(json.dumps(self.rec("cmte", "parent_listing", "2026-09-13")) + "\n", encoding="utf-8")
+        with mock.patch.object(nominate, "LEDGER_DIR", tmp):
+            history = nominate.read_ledger_history("source")
+            self.assertEqual([r["nominatedAt"] for r in history["cmte"]], ["2026-09-13", "2026-12-19"])
+            self.assertEqual(nominate.read_ledger("source")["cmte"]["nominatedAt"], "2026-12-19")
+
+
+class CorrectionRecordTests(HarnessTestCase):
+    """A re-nomination of the same URL for the same node under a different
+    role is a correction, accepted whichever way it goes; a plain repeat is
+    refused as before."""
+
+    URL = "https://www.things.gov/subcommittees"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.sites.write_text(json.dumps({"bureau": [self.URL]}), encoding="utf-8")
+        (self.tmp_path / "verification" / "evidence.json").write_text(json.dumps({"nodes": {"bureau": {
+            "status": "confirmed", "sources": [{"url": self.URL, "matchedText": "Bureau of Stuff"}]}}}), encoding="utf-8")
+        self.ledger_dir.mkdir(parents=True, exist_ok=True)
+
+    def _earlier(self, role):
+        (self.ledger_dir / "source-old.jsonl").write_text(json.dumps({
+            "id": "bureau", "kind": "source", "run": "old", "nominatedAt": "2026-09-13T00:00:00Z",
+            "nominations": [self.page(url=self.URL, role=role)]}) + "\n", encoding="utf-8")
+
+    def test_parent_listing_corrected_to_own_site_is_accepted_though_fetched_and_queued(self) -> None:
+        self._earlier("parent_listing")
+        self.assertEqual(self.record([{"id": "bureau", "nominations": [self.page(url=self.URL, role="own_site", basis="its own site")]}]), 0)
+
+    def test_own_site_corrected_to_parent_listing_is_accepted(self) -> None:
+        self._earlier("own_site")
+        self.assertEqual(self.record([{"id": "bureau", "nominations": [self.page(url=self.URL, role="parent_listing")]}]), 0)
+
+    def test_a_plain_own_site_repeat_stays_refused(self) -> None:
+        self._earlier("own_site")
+        self.assertNotEqual(self.record([{"id": "bureau", "nominations": [self.page(url=self.URL, role="own_site")]}]), 0)
+
+    def test_the_correction_waiver_does_not_reach_other_refusals(self) -> None:
+        self._earlier("parent_listing")
+        self.assertNotEqual(self.record([{"id": "bureau", "nominations": [self.page(url=self.URL, role="own_site", confidence="certain")]}]), 0)
+        self.assertNotEqual(self.record([{"id": "post", "nominations": [self.page(url=self.URL, role="own_site")]}]), 0)
+        self.assertNotEqual(self.record([{"id": "bureau", "nominations": [self.page(url="https://example.com/x", role="own_site")]}]), 0)
+
+    def test_an_earlier_record_counts_even_when_a_later_record_does_not_mention_the_url(self) -> None:
+        self._earlier("parent_listing")
+        (self.ledger_dir / "source-later.jsonl").write_text(json.dumps({
+            "id": "bureau", "kind": "source", "run": "later", "nominatedAt": "2026-10-01T00:00:00Z",
+            "noCandidate": True, "reason": "editorial_grouping", "nominations": []}) + "\n", encoding="utf-8")
+        self.assertEqual(self.record([{"id": "bureau", "nominations": [self.page(url=self.URL, role="own_site")]}]), 0)
+
+    def test_a_different_url_own_site_for_the_fetched_page_is_still_refused(self) -> None:
+        # No earlier record names the URL under another role: not a correction.
+        self.assertNotEqual(self.record([{"id": "bureau", "nominations": [self.page(url=self.URL, role="own_site")]}]), 0)
+
