@@ -51,3 +51,12 @@ Two rows (General Services Administration, Corps of Engineers) were read on usa.
 | Library of Congress | `leg-support-loc-law` | Law Library of Congress | Law Library | https://www.loc.gov/about/ |
 | Senate Committee on Appropriations | `leg-senate-cmte-appropriations-sub-defense` | Defense | Defense | https://www.appropriations.senate.gov/ |
 | House Committee on Judiciary | `leg-house-cmte-judiciary-sub-responsiveness-accountability-to-americans` | Subcommittee on Responsiveness & Accountability to Americans | The Subcommittee on Responsiveness and Accountability To Oversight | https://judiciary.house.gov/about/subcommittees |
+
+## Read by the reviewer and the coordinator, not by the scout
+
+These two were read by the Opus reviewer and the coordinator, not by the small model that produced the rows above. They are still leads for the owner: nothing was renamed, re-parented or marked superseded from them.
+
+| Node id | What was read | What would settle it |
+|---|---|---|
+| `exec-dept-doj-div-enrd` | The division's own page, www.justice.gov/enrd, titles itself "Energy and Natural Resources Division" in its page content (read 2026-12-19), while the department's chart grid (www.justice.gov/agencies/chart/grid, read the same day) prints "Environment and Natural Resources Division (ENRD)". The graph says "Environment & Natural Resources Division". A reviewed alias row now lets the page confirm the node's existence without a rename. | The rename itself is the owner's decision. What a rename would cost in other name matches (FedScope, the Manual, the Plum export, USAspending) has not been measured. |
+| `leg-house-cmte-jan6-select` | The Select Subcommittee to Investigate the January 6th Attack ended with the 118th Congress, and the node is not marked superseded. | An official page that says so (the House Clerk's list or the committee's own site stating it ended), then `scripts/mark_superseded_units.py`, which needs a quoted source. |

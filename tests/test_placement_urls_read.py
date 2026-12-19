@@ -131,7 +131,8 @@ class GateTests(unittest.TestCase):
         self.evidence = self.tmp / "evidence.json"
         self.evidence.write_text(json.dumps({"nodes": self.records}), encoding="utf-8")
         sites = self.tmp / "sites.json"
-        sites.write_text(json.dumps({"exec-dept-doe": [PARENT_PAGE]}), encoding="utf-8")
+        sites.write_text(json.dumps({"exec-dept-doe": [PARENT_PAGE, SECOND_PAGE + "/"]}), encoding="utf-8")
+        self.sites = sites
         result = build_graph(
             [{"nodes": [], "edges": [], "budgetSummary": {"government_total_outlay_amount": 1_000_000, "record_date": "2026-06-30"}}],
             base_graph_path=base, graph_output_path=self.tmp / "graph.json", nodes_output_path=self.tmp / "n.json",
@@ -139,15 +140,17 @@ class GateTests(unittest.TestCase):
             reuse_existing_graph_payload=False, enforce_export_gate=True, evidence_path=self.evidence, sites_path=sites,
         )
         self.graph = json.loads(result.graph_path.read_text(encoding="utf-8"))
-        patcher = mock.patch.object(gate, "PLACEMENT_EVIDENCE_PATH", self.evidence)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        for name, value in (("PLACEMENT_EVIDENCE_PATH", self.evidence), ("PLACEMENT_SITES_PATH", self.sites)):
+            patcher = mock.patch.object(gate, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
-    def _gate(self, graph, evidence=None):
+    def _gate(self, graph, evidence=None, sites=None):
         path = self.tmp / f"{uuid.uuid4().hex}.json"
         path.write_text(json.dumps(graph), encoding="utf-8")
         out = io.StringIO()
-        with mock.patch.object(gate, "PLACEMENT_EVIDENCE_PATH", evidence or self.evidence), redirect_stdout(out):
+        with mock.patch.object(gate, "PLACEMENT_EVIDENCE_PATH", evidence or self.evidence), \
+                mock.patch.object(gate, "PLACEMENT_SITES_PATH", sites or self.sites), redirect_stdout(out):
             code = gate.main(["gate", str(path)])
         return code, out.getvalue()
 
@@ -164,7 +167,8 @@ class GateTests(unittest.TestCase):
         cases = {
             "beside a listing": ("doe-science", lambda n: n.__setitem__("placementUrlsRead", [PARENT_PAGE]), "beside placementVerified"),
             "a page the record does not carry": ("doe-nnsa", lambda n: n.__setitem__("placementUrlsRead", [PARENT_PAGE, "https://www.energy.gov/other"]), "does not carry as read"),
-            "not a .gov page": ("doe-nnsa", lambda n: n.__setitem__("placementUrlsRead", ["https://example.com/about"]), "not a .gov/.mil page"),
+            "not a .gov page": ("doe-nnsa", lambda n: n.__setitem__("placementUrlsRead", ["https://example.com/about"]), "does not publish as an official page"),
+            "only some of the pages": ("doe-nnsa", lambda n: n.__setitem__("placementUrlsRead", [PARENT_PAGE]), "leaves out 1 of the page"),
             "an empty list": ("doe-nnsa", lambda n: n.__setitem__("placementUrlsRead", []), "non-empty list"),
             "not a list": ("doe-nnsa", lambda n: n.__setitem__("placementUrlsRead", PARENT_PAGE), "non-empty list"),
             "a non-string member": ("doe-nnsa", lambda n: n.__setitem__("placementUrlsRead", [PARENT_PAGE, 7]), "non-empty list"),
@@ -179,6 +183,60 @@ class GateTests(unittest.TestCase):
                 code, out = self._gate(corrupted)
                 self.assertEqual(code, 1, f"{name}:\n{out}")
                 self.assertIn(expected, out, name)
+
+    def test_the_exporter_and_the_gate_classify_a_page_alike(self) -> None:
+        from data_pipeline.processors.normalize_nodes import classify_source_url
+        for url in (PARENT_PAGE, "https://www.federalregister.gov/agencies/x", "https://api.usaspending.gov/x",
+                    "https://www.energy.gov:8080/about", "https://www.energy.gov@evil.com/", "https://evil.com@x.gov/",
+                    "https://example.com/about", "http://www.defense.mil/", "https://x.gov?a=.com"):
+            with self.subTest(url=url):
+                self.assertEqual(gate.placement_exporter_official(url), classify_source_url(url) == "official_site")
+
+    def test_a_federal_register_page_is_neither_published_nor_accepted(self) -> None:
+        fr = "https://www.federalregister.gov/agencies/energy-department"
+        records = json.loads(json.dumps(self.records))
+        records["doe-nnsa"]["placement"]["urlsRead"] = [PARENT_PAGE, fr]
+        ev = self.tmp / "fr-evidence.json"
+        ev.write_text(json.dumps({"nodes": records}), encoding="utf-8")
+        sites = self.tmp / "fr-sites.json"
+        sites.write_text(json.dumps({"exec-dept-doe": [PARENT_PAGE, fr]}), encoding="utf-8")
+        good = json.loads(json.dumps(self.graph))
+        index_tree(good)[0]["doe-nnsa"]["placementUrlsRead"] = [PARENT_PAGE]
+        code, out = self._gate(good, evidence=ev, sites=sites)
+        self.assertEqual(code, 0, out)
+        bad = json.loads(json.dumps(self.graph))
+        index_tree(bad)[0]["doe-nnsa"]["placementUrlsRead"] = [PARENT_PAGE, fr]
+        code, out = self._gate(bad, evidence=ev, sites=sites)
+        self.assertEqual(code, 1, out)
+        self.assertIn("does not publish as an official page", out)
+
+    def test_a_page_the_parent_no_longer_files_is_refused_in_the_gate(self) -> None:
+        # The build published both pages; the parent's entry now holds one.
+        sites = self.tmp / "narrow-sites.json"
+        sites.write_text(json.dumps({"exec-dept-doe": [PARENT_PAGE]}), encoding="utf-8")
+        code, out = self._gate(self.graph, sites=sites)
+        self.assertEqual(code, 1, out)
+        self.assertIn("is not on record under its parent", out)
+
+    def test_a_negative_with_no_page_left_on_record_is_refused_in_the_gate(self) -> None:
+        sites = self.tmp / "gone-sites.json"
+        sites.write_text(json.dumps({"exec-dept-other": [PARENT_PAGE]}), encoding="utf-8")
+        graph = json.loads(json.dumps(self.graph))
+        index_tree(graph)[0]["doe-nnsa"].pop("placementUrlsRead")
+        code, out = self._gate(graph, sites=sites)
+        self.assertEqual(code, 1, out)
+        self.assertIn("no page its record read is on record under its parent", out)
+
+    def test_a_listing_whose_page_is_off_record_is_refused_in_the_gate(self) -> None:
+        graph = json.loads(json.dumps(self.graph))
+        science = index_tree(graph)[0]["doe-science"]
+        self.assertEqual(science["placementMethod"], "name_labelled_on_parent_official_page")
+        sites = self.tmp / "science-sites.json"
+        sites.write_text(json.dumps({"exec-dept-doe": [SECOND_PAGE]}), encoding="utf-8")
+        code, out = self._gate(graph, sites=sites)
+        self.assertEqual(code, 1, out)
+        self.assertIn("placementUrl", out)
+        self.assertIn("not a page on record under its parent", out)
 
     def test_a_record_for_a_different_parent_does_not_license_the_field(self) -> None:
         other = json.loads(json.dumps(self.records))
@@ -214,3 +272,36 @@ class GateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OffRecordApplyTests(unittest.TestCase):
+    """The exporter: a placement claim needs its page still filed under the tree parent."""
+
+    def _apply(self, records, sites):
+        tree = json.loads(json.dumps(BASE))
+        stats = apply_evidence_to_tree(tree, records, sites=sites)
+        return index_tree(tree)[0], stats
+
+    def test_a_negative_publishes_only_the_pages_still_on_record(self) -> None:
+        nodes, stats = self._apply({"doe-nnsa": _record(_not_listed([PARENT_PAGE, SECOND_PAGE]))}, {"exec-dept-doe": [PARENT_PAGE]})
+        self.assertEqual(nodes["doe-nnsa"]["placementUrlsRead"], [PARENT_PAGE])
+        self.assertEqual(stats["placements_not_listed_pages_dropped_off_record"], 1)
+
+    def test_a_trailing_slash_or_an_anchor_is_the_same_page(self) -> None:
+        nodes, _ = self._apply({"doe-nnsa": _record(_not_listed([PARENT_PAGE]))}, {"exec-dept-doe": [PARENT_PAGE + "/#top"]})
+        self.assertEqual(nodes["doe-nnsa"]["placementUrlsRead"], [PARENT_PAGE])
+
+    def test_a_negative_with_nothing_left_is_not_published_and_falls_back(self) -> None:
+        sites = {"somewhere-else": [PARENT_PAGE]}
+        nodes, stats = self._apply({"doe-nnsa": _record(_not_listed([PARENT_PAGE]))}, sites)
+        self.assertNotIn("placementVerified", nodes["doe-nnsa"])
+        self.assertNotIn("placementUrlsRead", nodes["doe-nnsa"])
+        self.assertIs(nodes["doe-nnsa"]["placementCheckable"], False)
+        self.assertEqual(stats["placements_not_listed_page_off_record"], 1)
+
+    def test_a_listing_whose_page_is_off_record_is_not_published(self) -> None:
+        nodes, stats = self._apply({"doe-science": _record(_listed())}, {"exec-dept-doe": [SECOND_PAGE]})
+        self.assertNotIn("placementVerified", nodes["doe-science"])
+        self.assertEqual(stats["placements_page_off_record"], 1)
+        nodes, _ = self._apply({"doe-science": _record(_listed())}, {"exec-dept-doe": [PARENT_PAGE]})
+        self.assertIs(nodes["doe-science"]["placementVerified"], True)

@@ -130,6 +130,13 @@
       "alias": "Federal Bureau of Prisons",
       "basis": "18 U.S.C. 4041 names the unit 'The Bureau of Prisons' (committed at tests/fixtures/uscode/bop_18_usc_4041_govinfo2024.html); the Bureau styles itself the Federal Bureau of Prisons, which is the name OPM's current PLUM export files every one of its 72 live rows under ('FEDERAL BUREAU OF PRISONS', under the Department of Justice) and none under the statutory name. One unit, two spellings; the twelfth research batch's Justice cluster found the export's rows for the Bureau's Director and Deputy Director reaching nothing for want of this row (CURATION.md §19.20).",
       "addedOn": "2026-10-05"
+    },
+    {
+      "id": "exec-dept-doj-div-enrd",
+      "name": "Environment & Natural Resources Division",
+      "alias": "Energy and Natural Resources Division",
+      "basis": "The division's own page at www.justice.gov/enrd titles itself 'Energy and Natural Resources Division' in its page content, read 2026-12-19, while the department's chart grid at www.justice.gov/agencies/chart/grid, read the same day, prints 'Environment and Natural Resources Division (ENRD)'. One division, two printed names; this repository does not decide which is current, so the node keeps the name it has and answers to the other for existence evidence only (a reviewed row, S4 round 2, 2026-12-19).",
+      "addedOn": "2026-12-19"
     }
   ],
   "_declined": [

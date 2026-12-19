@@ -165223,20 +165223,9 @@
                   "sourceUrls": [
                     "https://www.justice.gov/civil"
                   ],
-                  "evidenceUrls": [
-                    "https://www.justice.gov/civil"
-                  ],
                   "sourceTypes": [
                     "official_site"
                   ],
-                  "lastVerified": "2026-12-19T06:58:04+00:00",
-                  "evidenceVerifiedAt": "2026-12-19T06:58:04+00:00",
-                  "verificationMethod": "name_labelled_on_own_official_page",
-                  "verificationMatchedIn": "content",
-                  "verificationSiteFrom": "exec-dept-doj-div-civil",
-                  "sourceCount": 1,
-                  "confidenceScore": 0.7,
-                  "verificationStatus": "partial",
                   "proofSourceCount": 1,
                   "proofSourceTypes": [
                     "official_site"
@@ -165245,13 +165234,6 @@
                   "parentProven": true,
                   "proofStatus": "proven",
                   "proofReason": "official_source_recorded",
-                  "placementVerified": true,
-                  "placementUrl": "https://www.justice.gov/agencies/chart/grid",
-                  "placementVerifiedAt": "2026-12-19T06:58:04+00:00",
-                  "placementParentId": "exec-dept-doj",
-                  "placementMatchedText": "Civil Division",
-                  "placementMethod": "name_labelled_on_parent_official_page",
-                  "placementMatchedIn": "content",
                   "resolved_total_amount": 1302504113.11,
                   "cost_status": "allocated",
                   "cost_basis": "subtree_weight",
@@ -165261,6 +165243,24 @@
                   "costConfidenceScore": 0.2,
                   "costVerificationReason": "estimated_from_parent",
                   "costSourceCount": 0,
+                  "sourceCount": 1,
+                  "confidenceScore": 0.7,
+                  "verificationStatus": "partial",
+                  "lastVerified": "2026-12-19T06:58:04+00:00",
+                  "evidenceUrls": [
+                    "https://www.justice.gov/civil"
+                  ],
+                  "evidenceVerifiedAt": "2026-12-19T06:58:04+00:00",
+                  "verificationMethod": "name_labelled_on_own_official_page",
+                  "verificationMatchedIn": "content",
+                  "verificationSiteFrom": "exec-dept-doj-div-civil",
+                  "placementVerified": true,
+                  "placementUrl": "https://www.justice.gov/agencies/chart/grid",
+                  "placementVerifiedAt": "2026-12-19T06:58:04+00:00",
+                  "placementParentId": "exec-dept-doj",
+                  "placementMatchedText": "Civil Division",
+                  "placementMethod": "name_labelled_on_parent_official_page",
+                  "placementMatchedIn": "content",
                   "costNoDocument": {
                     "kind": "no_held_document_names_it",
                     "name": "Civil Division",
@@ -166603,32 +166603,59 @@
                       }
                     }
                   ],
-                  "lastVerified": "2026-12-19T06:58:04+00:00",
-                  "evidenceVerifiedAt": "2026-12-19T06:58:04+00:00",
-                  "verificationFailure": "not_found",
-                  "verificationSiteFrom": "exec-dept-doj-div-enrd",
-                  "verificationFailureSource": {
+                  "verificationAliasMatch": {
+                    "alias": "Energy and Natural Resources Division",
+                    "basis": "The division's own page at www.justice.gov/enrd titles itself 'Energy and Natural Resources Division' in its page content, read 2026-12-19, while the department's chart grid at www.justice.gov/agencies/chart/grid, read the same day, prints 'Environment and Natural Resources Division (ENRD)'. One division, two printed names; this repository does not decide which is current, so the node keeps the name it has and answers to the other for existence evidence only (a reviewed row, S4 round 2, 2026-12-19).",
+                    "matchedText": "Energy and Natural Resources Division | Energy and Natural Resources Division",
+                    "scope": "node",
                     "source": "own_official_page",
-                    "url": "https://www.justice.gov/enrd",
-                    "urlsRead": [
+                    "owner": "exec-dept-doj-div-enrd",
+                    "urls": [
                       "https://www.justice.gov/enrd"
                     ],
-                    "checkedAt": "2026-12-19T06:58:04+00:00"
+                    "matches": [
+                      {
+                        "source": "own_official_page",
+                        "url": "https://www.justice.gov/enrd",
+                        "alias": "Energy and Natural Resources Division",
+                        "basis": "The division's own page at www.justice.gov/enrd titles itself 'Energy and Natural Resources Division' in its page content, read 2026-12-19, while the department's chart grid at www.justice.gov/agencies/chart/grid, read the same day, prints 'Environment and Natural Resources Division (ENRD)'. One division, two printed names; this repository does not decide which is current, so the node keeps the name it has and answers to the other for existence evidence only (a reviewed row, S4 round 2, 2026-12-19).",
+                        "matchedText": "Energy and Natural Resources Division | Energy and Natural Resources Division",
+                        "scope": "node",
+                        "owner": "exec-dept-doj-div-enrd"
+                      }
+                    ],
+                    "gradedAtMost": "partial"
                   },
-                  "sourceUrls": [],
-                  "sourceTypes": [],
-                  "sourceCount": 0,
-                  "confidenceScore": 0.0,
-                  "verificationStatus": "unverified",
-                  "proofSourceCount": 0,
-                  "proofSourceTypes": [],
-                  "existsProven": false,
+                  "verificationMatchRule": "matched_on_a_recorded_alternative_name",
+                  "verificationMatchedText": "Energy and Natural Resources Division | Energy and Natural Resources Division",
+                  "sourceUrls": [
+                    "https://www.justice.gov/enrd"
+                  ],
+                  "evidenceUrls": [
+                    "https://www.justice.gov/enrd"
+                  ],
+                  "sourceTypes": [
+                    "official_site"
+                  ],
+                  "lastVerified": "2026-12-19T07:30:51+00:00",
+                  "evidenceVerifiedAt": "2026-12-19T07:30:51+00:00",
+                  "verificationMethod": "name_labelled_on_own_official_page",
+                  "verificationMatchedIn": "content",
+                  "verificationSiteFrom": "exec-dept-doj-div-enrd",
+                  "sourceCount": 1,
+                  "confidenceScore": 0.7,
+                  "verificationStatus": "partial",
+                  "proofSourceCount": 1,
+                  "proofSourceTypes": [
+                    "official_site"
+                  ],
+                  "existsProven": true,
                   "parentProven": true,
-                  "proofStatus": "baseline",
-                  "proofReason": "trusted_base_graph",
+                  "proofStatus": "proven",
+                  "proofReason": "official_source_recorded",
                   "placementVerified": true,
                   "placementUrl": "https://www.justice.gov/agencies/chart/grid",
-                  "placementVerifiedAt": "2026-12-19T06:58:04+00:00",
+                  "placementVerifiedAt": "2026-12-19T07:30:51+00:00",
                   "placementParentId": "exec-dept-doj",
                   "placementMatchedText": "Environment and Natural Resources Division (ENRD)",
                   "placementMethod": "name_labelled_on_parent_official_page",
@@ -167573,9 +167600,10 @@
                   ],
                   "placementVerified": false,
                   "placementParentId": "exec-dept-doj",
-                  "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+                  "placementVerifiedAt": "2026-12-19T07:30:51+00:00",
                   "placementUrlsRead": [
-                    "https://www.justice.gov/about"
+                    "https://www.justice.gov/about",
+                    "https://www.justice.gov/agencies/chart/grid"
                   ],
                   "sourceUrls": [],
                   "sourceTypes": [],
@@ -168110,20 +168138,9 @@
                   "sourceUrls": [
                     "https://www.justice.gov/osg"
                   ],
-                  "evidenceUrls": [
-                    "https://www.justice.gov/osg"
-                  ],
                   "sourceTypes": [
                     "official_site"
                   ],
-                  "lastVerified": "2026-12-19T06:58:04+00:00",
-                  "evidenceVerifiedAt": "2026-12-19T06:58:04+00:00",
-                  "verificationMethod": "name_labelled_on_own_official_page",
-                  "verificationMatchedIn": "content",
-                  "verificationSiteFrom": "exec-dept-doj-solicitor",
-                  "sourceCount": 1,
-                  "confidenceScore": 0.7,
-                  "verificationStatus": "partial",
                   "proofSourceCount": 1,
                   "proofSourceTypes": [
                     "official_site"
@@ -168132,13 +168149,6 @@
                   "parentProven": true,
                   "proofStatus": "proven",
                   "proofReason": "official_source_recorded",
-                  "placementVerified": true,
-                  "placementUrl": "https://www.justice.gov/agencies/chart/grid",
-                  "placementVerifiedAt": "2026-12-19T06:58:04+00:00",
-                  "placementParentId": "exec-dept-doj",
-                  "placementMatchedText": "Office of the Solicitor General (OSG)",
-                  "placementMethod": "name_labelled_on_parent_official_page",
-                  "placementMatchedIn": "content",
                   "resolved_total_amount": 1302504113.11,
                   "cost_status": "allocated",
                   "cost_basis": "subtree_weight",
@@ -168148,6 +168158,24 @@
                   "costConfidenceScore": 0.2,
                   "costVerificationReason": "estimated_from_parent",
                   "costSourceCount": 0,
+                  "sourceCount": 1,
+                  "confidenceScore": 0.7,
+                  "verificationStatus": "partial",
+                  "lastVerified": "2026-12-19T06:58:04+00:00",
+                  "evidenceUrls": [
+                    "https://www.justice.gov/osg"
+                  ],
+                  "evidenceVerifiedAt": "2026-12-19T06:58:04+00:00",
+                  "verificationMethod": "name_labelled_on_own_official_page",
+                  "verificationMatchedIn": "content",
+                  "verificationSiteFrom": "exec-dept-doj-solicitor",
+                  "placementVerified": true,
+                  "placementUrl": "https://www.justice.gov/agencies/chart/grid",
+                  "placementVerifiedAt": "2026-12-19T06:58:04+00:00",
+                  "placementParentId": "exec-dept-doj",
+                  "placementMatchedText": "Office of the Solicitor General (OSG)",
+                  "placementMethod": "name_labelled_on_parent_official_page",
+                  "placementMatchedIn": "content",
                   "costNoDocument": {
                     "kind": "no_held_document_names_it",
                     "name": "Office of the Solicitor General",
@@ -168274,20 +168302,21 @@
                   "treasury_counted_in_header_sum_note": "The statement prints this unit's line beneath the \"Office of Justice Programs\" header, and the lines beneath that header are summed into the published figure of Office of Justice Programs, so the same money is already inside it; it is shown here, measured, and kept out of the arithmetic of Department of Justice (DOJ) so it is never counted twice.",
                   "treasury_section": "Department of Justice",
                   "treasury_classification_id": "59497443",
-                  "lastVerified": "2026-09-20T23:47:06+00:00",
+                  "lastVerified": "2026-12-19T07:30:51+00:00",
                   "evidenceUrls": [
                     "https://cops.usdoj.gov/",
                     "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-290"
                   ],
-                  "evidenceVerifiedAt": "2026-09-20T23:47:06+00:00",
+                  "evidenceVerifiedAt": "2026-12-19T07:30:51+00:00",
                   "verificationMethod": "name_labelled_on_own_official_page",
                   "verificationMatchedIn": "content",
                   "verificationSiteFrom": "exec-dept-doj-office-community-oriented-policing-services",
                   "placementVerified": false,
                   "placementParentId": "exec-dept-doj",
-                  "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+                  "placementVerifiedAt": "2026-12-19T07:30:51+00:00",
                   "placementUrlsRead": [
-                    "https://www.justice.gov/about"
+                    "https://www.justice.gov/about",
+                    "https://www.justice.gov/agencies/chart/grid"
                   ],
                   "govmanEntry": {
                     "source": "us_government_manual",
@@ -168492,9 +168521,10 @@
                   "lastVerified": "2025-12-31",
                   "placementVerified": false,
                   "placementParentId": "exec-dept-doj",
-                  "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+                  "placementVerifiedAt": "2026-12-19T07:30:51+00:00",
                   "placementUrlsRead": [
-                    "https://www.justice.gov/about"
+                    "https://www.justice.gov/about",
+                    "https://www.justice.gov/agencies/chart/grid"
                   ],
                   "evidenceUrls": [
                     "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-291"
@@ -168634,9 +168664,10 @@
                   "lastVerified": "2025-12-31",
                   "placementVerified": false,
                   "placementParentId": "exec-dept-doj",
-                  "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+                  "placementVerifiedAt": "2026-12-19T07:30:51+00:00",
                   "placementUrlsRead": [
-                    "https://www.justice.gov/about"
+                    "https://www.justice.gov/about",
+                    "https://www.justice.gov/agencies/chart/grid"
                   ],
                   "evidenceUrls": [
                     "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-283"
@@ -253077,12 +253108,7 @@
                                   }
                                 }
                               ],
-                              "placementVerified": false,
-                              "placementParentId": "exec-dept-va-vha-visn-5-capitol-health-care-network",
-                              "placementVerifiedAt": "2026-09-16T18:22:10+00:00",
-                              "placementUrlsRead": [
-                                "https://department.va.gov/integrated-service-networks/"
-                              ],
+                              "placementCheckable": false,
                               "sourceUrls": [],
                               "sourceTypes": [],
                               "sourceCount": 0,
@@ -274038,12 +274064,7 @@
                                   }
                                 }
                               ],
-                              "placementVerified": false,
-                              "placementParentId": "exec-dept-va-vha-visn-22-desert-pacific",
-                              "placementVerifiedAt": "2026-09-16T18:22:10+00:00",
-                              "placementUrlsRead": [
-                                "https://department.va.gov/integrated-service-networks/"
-                              ],
+                              "placementCheckable": false,
                               "sourceUrls": [],
                               "sourceTypes": [],
                               "sourceCount": 0,
@@ -287645,7 +287666,6 @@
                   "sourceCount": 2,
                   "confidenceScore": 0.8,
                   "verificationStatus": "verified",
-                  "lastVerified": "2026-12-19T06:53:33+00:00",
                   "rollup_total_amount": 2004790601.8,
                   "budget_source": "Treasury MTS Table 5",
                   "treasury_row_name": "National Protection and Programs Directorate",
@@ -287656,6 +287676,7 @@
                   "allocation_basis": "treasury_rollup",
                   "treasury_section": "Department of Homeland Security",
                   "treasury_classification_id": "59497245",
+                  "lastVerified": "2026-12-19T06:53:33+00:00",
                   "evidenceUrls": [
                     "https://www.cisa.gov/"
                   ],
@@ -289537,20 +289558,9 @@
                   "sourceUrls": [
                     "https://www.fletc.gov/"
                   ],
-                  "evidenceUrls": [
-                    "https://www.fletc.gov/"
-                  ],
                   "sourceTypes": [
                     "official_site"
                   ],
-                  "lastVerified": "2026-12-19T06:53:33+00:00",
-                  "evidenceVerifiedAt": "2026-12-19T06:53:33+00:00",
-                  "verificationMethod": "name_labelled_on_own_official_page",
-                  "verificationMatchedIn": "content",
-                  "verificationSiteFrom": "exec-dept-dhs-fletc",
-                  "sourceCount": 1,
-                  "confidenceScore": 0.7,
-                  "verificationStatus": "partial",
                   "proofSourceCount": 1,
                   "proofSourceTypes": [
                     "official_site"
@@ -289559,6 +289569,26 @@
                   "parentProven": true,
                   "proofStatus": "proven",
                   "proofReason": "official_source_recorded",
+                  "resolved_total_amount": 3636413337.88,
+                  "cost_status": "allocated",
+                  "cost_basis": "employee_weight",
+                  "cost_validation": "estimated_from_parent",
+                  "child_cost_basis": "subtree",
+                  "costVerificationStatus": "unverified",
+                  "costConfidenceScore": 0.2,
+                  "costVerificationReason": "estimated_from_parent",
+                  "costSourceCount": 0,
+                  "sourceCount": 1,
+                  "confidenceScore": 0.7,
+                  "verificationStatus": "partial",
+                  "lastVerified": "2026-12-19T06:53:33+00:00",
+                  "evidenceUrls": [
+                    "https://www.fletc.gov/"
+                  ],
+                  "evidenceVerifiedAt": "2026-12-19T06:53:33+00:00",
+                  "verificationMethod": "name_labelled_on_own_official_page",
+                  "verificationMatchedIn": "content",
+                  "verificationSiteFrom": "exec-dept-dhs-fletc",
                   "placementVerified": false,
                   "placementParentId": "exec-dept-dhs",
                   "placementVerifiedAt": "2026-12-19T06:53:33+00:00",
@@ -289650,16 +289680,7 @@
                       "sha256": "d9d9b42747d1e8ac74de1a955847aafda5a3da0ca9ee00f07da9ddf582d40c23",
                       "url": "https://files.usaspending.gov/docs/Data_Dictionary_Crosswalk.xlsx"
                     }
-                  },
-                  "resolved_total_amount": 3636413337.88,
-                  "cost_status": "allocated",
-                  "cost_basis": "employee_weight",
-                  "cost_validation": "estimated_from_parent",
-                  "child_cost_basis": "subtree",
-                  "costVerificationStatus": "unverified",
-                  "costConfidenceScore": 0.2,
-                  "costVerificationReason": "estimated_from_parent",
-                  "costSourceCount": 0
+                  }
                 },
                 {
                   "id": "exec-dept-dhs--treasury-receipts",

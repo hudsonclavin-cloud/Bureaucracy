@@ -12,14 +12,14 @@ about what this project can read — a host, a policy, a name that counts things
 never a finding about the unit; every panel says which.
 
 - current organisations: **885**
-- with a verification method: **651** (73.6%)
+- with a verification method: **652** (73.7%)
 - with a recorded reason no official document can be read: **194**
 - checked and not found, with a standing decision to keep the name: **39**
-- **criterion 3 gap — neither: 1**
+- **criterion 3 gap — neither: 0**
 
 | class | organisations | what it means | route |
 |---|---|---|---|
-| Sourced — an official page labels it | 503 | `verificationMethod` is one of the page methods: the unit's own page, its parent's page or (for a post) its organisation's page names it as a heading, link or list item of its own. The strongest claim this project makes about a unit's existence. | Nothing to do; the page is re-fetched and the label re-tested by `scripts/verify_base_graph.py`. |
+| Sourced — an official page labels it | 504 | `verificationMethod` is one of the page methods: the unit's own page, its parent's page or (for a post) its organisation's page names it as a heading, link or list item of its own. The strongest claim this project makes about a unit's existence. | Nothing to do; the page is re-fetched and the label re-tested by `scripts/verify_base_graph.py`. |
 | Sourced — an official list or document names it | 148 | `verificationMethod` is one of the document methods: the Federal Register's agency directory, the Senate's or the House Clerk's committee list, the Government Manual's entry, OPM's PLUM archive or current export, or a Federal Register signature. A different document from a page, and the panel says which. | Nothing to do; each list is committed verbatim and re-matched on every build. |
 | Recorded reason — a page queued for it could not be read | 66 | `verificationUnread`: a candidate page WAS queued and the verifier could not read it — the host refuses the crawler (401/403 to robots.txt or the page), robots.txt is unreachable, the page answered 404, served under 400 readable characters, or the site was failing. A dated fact about the host or the page, never about the unit. | For `page_not_found` and the readable floor, nominate a better page (phase 1b). For a host that refuses the crawler, nothing on that host can ever be read under the robots policy (`docs/NETWORK_ACCESS.md` §11: 67 of 68 such hosts refuse the page too); the route is a different document — the Manual, a directory, a committee list. |
 | Recorded reason — the name is this graph's own count label | 11 | `verificationNoDocument.kind: curated_count_label`: the name counts things ("Mission Teams (15)", "All 94 District Courts — Standard Structure"), so no official page can carry it as a label and none was fetched. Recomputed from the name on every build by the verifier's own floor. | None by evidence: the name is the graph's annotation. Renaming the grouping to a unit's real name would make it checkable, where one exists. |
@@ -31,7 +31,7 @@ never a finding about the unit; every panel says which.
 | Recorded reason — the host that would carry it refuses this crawler | 29 | `verificationNoDocument.kind: host_refuses_crawler`: no page was queued for the node itself, and the ledger's probe found the only host that would carry it answering 401/403 (gao.gov for GAO's mission teams, state.gov for State's bureaus, the .mil hosts for the combatant commands). The probe's URL and verdict ride on the record. | The same as `unread/host_refuses_crawler`: a different document, never that host. |
 | Recorded reason — the page was read and does not carry the graph's name | 25 | `verificationNoDocument.kind: page_read_does_not_name_it`: the ledger's probe read the page that would name it and the graph's wording is not a label on it (NSF's divisions, whose pages label "Mathematical Sciences" where the graph says "Division of Mathematical Sciences"; the Department of Education's regions). A question about the NAME, not about whether the unit exists. | A reviewed row in `data/curation/unit_renames.json` where the page's wording names the same unit (`CURATION.md` §9), re-tested against the live page on every run; or a recorded refusal to rename, where the page's label is a breadcrumb rather than the unit's name. |
 | Decided — checked and not found, the name kept with its reason | 39 | `verificationFailure` beside a standing reviewed decision to keep the name: a grouping this graph made, a unit whose own page headlines it in other words (the headline quoted), or a curated committee name a complete list does not carry (`data/curation/name_decisions.json`, the `curatedNames` rows of `list_dispositions.json`). The negative is still published and the panel still says what was read; the decision explains it and is not evidence that the unit exists. | A rename or a supersession where a document states one; otherwise the decision stands and is re-adjudicated on every run (the node must still carry the name the row was written against). |
-| Gap — checked and not found | 1 | `verificationFailure`: the unit's own page or a complete official list was read and does not carry the name. A real negative about the graph's wording, not a reason no document can be read — a document was read — so it counts against criterion 3 until the name is fixed, the unit superseded, or the name kept with its reason in CURATION.md. Where the nomination ledger also declines a page for the node, the panel prints the negative, which a reader can audit against its URL. | A rename to the document's wording (`unit_renames.json`), a supersession, or a recorded decision to keep the name. |
+| Gap — checked and not found | 0 | `verificationFailure`: the unit's own page or a complete official list was read and does not carry the name. A real negative about the graph's wording, not a reason no document can be read — a document was read — so it counts against criterion 3 until the name is fixed, the unit superseded, or the name kept with its reason in CURATION.md. Where the nomination ledger also declines a page for the node, the panel prints the negative, which a reader can audit against its URL. | A rename to the document's wording (`unit_renames.json`), a supersession, or a recorded decision to keep the name. |
 | Gap — no method, no unread page and no recorded reason | 0 | Nothing is published about this unit's existence and the nomination ledger's latest record for it NOMINATES a page (so no reason applies) or is missing. The page is queued or queueable and has not confirmed the unit. | Run the verifier on the queued page; where the page labels a different wording, a reviewed rename (`CURATION.md` §9). |
 
 ## Where the recorded reasons and the gap sit
@@ -59,12 +59,12 @@ taken a parent at a time:
 | Senate Committee on Commerce, Science & Transportation | 0 | 4 | 0 |
 | United States House of Representatives | 0 | 4 | 0 |
 | Department of Housing & Urban Development (HUD) | 3 | 0 | 0 |
-| Department of Justice (DOJ) | 0 | 2 | 1 |
 | Directorate for Geosciences (GEO) | 0 | 3 | 0 |
 | Executive Branch | 2 | 1 | 0 |
 | Government Publishing Office (GPO) | 0 | 3 | 0 |
 | House Administrative Offices | 0 | 3 | 0 |
 | Senate Administrative Offices | 0 | 3 | 0 |
+| Department of Justice (DOJ) | 0 | 2 | 0 |
 | Independent Establishments & Government Corporations | 0 | 2 | 0 |
 | Judicial Branch | 0 | 2 | 0 |
 | Legislative Branch | 0 | 2 | 0 |
@@ -84,13 +84,13 @@ taken a parent at a time:
 
 ---
 
-## Sourced — an official page labels it — 503
+## Sourced — an official page labels it — 504
 
 `verificationMethod` is one of the page methods: the unit's own page, its parent's page or (for a post) its organisation's page names it as a heading, link or list item of its own. The strongest claim this project makes about a unit's existence.
 
 **Route.** Nothing to do; the page is re-fetched and the label re-tested by `scripts/verify_base_graph.py`.
 
-- `name_labelled_on_own_official_page` — 386
+- `name_labelled_on_own_official_page` — 387
 - `name_labelled_on_parent_official_page` — 117
 
 ## Sourced — an official list or document names it — 148
@@ -407,13 +407,12 @@ taken a parent at a time:
 - `leg-senate-admin` — Senate Administrative Offices (Division; under United States Senate) — probed www.senate.gov
 - `leg-senate-cmte-judiciary-sub-human-rights-the-law` — Human Rights & the Law (Subcommittee; under United States Senate Committee on the Judiciary) — probed www.judiciary.senate.gov
 
-## Gap — checked and not found — 1
+## Gap — checked and not found — 0
 
 `verificationFailure`: the unit's own page or a complete official list was read and does not carry the name. A real negative about the graph's wording, not a reason no document can be read — a document was read — so it counts against criterion 3 until the name is fixed, the unit superseded, or the name kept with its reason in CURATION.md. Where the nomination ledger also declines a page for the node, the panel prints the negative, which a reader can audit against its URL.
 
 **Route.** A rename to the document's wording (`unit_renames.json`), a supersession, or a recorded decision to keep the name.
 
-- `exec-dept-doj-div-enrd` — Environment & Natural Resources Division (Division; under Department of Justice (DOJ)) — not_found
 
 ## Gap — no method, no unread page and no recorded reason — 0
 

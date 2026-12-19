@@ -93,7 +93,7 @@
       }
     ],
     "__sourceRegistry": {
-      "asOf": "2026-12-07",
+      "asOf": "2026-12-19",
       "cadencesAre": "the reviewer's statements of each publisher's cycle, with a basis beside each; none was read from a publisher's own schedule, and every lag and margin is to be tuned on the first update cycles",
       "sources": [
         {
@@ -171,7 +171,7 @@
             "overdueAfter": "2027-01-14",
             "recheckDue": null
           },
-          "statusAtBuild": "current",
+          "statusAtBuild": "newer_edition_expected",
           "lastReadAfterExpected": false,
           "graphFields": [
             "usaspendingOutlays"
@@ -679,7 +679,7 @@
             "overdueAfter": "2026-12-09",
             "recheckDue": null
           },
-          "statusAtBuild": "newer_edition_expected",
+          "statusAtBuild": "overdue",
           "lastReadAfterExpected": false,
           "graphFields": [
             {
@@ -1282,7 +1282,7 @@
           },
           "copy": {
             "kind": "graph_field_max",
-            "date": "2026-10-28",
+            "date": "2026-12-19",
             "meaning": "the most recent date any page was read; each node's own panel uses its own lastVerified",
             "basis": "",
             "fetchedAt": "2026-09-13"
@@ -1291,7 +1291,7 @@
             "next": null,
             "expectedBy": null,
             "overdueAfter": null,
-            "recheckDue": "2027-04-26"
+            "recheckDue": "2027-06-17"
           },
           "statusAtBuild": "current",
           "lastReadAfterExpected": null,
@@ -1326,9 +1326,9 @@
       ],
       "unused": [],
       "counts": {
-        "current": 21,
+        "current": 20,
         "newer_edition_expected": 4,
-        "overdue": 1,
+        "overdue": 2,
         "recheck_due": 0,
         "closed_record": 2,
         "copy_date_unknown": 0
@@ -1403,6 +1403,9 @@
     "placementVerified": false,
     "placementParentId": "the-constitution-of-the-united-states",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.archives.gov/founding-docs/constitution"
+    ],
     "ombBudget": {
       "source": "omb_public_budget_database",
       "level": "agency",
@@ -1573,10 +1576,7 @@
           "name": "Congressional Support Agencies"
         }
       ]
-    },
-    "placementUrlsRead": [
-      "https://www.archives.gov/founding-docs/constitution"
-    ]
+    }
   },
   {
     "id": "leg-senate",
@@ -1742,6 +1742,9 @@
     "placementVerified": false,
     "placementParentId": "leg-senate",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.senate.gov/"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "Senate Leadership",
@@ -1805,10 +1808,7 @@
         }
       ]
     },
-    "parentId": "leg-senate",
-    "placementUrlsRead": [
-      "https://www.senate.gov/"
-    ]
+    "parentId": "leg-senate"
   },
   {
     "id": "leg-senate-leadership-president-pro-tempore",
@@ -2021,6 +2021,9 @@
     "placementVerified": false,
     "placementParentId": "leg-senate",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.senate.gov/"
+    ],
     "child_cost_basis_implied": true,
     "costNoDocument": {
       "kind": "no_held_document_names_it",
@@ -2085,10 +2088,7 @@
         }
       ]
     },
-    "parentId": "leg-senate",
-    "placementUrlsRead": [
-      "https://www.senate.gov/"
-    ]
+    "parentId": "leg-senate"
   },
   {
     "id": "leg-senate-cmte-agriculture-nutrition-and-forestry",
@@ -2643,6 +2643,10 @@
     "placementVerified": false,
     "placementParentId": "leg-senate-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.senate.gov/committees/",
+      "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
+    ],
     "directoryListing": {
       "source": "senate_committee_list",
       "listedName": "Committee on Appropriations",
@@ -2651,11 +2655,7 @@
       "parentListedName": null,
       "checkedAt": "2026-09-08T19:20:55Z"
     },
-    "parentId": "leg-senate-committees",
-    "placementUrlsRead": [
-      "https://www.senate.gov/committees/",
-      "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
-    ]
+    "parentId": "leg-senate-committees"
   },
   {
     "id": "leg-senate-cmte-appropriations-sub-agriculture-rural-development-fda-related-agencies",
@@ -4577,6 +4577,10 @@
     "placementVerified": false,
     "placementParentId": "leg-senate-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.senate.gov/committees/",
+      "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
+    ],
     "directoryListing": {
       "source": "senate_committee_list",
       "listedName": "Committee on the Budget",
@@ -4678,11 +4682,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-senate-committees",
-    "placementUrlsRead": [
-      "https://www.senate.gov/committees/",
-      "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
-    ]
+    "parentId": "leg-senate-committees"
   },
   {
     "id": "leg-senate-cmte-commerce-science-transportation",
@@ -6120,6 +6120,10 @@
     "placementVerified": false,
     "placementParentId": "leg-senate-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.senate.gov/committees/",
+      "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
+    ],
     "directoryListing": {
       "source": "senate_committee_list",
       "listedName": "Committee on Finance",
@@ -6221,11 +6225,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-senate-committees",
-    "placementUrlsRead": [
-      "https://www.senate.gov/committees/",
-      "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
-    ]
+    "parentId": "leg-senate-committees"
   },
   {
     "id": "leg-senate-cmte-finance-sub-energy-natural-resources-infrastructure",
@@ -8041,6 +8041,10 @@
     "placementVerified": false,
     "placementParentId": "leg-senate-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.senate.gov/committees/",
+      "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
+    ],
     "directoryListing": {
       "source": "senate_committee_list",
       "listedName": "Committee on the Judiciary",
@@ -8144,11 +8148,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-senate-committees",
-    "placementUrlsRead": [
-      "https://www.senate.gov/committees/",
-      "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
-    ]
+    "parentId": "leg-senate-committees"
   },
   {
     "id": "leg-senate-cmte-judiciary-sub-competition-policy-antitrust-consumer-rights",
@@ -9108,6 +9108,10 @@
     "placementVerified": false,
     "placementParentId": "leg-senate-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.senate.gov/committees/",
+      "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
+    ],
     "directoryListing": {
       "source": "senate_committee_list",
       "listedName": "Select Committee on Intelligence",
@@ -9209,11 +9213,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-senate-committees",
-    "placementUrlsRead": [
-      "https://www.senate.gov/committees/",
-      "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
-    ]
+    "parentId": "leg-senate-committees"
   },
   {
     "id": "leg-senate-cmte-special-committee-on-aging",
@@ -9269,6 +9269,10 @@
     "placementVerified": false,
     "placementParentId": "leg-senate-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.senate.gov/committees/",
+      "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
+    ],
     "directoryListing": {
       "source": "senate_committee_list",
       "listedName": "Special Committee on Aging",
@@ -9370,11 +9374,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-senate-committees",
-    "placementUrlsRead": [
-      "https://www.senate.gov/committees/",
-      "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
-    ]
+    "parentId": "leg-senate-committees"
   },
   {
     "id": "leg-senate-cmte-select-committee-on-ethics",
@@ -9430,6 +9430,10 @@
     "placementVerified": false,
     "placementParentId": "leg-senate-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.senate.gov/committees/",
+      "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
+    ],
     "directoryListing": {
       "source": "senate_committee_list",
       "listedName": "Select Committee on Ethics",
@@ -9520,11 +9524,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-senate-committees",
-    "placementUrlsRead": [
-      "https://www.senate.gov/committees/",
-      "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues"
-    ]
+    "parentId": "leg-senate-committees"
   },
   {
     "id": "leg-senate-cmte-indian-affairs",
@@ -10577,6 +10577,11 @@
     "placementVerified": false,
     "placementParentId": "leg-house-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "directoryListing": {
       "source": "house_clerk_committee_list",
       "listedName": "Committee on Agriculture",
@@ -10667,12 +10672,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-cmte-agriculture-sub-commodity-markets-digital-assets-rural-development",
@@ -11129,6 +11129,11 @@
     "placementVerified": false,
     "placementParentId": "leg-house-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "directoryListing": {
       "source": "house_clerk_committee_list",
       "listedName": "Committee on Appropriations",
@@ -11219,12 +11224,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-cmte-appropriations-sub-agriculture-rural-development-fda-related-agencies",
@@ -12079,6 +12079,11 @@
     "placementVerified": false,
     "placementParentId": "leg-house-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "directoryListing": {
       "source": "house_clerk_committee_list",
       "listedName": "Committee on Armed Services",
@@ -12155,12 +12160,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-cmte-armed-services-sub-cyber-information-technology-innovation",
@@ -12660,6 +12660,11 @@
     "placementVerified": false,
     "placementParentId": "leg-house-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "pageReadNotNamed": {
       "url": "https://budget.house.gov/",
       "checkedAt": "2026-09-21T05:26:27+00:00"
@@ -12760,12 +12765,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-cmte-education-the-workforce",
@@ -12815,6 +12815,11 @@
     "placementVerified": false,
     "placementParentId": "leg-house-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "committeeDisbursements": {
       "nodeId": "leg-house-cmte-education-the-workforce",
       "nodeName": "House Committee on Education & the Workforce",
@@ -12898,12 +12903,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-cmte-education-the-workforce-sub-early-childhood-elementary-secondary-education",
@@ -13120,6 +13120,11 @@
     "placementVerified": false,
     "placementParentId": "leg-house-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "directoryListing": {
       "source": "house_clerk_committee_list",
       "listedName": "Committee on Energy and Commerce",
@@ -13240,12 +13245,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-cmte-energy-commerce-sub-communications-technology",
@@ -13687,6 +13687,11 @@
     "placementVerified": false,
     "placementParentId": "leg-house-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "directoryListing": {
       "source": "house_clerk_committee_list",
       "listedName": "Committee on Financial Services",
@@ -13777,12 +13782,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-cmte-financial-services-sub-capital-markets",
@@ -14218,6 +14218,11 @@
     "placementVerified": false,
     "placementParentId": "leg-house-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "pageReadNotNamed": {
       "url": "https://foreignaffairs.house.gov/",
       "checkedAt": "2026-09-21T05:26:27+00:00"
@@ -14318,12 +14323,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-cmte-foreign-affairs-sub-africa",
@@ -14850,6 +14850,11 @@
     "placementVerified": false,
     "placementParentId": "leg-house-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "directoryListing": {
       "source": "house_clerk_committee_list",
       "listedName": "Committee on Homeland Security",
@@ -14940,12 +14945,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-cmte-homeland-security-sub-border-security-enforcement",
@@ -15402,6 +15402,11 @@
     "placementVerified": false,
     "placementParentId": "leg-house-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "directoryListing": {
       "source": "house_clerk_committee_list",
       "listedName": "Committee on House Administration",
@@ -15493,12 +15498,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-cmte-house-administration-sub-elections",
@@ -15672,6 +15672,11 @@
     "placementVerified": false,
     "placementParentId": "leg-house-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "pageReadNotNamed": {
       "url": "https://judiciary.house.gov/",
       "checkedAt": "2026-09-21T05:26:27+00:00"
@@ -15772,12 +15777,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-cmte-judiciary-sub-administrative-state-regulatory-reform-antitrust",
@@ -16274,6 +16274,11 @@
     "placementVerified": false,
     "placementParentId": "leg-house-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "directoryListing": {
       "source": "house_clerk_committee_list",
       "listedName": "Committee on Natural Resources",
@@ -16364,12 +16369,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-cmte-natural-resources-sub-energy-mineral-resources",
@@ -16756,6 +16756,11 @@
     "placementVerified": false,
     "placementParentId": "leg-house-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "directoryListing": {
       "source": "house_clerk_committee_list",
       "listedName": "Committee on Oversight and Government Reform",
@@ -16847,12 +16852,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-cmte-oversight-accountability-sub-cybersecurity-information-technology-government-innovation",
@@ -17372,6 +17372,11 @@
     "placementVerified": false,
     "placementParentId": "leg-house-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "evidenceUrls": [
       "https://clerk.house.gov/Committees/ExcelCommitteeData"
     ],
@@ -17467,12 +17472,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-cmte-rules-sub-legislative-budget-process",
@@ -17645,6 +17645,11 @@
     "placementVerified": false,
     "placementParentId": "leg-house-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "evidenceUrls": [
       "https://clerk.house.gov/Committees/ExcelCommitteeData"
     ],
@@ -17741,12 +17746,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-cmte-science-space-technology-sub-energy",
@@ -19615,6 +19615,11 @@
     "placementVerified": false,
     "placementParentId": "leg-house-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "directoryListing": {
       "source": "house_clerk_committee_list",
       "listedName": "Committee on Ways and Means",
@@ -19705,12 +19710,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-cmte-ways-means-sub-health",
@@ -20130,6 +20130,11 @@
     "placementVerified": false,
     "placementParentId": "leg-house-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "pageReadNotNamed": {
       "url": "https://selectcommitteeontheccp.house.gov/",
       "checkedAt": "2026-09-21T05:26:27+00:00"
@@ -20231,12 +20236,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-cmte-permanent-select-committee-on-intelligence",
@@ -20290,6 +20290,11 @@
     "placementVerified": false,
     "placementParentId": "leg-house-committees",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "directoryListing": {
       "source": "house_clerk_committee_list",
       "listedName": "Permanent Select Committee on Intelligence",
@@ -20367,12 +20372,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-cmte-intelligence-sub-central-intelligence-agency",
@@ -20839,6 +20839,11 @@
     "placementVerified": false,
     "placementParentId": "leg-house-committees",
     "placementVerifiedAt": "2026-10-26T00:07:26+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "directoryListing": {
       "source": "house_clerk_committee_list",
       "listedName": "Committee on Ethics",
@@ -20915,12 +20920,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the committee's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-cmte-jan6-select",
@@ -20962,6 +20962,14 @@
     "confidenceScore": 0.7,
     "verificationStatus": "partial",
     "lastVerified": "2026-09-13T22:51:28Z",
+    "placementVerified": false,
+    "placementParentId": "leg-house-committees",
+    "placementVerifiedAt": "2026-12-19T06:53:33+00:00",
+    "placementUrlsRead": [
+      "https://rules.house.gov/about/subcommittees",
+      "https://transportation.house.gov/subcommittees/",
+      "https://veterans.house.gov/issues"
+    ],
     "evidenceUrls": [
       "https://clerk.house.gov/Committees/ExcelCommitteeData"
     ],
@@ -20975,15 +20983,7 @@
     },
     "evidenceVerifiedAt": "2026-09-13T22:51:28Z",
     "verificationMethod": "listed_in_house_clerk_committee_list",
-    "parentId": "leg-house-committees",
-    "placementVerified": false,
-    "placementVerifiedAt": "2026-12-19T06:53:33+00:00",
-    "placementParentId": "leg-house-committees",
-    "placementUrlsRead": [
-      "https://rules.house.gov/about/subcommittees",
-      "https://transportation.house.gov/subcommittees/",
-      "https://veterans.house.gov/issues"
-    ]
+    "parentId": "leg-house-committees"
   },
   {
     "id": "leg-house-clerk",
@@ -21752,6 +21752,10 @@
     "placementVerified": false,
     "placementParentId": "leg-house-admin",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.house.gov/the-house-explained/officers-and-organizations",
+      "https://www.house.gov/"
+    ],
     "costNoDocument": {
       "kind": "named_in_a_held_document_without_a_licensed_figure",
       "name": "Office of the Parliamentarian",
@@ -21820,11 +21824,7 @@
         }
       ]
     },
-    "parentId": "leg-house-admin",
-    "placementUrlsRead": [
-      "https://www.house.gov/the-house-explained/officers-and-organizations",
-      "https://www.house.gov/"
-    ]
+    "parentId": "leg-house-admin"
   },
   {
     "id": "leg-house-counsel",
@@ -22011,6 +22011,10 @@
     "placementVerified": false,
     "placementParentId": "leg-house-admin",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.house.gov/the-house-explained/officers-and-organizations",
+      "https://www.house.gov/"
+    ],
     "committeeDisbursements": {
       "nodeId": "leg-house-ig",
       "nodeName": "Inspector General of the House",
@@ -22097,11 +22101,7 @@
       },
       "notTheCost": "Cash the chamber's disbursing office paid out for the office's account over the period. It is not the Treasury's net outlays, not the graph's estimate for this node, and not its cost."
     },
-    "parentId": "leg-house-admin",
-    "placementUrlsRead": [
-      "https://www.house.gov/the-house-explained/officers-and-organizations",
-      "https://www.house.gov/"
-    ]
+    "parentId": "leg-house-admin"
   },
   {
     "id": "leg-joint-econ",
@@ -22310,6 +22310,9 @@
     "placementVerified": false,
     "placementParentId": "leg-support",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.aoc.gov/explore-capitol-campus/buildings-grounds"
+    ],
     "evidenceUrls": [
       "https://www.federalregister.gov/agencies/government-accountability-office",
       "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-075"
@@ -22567,10 +22570,7 @@
       },
       "note": "Obligations by object class for fiscal year 2025, a completed year, as USAspending reports DATA Act File B. Obligations are commitments, not cash, and gross of offsetting collections: this is not the Treasury's net outlays the graph shows as a cost."
     },
-    "parentId": "leg-support",
-    "placementUrlsRead": [
-      "https://www.aoc.gov/explore-capitol-campus/buildings-grounds"
-    ]
+    "parentId": "leg-support"
   },
   {
     "id": "leg-support-gao-comptroller-general-of-the-united-states",
@@ -23178,6 +23178,9 @@
     "placementVerified": false,
     "placementParentId": "leg-support",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.aoc.gov/explore-capitol-campus/buildings-grounds"
+    ],
     "evidenceUrls": [
       "https://www.federalregister.gov/agencies/congressional-budget-office",
       "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-079"
@@ -23238,10 +23241,7 @@
       "package": "BUDGET-2027-DB",
       "url": "https://www.govinfo.gov/content/pkg/BUDGET-2027-DB/zip/BUDGET-2027-DB.zip"
     },
-    "parentId": "leg-support",
-    "placementUrlsRead": [
-      "https://www.aoc.gov/explore-capitol-campus/buildings-grounds"
-    ]
+    "parentId": "leg-support"
   },
   {
     "id": "leg-support-loc",
@@ -24096,6 +24096,9 @@
     "placementVerified": false,
     "placementParentId": "leg-support-loc",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.loc.gov/about/"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "Law Library of Congress",
@@ -24159,10 +24162,7 @@
         }
       ]
     },
-    "parentId": "leg-support-loc",
-    "placementUrlsRead": [
-      "https://www.loc.gov/about/"
-    ]
+    "parentId": "leg-support-loc"
   },
   {
     "id": "leg-support-loc-nls",
@@ -24213,6 +24213,9 @@
     "placementVerified": false,
     "placementParentId": "leg-support-loc",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.loc.gov/about/"
+    ],
     "combinedStatementOutlays": {
       "nodeId": "leg-support-loc-nls",
       "nodeName": "National Library Service for the Blind and Print Disabled (NLS)",
@@ -24294,10 +24297,7 @@
       "notTheCost": "Net outlays for fiscal year 2025, a completed year, as the Combined Statement prints them for the account(s) listed. The Treasury's own basis, but not the current fiscal year the graph's figures cover, and not this node's cost.",
       "unitsEvidenceKind": "chapter_total_equals_the_monthly_treasury_statements_line_to_the_cent"
     },
-    "parentId": "leg-support-loc",
-    "placementUrlsRead": [
-      "https://www.loc.gov/about/"
-    ]
+    "parentId": "leg-support-loc"
   },
   {
     "id": "leg-support-gpo",
@@ -24362,6 +24362,9 @@
     "placementVerified": false,
     "placementParentId": "leg-support",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.aoc.gov/explore-capitol-campus/buildings-grounds"
+    ],
     "evidenceUrls": [
       "https://www.federalregister.gov/agencies/government-publishing-office",
       "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-076"
@@ -24443,10 +24446,7 @@
       "package": "BUDGET-2027-DB",
       "url": "https://www.govinfo.gov/content/pkg/BUDGET-2027-DB/zip/BUDGET-2027-DB.zip"
     },
-    "parentId": "leg-support",
-    "placementUrlsRead": [
-      "https://www.aoc.gov/explore-capitol-campus/buildings-grounds"
-    ]
+    "parentId": "leg-support"
   },
   {
     "id": "leg-support-gpo-director-gpo-public-printer",
@@ -25704,6 +25704,9 @@
     "placementVerified": false,
     "placementParentId": "leg-support",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.aoc.gov/explore-capitol-campus/buildings-grounds"
+    ],
     "ombBudget": {
       "source": "omb_public_budget_database",
       "level": "bureau",
@@ -25727,10 +25730,7 @@
       "package": "BUDGET-2027-DB",
       "url": "https://www.govinfo.gov/content/pkg/BUDGET-2027-DB/zip/BUDGET-2027-DB.zip"
     },
-    "parentId": "leg-support",
-    "placementUrlsRead": [
-      "https://www.aoc.gov/explore-capitol-campus/buildings-grounds"
-    ]
+    "parentId": "leg-support"
   },
   {
     "id": "leg-support-uscp-chief-of-police",
@@ -26075,6 +26075,12 @@
     "confidenceScore": 0.4,
     "verificationStatus": "unverified",
     "lastVerified": "2026-09-08T19:19:15Z",
+    "placementVerified": false,
+    "placementParentId": "leg-support",
+    "placementVerifiedAt": "2026-12-19T06:53:33+00:00",
+    "placementUrlsRead": [
+      "https://www.aoc.gov/explore-capitol-campus/buildings-grounds"
+    ],
     "evidenceUrls": [
       "https://www.federalregister.gov/agencies/u-s-china-economic-and-security-review-commission"
     ],
@@ -26169,13 +26175,7 @@
       "notTheCost": "Net outlays for fiscal year 2025, a completed year, as the Combined Statement prints them for the account(s) listed. The Treasury's own basis, but not the current fiscal year the graph's figures cover, and not this node's cost.",
       "unitsEvidenceKind": "chapter_total_equals_the_monthly_treasury_statements_line_to_the_cent"
     },
-    "parentId": "leg-support",
-    "placementVerified": false,
-    "placementVerifiedAt": "2026-12-19T06:53:33+00:00",
-    "placementParentId": "leg-support",
-    "placementUrlsRead": [
-      "https://www.aoc.gov/explore-capitol-campus/buildings-grounds"
-    ]
+    "parentId": "leg-support"
   },
   {
     "id": "leg-support-usbg",
@@ -26392,6 +26392,9 @@
     "placementVerified": false,
     "placementParentId": "the-constitution-of-the-united-states",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.archives.gov/founding-docs/constitution"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "Executive Branch",
@@ -26454,10 +26457,7 @@
           "namesChecked": 20
         }
       ]
-    },
-    "placementUrlsRead": [
-      "https://www.archives.gov/founding-docs/constitution"
-    ]
+    }
   },
   {
     "id": "exec-president",
@@ -43929,6 +43929,9 @@
     "placementVerified": false,
     "placementParentId": "exec-dept-treasury",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://home.treasury.gov/about/bureaus"
+    ],
     "ombBudget": {
       "source": "omb_public_budget_database",
       "level": "bureau",
@@ -43952,10 +43955,7 @@
       "package": "BUDGET-2027-DB",
       "url": "https://www.govinfo.gov/content/pkg/BUDGET-2027-DB/zip/BUDGET-2027-DB.zip"
     },
-    "parentId": "exec-dept-treasury",
-    "placementUrlsRead": [
-      "https://home.treasury.gov/about/bureaus"
-    ]
+    "parentId": "exec-dept-treasury"
   },
   {
     "id": "exec-dept-treasury--treasury-receipts",
@@ -53904,6 +53904,121 @@
     "parentId": "exec-dept-doj"
   },
   {
+    "id": "exec-dept-doj-div-civil",
+    "name": "Civil Division",
+    "type": "Division",
+    "desc": "Largest DOJ division. Defends the U.S. in civil cases; handles tort claims, immigration appeals, fraud. ~1,100 staff.",
+    "employees": null,
+    "budget": null,
+    "color": "#c84a4a",
+    "children": [],
+    "sourceUrls": [
+      "https://www.justice.gov/civil"
+    ],
+    "evidenceUrls": [
+      "https://www.justice.gov/civil"
+    ],
+    "sourceTypes": [
+      "official_site"
+    ],
+    "lastVerified": "2026-12-19T06:58:04+00:00",
+    "evidenceVerifiedAt": "2026-12-19T06:58:04+00:00",
+    "verificationMethod": "name_labelled_on_own_official_page",
+    "verificationMatchedIn": "content",
+    "verificationSiteFrom": "exec-dept-doj-div-civil",
+    "sourceCount": 1,
+    "confidenceScore": 0.7,
+    "verificationStatus": "partial",
+    "proofSourceCount": 1,
+    "proofSourceTypes": [
+      "official_site"
+    ],
+    "existsProven": true,
+    "parentProven": true,
+    "proofStatus": "proven",
+    "proofReason": "official_source_recorded",
+    "placementVerified": true,
+    "placementUrl": "https://www.justice.gov/agencies/chart/grid",
+    "placementVerifiedAt": "2026-12-19T06:58:04+00:00",
+    "placementParentId": "exec-dept-doj",
+    "placementMatchedText": "Civil Division",
+    "placementMethod": "name_labelled_on_parent_official_page",
+    "placementMatchedIn": "content",
+    "resolved_total_amount": 1302504113.11,
+    "cost_status": "allocated",
+    "cost_basis": "subtree_weight",
+    "cost_validation": "estimated_from_parent",
+    "child_cost_basis": "subtree",
+    "costVerificationStatus": "unverified",
+    "costConfidenceScore": 0.2,
+    "costVerificationReason": "estimated_from_parent",
+    "costSourceCount": 0,
+    "costNoDocument": {
+      "kind": "no_held_document_names_it",
+      "name": "Civil Division",
+      "namedIn": [],
+      "documents": [
+        {
+          "id": "monthly_treasury_statement",
+          "document": "Monthly Treasury Statement, Table 5 (every line, headers included)",
+          "version": "statement of 2026-09-30",
+          "file": "mts_table5_2026-09-30.json",
+          "sha256": "5ebbdae774fb68536e829929ceff8ad7995a76708063d26ec1faff86735e4564",
+          "namesChecked": 557
+        },
+        {
+          "id": "treasury_combined_statement_c01",
+          "document": "Treasury Combined Statement of Receipts, Outlays, and Balances, chapter c01 (unit totals and account titles)",
+          "version": "FY2025",
+          "file": "c01.xlsx",
+          "sha256": "75070850c2fd1dc9ad415280772f4b2ec51717e86be46333a1c754b26a568295",
+          "namesChecked": 117
+        },
+        {
+          "id": "omb_public_budget_database",
+          "document": "OMB Public Budget Database (agency, bureau and account names, budget authority and outlays)",
+          "version": "package BUDGET-2027-DB, last actual year FY2025",
+          "file": "BUDGET-2027-DB.zip",
+          "sha256": "3fc01dd04bff12c425ce72cb54e259726b7769d8c04767dcd4e16743ca77ce4e",
+          "namesChecked": 4145
+        },
+        {
+          "id": "usaspending_agency_lists",
+          "document": "USAspending toptier agency list and the committed bureau (sub-component) lists",
+          "version": "53 files",
+          "file": "usaspending/",
+          "sha256": "e91995821e427d2ce2649376d263af1c91299c3acbe513474b4ad26602b9e50b",
+          "namesChecked": 395
+        },
+        {
+          "id": "treasury_statement_of_net_cost",
+          "document": "Treasury Statement of Net Cost (reporting entities)",
+          "version": "FY2025",
+          "file": "statement_net_cost_2025-09-30.json",
+          "sha256": "cc18a4ad530cdfac57f3b1a80b0bbd463daddfcd2a7b80c1f6b8a444bb303a12",
+          "namesChecked": 40
+        },
+        {
+          "id": "house_statement_of_disbursements",
+          "document": "House Statement of Disbursements, summary (organisations, the fiscal-year prefix set aside)",
+          "version": "April 1 - June 30, 2026",
+          "file": "2026q2_sod_summary_grid.csv",
+          "sha256": "4828ceb94cc1dc67bbdc4faa276ef0cc0e36cbc3f4dcf0a84f9e1f54b005b28b",
+          "namesChecked": 543
+        },
+        {
+          "id": "senate_secretary_report",
+          "document": "Report of the Secretary of the Senate, Part II (committee headings)",
+          "version": "NET EXPENDITURES FOR THE PERIOD OF 10/01/2025 THRU 03/31/2026 ($)",
+          "file": "GPO-CDOC-119sdoc6-2.pdf",
+          "sha256": "8c0198e57f3f4a3bba56939e3972c7c2d3ef55f4d01aa0addd2457ff98158e47",
+          "namesChecked": 20
+        }
+      ]
+    },
+    "parentId": "exec-dept-doj"
+  },
+  {
     "id": "exec-dept-doj-div-civil-deputy-assistant-attorney-general-3-5",
     "name": "Deputy Assistant Attorney General (×3-5)",
     "type": "Position",
@@ -54079,8 +54194,12 @@
     "verificationMatchedIn": "content",
     "verificationSiteFrom": "exec-dept-doj-div-civil-rights",
     "placementVerified": true,
-    "placementParentId": "exec-dept-doj",
+    "placementUrl": "https://www.justice.gov/agencies/chart/grid",
     "placementVerifiedAt": "2026-12-19T06:58:04+00:00",
+    "placementParentId": "exec-dept-doj",
+    "placementMatchedText": "Civil Rights Division",
+    "placementMethod": "name_labelled_on_parent_official_page",
+    "placementMatchedIn": "content",
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "Civil Rights Division",
@@ -54144,11 +54263,7 @@
         }
       ]
     },
-    "parentId": "exec-dept-doj",
-    "placementUrl": "https://www.justice.gov/agencies/chart/grid",
-    "placementMatchedText": "Civil Rights Division",
-    "placementMethod": "name_labelled_on_parent_official_page",
-    "placementMatchedIn": "content"
+    "parentId": "exec-dept-doj"
   },
   {
     "id": "exec-dept-doj-div-civil-rights-deputy-assistant-attorney-general-3-5",
@@ -54334,8 +54449,12 @@
     "verificationMatchedIn": "content",
     "verificationSiteFrom": "exec-dept-doj-div-criminal",
     "placementVerified": true,
-    "placementParentId": "exec-dept-doj",
+    "placementUrl": "https://www.justice.gov/agencies/chart/grid",
     "placementVerifiedAt": "2026-12-19T06:58:04+00:00",
+    "placementParentId": "exec-dept-doj",
+    "placementMatchedText": "Criminal Division",
+    "placementMethod": "name_labelled_on_parent_official_page",
+    "placementMatchedIn": "content",
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "Criminal Division",
@@ -54399,11 +54518,7 @@
         }
       ]
     },
-    "parentId": "exec-dept-doj",
-    "placementUrl": "https://www.justice.gov/agencies/chart/grid",
-    "placementMatchedText": "Criminal Division",
-    "placementMethod": "name_labelled_on_parent_official_page",
-    "placementMatchedIn": "content"
+    "parentId": "exec-dept-doj"
   },
   {
     "id": "exec-dept-doj-div-criminal-deputy-assistant-attorney-general-3-5",
@@ -54726,8 +54841,12 @@
     "verificationMatchedIn": "content",
     "verificationSiteFrom": "exec-dept-doj-div-nsd",
     "placementVerified": true,
-    "placementParentId": "exec-dept-doj",
+    "placementUrl": "https://www.justice.gov/agencies/chart/grid",
     "placementVerifiedAt": "2026-12-19T06:58:04+00:00",
+    "placementParentId": "exec-dept-doj",
+    "placementMatchedText": "National Security Division (NSD)",
+    "placementMethod": "name_labelled_on_parent_official_page",
+    "placementMatchedIn": "content",
     "costNoDocument": {
       "kind": "named_in_a_held_document_without_a_licensed_figure",
       "name": "National Security Division",
@@ -54800,11 +54919,7 @@
         }
       ]
     },
-    "parentId": "exec-dept-doj",
-    "placementUrl": "https://www.justice.gov/agencies/chart/grid",
-    "placementMatchedText": "National Security Division (NSD)",
-    "placementMethod": "name_labelled_on_parent_official_page",
-    "placementMatchedIn": "content"
+    "parentId": "exec-dept-doj"
   },
   {
     "id": "exec-dept-doj-div-nsd-assistant-attorney-general-national-security-division",
@@ -55271,6 +55386,121 @@
     "parentId": "exec-dept-doj-div-tax"
   },
   {
+    "id": "exec-dept-doj-solicitor",
+    "name": "Office of the Solicitor General",
+    "type": "Office",
+    "desc": "Represents the U.S. government before the Supreme Court. Decides which cases to appeal and what positions to take.",
+    "employees": null,
+    "budget": null,
+    "color": "#c84a4a",
+    "children": [],
+    "sourceUrls": [
+      "https://www.justice.gov/osg"
+    ],
+    "evidenceUrls": [
+      "https://www.justice.gov/osg"
+    ],
+    "sourceTypes": [
+      "official_site"
+    ],
+    "lastVerified": "2026-12-19T06:58:04+00:00",
+    "evidenceVerifiedAt": "2026-12-19T06:58:04+00:00",
+    "verificationMethod": "name_labelled_on_own_official_page",
+    "verificationMatchedIn": "content",
+    "verificationSiteFrom": "exec-dept-doj-solicitor",
+    "sourceCount": 1,
+    "confidenceScore": 0.7,
+    "verificationStatus": "partial",
+    "proofSourceCount": 1,
+    "proofSourceTypes": [
+      "official_site"
+    ],
+    "existsProven": true,
+    "parentProven": true,
+    "proofStatus": "proven",
+    "proofReason": "official_source_recorded",
+    "placementVerified": true,
+    "placementUrl": "https://www.justice.gov/agencies/chart/grid",
+    "placementVerifiedAt": "2026-12-19T06:58:04+00:00",
+    "placementParentId": "exec-dept-doj",
+    "placementMatchedText": "Office of the Solicitor General (OSG)",
+    "placementMethod": "name_labelled_on_parent_official_page",
+    "placementMatchedIn": "content",
+    "resolved_total_amount": 1302504113.11,
+    "cost_status": "allocated",
+    "cost_basis": "subtree_weight",
+    "cost_validation": "estimated_from_parent",
+    "child_cost_basis": "subtree",
+    "costVerificationStatus": "unverified",
+    "costConfidenceScore": 0.2,
+    "costVerificationReason": "estimated_from_parent",
+    "costSourceCount": 0,
+    "costNoDocument": {
+      "kind": "no_held_document_names_it",
+      "name": "Office of the Solicitor General",
+      "namedIn": [],
+      "documents": [
+        {
+          "id": "monthly_treasury_statement",
+          "document": "Monthly Treasury Statement, Table 5 (every line, headers included)",
+          "version": "statement of 2026-09-30",
+          "file": "mts_table5_2026-09-30.json",
+          "sha256": "5ebbdae774fb68536e829929ceff8ad7995a76708063d26ec1faff86735e4564",
+          "namesChecked": 557
+        },
+        {
+          "id": "treasury_combined_statement_c01",
+          "document": "Treasury Combined Statement of Receipts, Outlays, and Balances, chapter c01 (unit totals and account titles)",
+          "version": "FY2025",
+          "file": "c01.xlsx",
+          "sha256": "75070850c2fd1dc9ad415280772f4b2ec51717e86be46333a1c754b26a568295",
+          "namesChecked": 117
+        },
+        {
+          "id": "omb_public_budget_database",
+          "document": "OMB Public Budget Database (agency, bureau and account names, budget authority and outlays)",
+          "version": "package BUDGET-2027-DB, last actual year FY2025",
+          "file": "BUDGET-2027-DB.zip",
+          "sha256": "3fc01dd04bff12c425ce72cb54e259726b7769d8c04767dcd4e16743ca77ce4e",
+          "namesChecked": 4145
+        },
+        {
+          "id": "usaspending_agency_lists",
+          "document": "USAspending toptier agency list and the committed bureau (sub-component) lists",
+          "version": "53 files",
+          "file": "usaspending/",
+          "sha256": "e91995821e427d2ce2649376d263af1c91299c3acbe513474b4ad26602b9e50b",
+          "namesChecked": 395
+        },
+        {
+          "id": "treasury_statement_of_net_cost",
+          "document": "Treasury Statement of Net Cost (reporting entities)",
+          "version": "FY2025",
+          "file": "statement_net_cost_2025-09-30.json",
+          "sha256": "cc18a4ad530cdfac57f3b1a80b0bbd463daddfcd2a7b80c1f6b8a444bb303a12",
+          "namesChecked": 40
+        },
+        {
+          "id": "house_statement_of_disbursements",
+          "document": "House Statement of Disbursements, summary (organisations, the fiscal-year prefix set aside)",
+          "version": "April 1 - June 30, 2026",
+          "file": "2026q2_sod_summary_grid.csv",
+          "sha256": "4828ceb94cc1dc67bbdc4faa276ef0cc0e36cbc3f4dcf0a84f9e1f54b005b28b",
+          "namesChecked": 543
+        },
+        {
+          "id": "senate_secretary_report",
+          "document": "Report of the Secretary of the Senate, Part II (committee headings)",
+          "version": "NET EXPENDITURES FOR THE PERIOD OF 10/01/2025 THRU 03/31/2026 ($)",
+          "file": "GPO-CDOC-119sdoc6-2.pdf",
+          "sha256": "8c0198e57f3f4a3bba56939e3972c7c2d3ef55f4d01aa0addd2457ff98158e47",
+          "namesChecked": 20
+        }
+      ]
+    },
+    "parentId": "exec-dept-doj"
+  },
+  {
     "id": "exec-dept-doj-solicitor-principal-deputy-solicitor-general",
     "name": "Principal Deputy Solicitor General",
     "type": "Position",
@@ -55619,18 +55849,22 @@
     "treasury_counted_in_header_sum_note": "The statement prints this unit's line beneath the \"Office of Justice Programs\" header, and the lines beneath that header are summed into the published figure of Office of Justice Programs, so the same money is already inside it; it is shown here, measured, and kept out of the arithmetic of Department of Justice (DOJ) so it is never counted twice.",
     "treasury_section": "Department of Justice",
     "treasury_classification_id": "59497443",
-    "lastVerified": "2026-09-20T23:47:06+00:00",
+    "lastVerified": "2026-12-19T07:30:51+00:00",
     "evidenceUrls": [
       "https://cops.usdoj.gov/",
       "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-290"
     ],
-    "evidenceVerifiedAt": "2026-09-20T23:47:06+00:00",
+    "evidenceVerifiedAt": "2026-12-19T07:30:51+00:00",
     "verificationMethod": "name_labelled_on_own_official_page",
     "verificationMatchedIn": "content",
     "verificationSiteFrom": "exec-dept-doj-office-community-oriented-policing-services",
     "placementVerified": false,
     "placementParentId": "exec-dept-doj",
-    "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementVerifiedAt": "2026-12-19T07:30:51+00:00",
+    "placementUrlsRead": [
+      "https://www.justice.gov/about",
+      "https://www.justice.gov/agencies/chart/grid"
+    ],
     "govmanEntry": {
       "source": "us_government_manual",
       "listedName": "Office of Community Oriented Policing Services",
@@ -55654,10 +55888,7 @@
       "url": "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-290",
       "documentSha256": "c1e5b58cce0a018b4995f900584605d07e473079a37d5a665a3a8ebb5d643138"
     },
-    "parentId": "exec-dept-doj",
-    "placementUrlsRead": [
-      "https://www.justice.gov/about"
-    ]
+    "parentId": "exec-dept-doj"
   },
   {
     "id": "exec-dept-doj-office-violence-against-women",
@@ -55704,13 +55935,21 @@
     "confidenceScore": 0.8,
     "verificationStatus": "verified",
     "lastVerified": "2026-12-19T06:58:04+00:00",
-    "placementVerified": true,
-    "placementParentId": "exec-dept-doj",
-    "placementVerifiedAt": "2026-12-19T06:58:04+00:00",
     "evidenceUrls": [
       "https://www.justice.gov/agencies/chart/grid",
       "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-334"
     ],
+    "evidenceVerifiedAt": "2026-12-19T06:58:04+00:00",
+    "verificationMethod": "name_labelled_on_parent_official_page",
+    "verificationMatchedIn": "content",
+    "verificationSiteFrom": "exec-dept-doj",
+    "placementVerified": true,
+    "placementUrl": "https://www.justice.gov/agencies/chart/grid",
+    "placementVerifiedAt": "2026-12-19T06:58:04+00:00",
+    "placementParentId": "exec-dept-doj",
+    "placementMatchedText": "Office on Violence Against Women (OVW)",
+    "placementMethod": "name_labelled_on_parent_official_page",
+    "placementMatchedIn": "content",
     "govmanEntry": {
       "source": "us_government_manual",
       "listedName": "Office on Violence Against Women",
@@ -55720,8 +55959,6 @@
       "granule": "GOVMAN-2025-12-31-334",
       "url": "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-334"
     },
-    "verificationMethod": "name_labelled_on_parent_official_page",
-    "evidenceVerifiedAt": "2026-12-19T06:58:04+00:00",
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "Office on Violence Against Women",
@@ -55785,13 +56022,7 @@
         }
       ]
     },
-    "parentId": "exec-dept-doj",
-    "verificationSiteFrom": "exec-dept-doj",
-    "placementUrl": "https://www.justice.gov/agencies/chart/grid",
-    "placementMatchedText": "Office on Violence Against Women (OVW)",
-    "placementMethod": "name_labelled_on_parent_official_page",
-    "placementMatchedIn": "content",
-    "verificationMatchedIn": "content"
+    "parentId": "exec-dept-doj"
   },
   {
     "id": "exec-dept-doj-foreign-claims-settlement-commission",
@@ -55839,7 +56070,11 @@
     "lastVerified": "2025-12-31",
     "placementVerified": false,
     "placementParentId": "exec-dept-doj",
-    "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementVerifiedAt": "2026-12-19T07:30:51+00:00",
+    "placementUrlsRead": [
+      "https://www.justice.gov/about",
+      "https://www.justice.gov/agencies/chart/grid"
+    ],
     "evidenceUrls": [
       "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-291"
     ],
@@ -55931,10 +56166,7 @@
         }
       ]
     },
-    "parentId": "exec-dept-doj",
-    "placementUrlsRead": [
-      "https://www.justice.gov/about"
-    ]
+    "parentId": "exec-dept-doj"
   },
   {
     "id": "exec-dept-doj-international-criminal-police-organization-washington",
@@ -55982,7 +56214,11 @@
     "lastVerified": "2025-12-31",
     "placementVerified": false,
     "placementParentId": "exec-dept-doj",
-    "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementVerifiedAt": "2026-12-19T07:30:51+00:00",
+    "placementUrlsRead": [
+      "https://www.justice.gov/about",
+      "https://www.justice.gov/agencies/chart/grid"
+    ],
     "evidenceUrls": [
       "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-283"
     ],
@@ -56060,10 +56296,7 @@
         }
       ]
     },
-    "parentId": "exec-dept-doj",
-    "placementUrlsRead": [
-      "https://www.justice.gov/about"
-    ]
+    "parentId": "exec-dept-doj"
   },
   {
     "id": "exec-dept-doj-office-justice-programs",
@@ -79172,6 +79405,11 @@
     "placementVerified": false,
     "placementParentId": "exec-dept-hud",
     "placementVerifiedAt": "2026-10-28T19:29:58+00:00",
+    "placementUrlsRead": [
+      "https://www.hud.gov/aboutus",
+      "https://www.hud.gov/aboutus/field-leadership",
+      "https://www.hud.gov/aboutus/leadership"
+    ],
     "treasury_sum": {
       "statementDate": "2026-09-30",
       "classificationId": "59497287",
@@ -79248,12 +79486,7 @@
       "toNoNode": 48675974379.86,
       "estimatedChildren": []
     },
-    "parentId": "exec-dept-hud",
-    "placementUrlsRead": [
-      "https://www.hud.gov/aboutus",
-      "https://www.hud.gov/aboutus/field-leadership",
-      "https://www.hud.gov/aboutus/leadership"
-    ]
+    "parentId": "exec-dept-hud"
   },
   {
     "id": "exec-dept-hud-pih-assistant-secretary-for-public-indian-housing",
@@ -79535,6 +79768,11 @@
     "placementVerified": false,
     "placementParentId": "exec-dept-hud",
     "placementVerifiedAt": "2026-10-28T19:29:58+00:00",
+    "placementUrlsRead": [
+      "https://www.hud.gov/aboutus",
+      "https://www.hud.gov/aboutus/field-leadership",
+      "https://www.hud.gov/aboutus/leadership"
+    ],
     "treasury_sum": {
       "statementDate": "2026-09-30",
       "classificationId": "59497303",
@@ -79602,12 +79840,7 @@
       "toNoNode": 15770161330.04,
       "estimatedChildren": []
     },
-    "parentId": "exec-dept-hud",
-    "placementUrlsRead": [
-      "https://www.hud.gov/aboutus",
-      "https://www.hud.gov/aboutus/field-leadership",
-      "https://www.hud.gov/aboutus/leadership"
-    ]
+    "parentId": "exec-dept-hud"
   },
   {
     "id": "exec-dept-hud-cpd-assistant-secretary-for-community-planning-development",
@@ -86879,6 +87112,9 @@
     "placementVerified": false,
     "placementParentId": "exec-dept-doe",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.energy.gov/leadership-organization"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "Office of Science (SC)",
@@ -86942,10 +87178,7 @@
         }
       ]
     },
-    "parentId": "exec-dept-doe",
-    "placementUrlsRead": [
-      "https://www.energy.gov/leadership-organization"
-    ]
+    "parentId": "exec-dept-doe"
   },
   {
     "id": "exec-dept-doe-sc-director-office-of-science",
@@ -90316,6 +90549,9 @@
     "placementVerified": false,
     "placementParentId": "exec-dept-doe",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.energy.gov/leadership-organization"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "Office of Environmental Management (EM)",
@@ -90379,10 +90615,7 @@
         }
       ]
     },
-    "parentId": "exec-dept-doe",
-    "placementUrlsRead": [
-      "https://www.energy.gov/leadership-organization"
-    ]
+    "parentId": "exec-dept-doe"
   },
   {
     "id": "exec-dept-doe--treasury-receipts",
@@ -94876,6 +95109,9 @@
     "placementVerified": false,
     "placementParentId": "exec-dept-va-vha",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.va.gov/health"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "Veterans Integrated Service Networks",
@@ -94939,10 +95175,7 @@
         }
       ]
     },
-    "parentId": "exec-dept-va-vha",
-    "placementUrlsRead": [
-      "https://www.va.gov/health"
-    ]
+    "parentId": "exec-dept-va-vha"
   },
   {
     "id": "exec-dept-va-vha-visn-1",
@@ -101000,6 +101233,19 @@
     "allocation_basis": "treasury_rollup",
     "treasury_section": "Department of Homeland Security",
     "treasury_classification_id": "59497245",
+    "evidenceUrls": [
+      "https://www.cisa.gov/"
+    ],
+    "evidenceVerifiedAt": "2026-12-19T06:53:33+00:00",
+    "verificationMethod": "name_labelled_on_own_official_page",
+    "verificationMatchedIn": "navigation",
+    "verificationSiteFrom": "exec-dept-dhs-cisa",
+    "placementVerified": false,
+    "placementParentId": "exec-dept-dhs",
+    "placementVerifiedAt": "2026-12-19T06:53:33+00:00",
+    "placementUrlsRead": [
+      "https://www.dhs.gov/about-dhs"
+    ],
     "employeesOfficial": 2204,
     "employeesOfficialSource": {
       "source": "opm_fwd_employment",
@@ -101086,20 +101332,7 @@
         "url": "https://files.usaspending.gov/docs/Data_Dictionary_Crosswalk.xlsx"
       }
     },
-    "parentId": "exec-dept-dhs",
-    "verificationMethod": "name_labelled_on_own_official_page",
-    "verificationSiteFrom": "exec-dept-dhs-cisa",
-    "placementVerified": false,
-    "placementVerifiedAt": "2026-12-19T06:53:33+00:00",
-    "placementParentId": "exec-dept-dhs",
-    "placementUrlsRead": [
-      "https://www.dhs.gov/about-dhs"
-    ],
-    "verificationMatchedIn": "navigation",
-    "evidenceUrls": [
-      "https://www.cisa.gov/"
-    ],
-    "evidenceVerifiedAt": "2026-12-19T06:53:33+00:00"
+    "parentId": "exec-dept-dhs"
   },
   {
     "id": "exec-dept-dhs-cisa-director-cisa",
@@ -101818,6 +102051,143 @@
     "parentId": "exec-dept-dhs"
   },
   {
+    "id": "exec-dept-dhs-fletc",
+    "name": "Federal Law Enforcement Training Centers (FLETC)",
+    "type": "Component Agency",
+    "desc": "Trains law enforcement professionals for 100+ federal agencies. ~1,500 staff. ~60,000 students/year.",
+    "employees": 1500,
+    "budget": null,
+    "color": "#c84a4a",
+    "children": [],
+    "sourceUrls": [
+      "https://www.fletc.gov/"
+    ],
+    "evidenceUrls": [
+      "https://www.fletc.gov/"
+    ],
+    "sourceTypes": [
+      "official_site"
+    ],
+    "lastVerified": "2026-12-19T06:53:33+00:00",
+    "evidenceVerifiedAt": "2026-12-19T06:53:33+00:00",
+    "verificationMethod": "name_labelled_on_own_official_page",
+    "verificationMatchedIn": "content",
+    "verificationSiteFrom": "exec-dept-dhs-fletc",
+    "sourceCount": 1,
+    "confidenceScore": 0.7,
+    "verificationStatus": "partial",
+    "proofSourceCount": 1,
+    "proofSourceTypes": [
+      "official_site"
+    ],
+    "existsProven": true,
+    "parentProven": true,
+    "proofStatus": "proven",
+    "proofReason": "official_source_recorded",
+    "placementVerified": false,
+    "placementParentId": "exec-dept-dhs",
+    "placementVerifiedAt": "2026-12-19T06:53:33+00:00",
+    "placementUrlsRead": [
+      "https://www.dhs.gov/about-dhs"
+    ],
+    "employeesOfficial": 1424,
+    "employeesOfficialSource": {
+      "source": "opm_fwd_employment",
+      "listedName": "FEDERAL LAW ENFORCEMENT TRAINING CENTERS",
+      "level": "subagency",
+      "agencyCode": "HS",
+      "subagencyCode": "HSBE",
+      "period": "2026-08",
+      "coverage": "Status data files include all active employees (in either a pay or non-pay status) for each agency’s workforce as of the last day of each month.",
+      "coverageSource": "OPM, Federal Workforce Data, Data Sources page, Status dataset",
+      "url": "https://data.opm.gov/data/blob/download/chunked/employment_202608_1.txt?customFileName=employment_202608_1.txt&fileType=application/json",
+      "checkedAt": "2026-11-03T17:19:46Z",
+      "agencyMatched": "exec-dept-dhs"
+    },
+    "payrollOfficial": {
+      "source": "opm_fedscope_employment_avgsal",
+      "period": "2025-03",
+      "totalAnnualPay": 154358295,
+      "employees": 1365,
+      "average": 113083,
+      "rows": [
+        [
+          "HSBE",
+          1365,
+          113083
+        ]
+      ],
+      "definition": "The average employee annualized adjusted basic pay.",
+      "definitionSource": "OPM, (Preliminary) March 2025 Employment Dataset data dictionary, column AVGSAL (Average Employee Salary)",
+      "coverage": "EHRI includes data related to Federal civilian employees in the Executive Branch excluding some agencies such as the U.S. Postal Service and intelligence agencies. The Employment dataset only includes Federal employees in an active pay status.",
+      "note": "OPM prints no total: the figure is the sum over the listed sub-agency rows of each row's printed count times its printed average, which OPM rounds to the dollar, so it is exact only to within half a dollar per employee. Basic pay excludes benefits and is not the unit's cost.",
+      "url": "https://www.opm.gov/data/datasets/Files/753/bc88ce69-1bbe-406f-9441-3c5153014616.zip",
+      "sha256": "d0d7ce6a6df4e43177c2d584624398af0f13818f2e193de9460e5db015329f74"
+    },
+    "ombBudget": {
+      "source": "omb_public_budget_database",
+      "level": "bureau",
+      "listedAgency": "Department of Homeland Security",
+      "listedBureau": "Federal Law Enforcement Training Centers",
+      "cgacAgencyCode": "070",
+      "cgacAgencyCodeCount": 1,
+      "rowSelection": "every account row OMB files under this unit for the year, on-budget and off-budget together, including the negative offsetting-receipt rows",
+      "documentSha256": "3fc01dd04bff12c425ce72cb54e259726b7769d8c04767dcd4e16743ca77ce4e",
+      "fiscalYear": 2025,
+      "outlays": 373000000.0,
+      "budgetAuthority": 1140000000.0,
+      "unitsQuote": "Data for budget authority, outlays, offsetting receipts, and governmental receipts are shown in thousands of dollars.",
+      "precisionNote": "the file data from FY 1995 through FY 2031 represent the Budget amounts multiplied by one thousand to convert the amounts to thousands ; detail below millions is not available.",
+      "treasuryQuote": "The totals are generally consistent with data published in the Monthly Treasury Statement",
+      "treasuryDifferencesQuote": "Differences between the Treasury publications and the Budget arise from a small number of reporting and classification corrections made subsequent to the Treasury publications and some conceptual differences between OMB and Treasury reporting.",
+      "netQuote": "Budget authority and outlay amounts are reported net of any offsetting collections, such as fees, fines, and penalties.",
+      "signQuote": "Outlays are usually positive values. Offsetting receipts are usually negative values .",
+      "outlayAccountRows": 4,
+      "budgetAuthorityAccountRows": 4,
+      "package": "BUDGET-2027-DB",
+      "url": "https://www.govinfo.gov/content/pkg/BUDGET-2027-DB/zip/BUDGET-2027-DB.zip"
+    },
+    "usaspendingOutlays": {
+      "source": "usaspending_file_ab",
+      "basis": "gross_outlays",
+      "level": "bureau",
+      "key": "070/federal-law-enforcement-training-centers",
+      "apiName": "Federal Law Enforcement Training Centers",
+      "toptierCode": "070",
+      "toptierName": "Department of Homeland Security",
+      "bureauId": "federal-law-enforcement-training-centers",
+      "amount": 528904592.07,
+      "amountRaw": "528904592.07",
+      "obligations": 639536096.15,
+      "accounts": 2,
+      "fiscalYear": 2026,
+      "periodCoverage": "fiscal_year_to_date",
+      "periodAsOf": "2026-09-17",
+      "url": "https://api.usaspending.gov/api/v2/agency/070/sub_components/?fiscal_year=2026&limit=100",
+      "fixture": "tests/fixtures/usaspending/sub_components/070.json",
+      "documentSha256": "37119d8f40530fe4371afbb090a240b7967c53d76b8a139f6e570eda074fdf36",
+      "retrievedAt": "2026-09-17T16:18:06Z",
+      "financialEvidenceStatus": "verified",
+      "nameAlias": null,
+      "unitsEvidenceKind": "publishers_data_dictionary",
+      "unitsEvidenceSource": {
+        "file": "tests/fixtures/usaspending/data_dictionary_crosswalk.xlsx",
+        "sha256": "d9d9b42747d1e8ac74de1a955847aafda5a3da0ca9ee00f07da9ddf582d40c23",
+        "url": "https://files.usaspending.gov/docs/Data_Dictionary_Crosswalk.xlsx"
+      }
+    },
+    "resolved_total_amount": 3636413337.88,
+    "cost_status": "allocated",
+    "cost_basis": "employee_weight",
+    "cost_validation": "estimated_from_parent",
+    "child_cost_basis": "subtree",
+    "costVerificationStatus": "unverified",
+    "costConfidenceScore": 0.2,
+    "costVerificationReason": "estimated_from_parent",
+    "costSourceCount": 0,
+    "parentId": "exec-dept-dhs"
+  },
+  {
     "id": "exec-dept-dhs--treasury-receipts",
     "name": "Offsetting receipts and intrabudgetary transactions",
     "type": "Treasury accounting line",
@@ -101929,6 +102299,9 @@
     "placementVerified": false,
     "placementParentId": "exec-independent",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.archives.gov/presidential-libraries"
+    ],
     "evidenceUrls": [
       "https://www.federalregister.gov/agencies/central-intelligence-agency",
       "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-130"
@@ -101989,10 +102362,7 @@
       "package": "BUDGET-2027-DB",
       "url": "https://www.govinfo.gov/content/pkg/BUDGET-2027-DB/zip/BUDGET-2027-DB.zip"
     },
-    "parentId": "exec-independent",
-    "placementUrlsRead": [
-      "https://www.archives.gov/presidential-libraries"
-    ]
+    "parentId": "exec-independent"
   },
   {
     "id": "exec-ind-cia-director-of-the-cia-dcia",
@@ -102717,6 +103087,9 @@
     "placementVerified": false,
     "placementParentId": "exec-independent",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.archives.gov/presidential-libraries"
+    ],
     "evidenceUrls": [
       "https://www.federalregister.gov/agencies/environmental-protection-agency",
       "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-135"
@@ -103243,10 +103616,7 @@
         }
       ]
     },
-    "parentId": "exec-independent",
-    "placementUrlsRead": [
-      "https://www.archives.gov/presidential-libraries"
-    ]
+    "parentId": "exec-independent"
   },
   {
     "id": "exec-ind-epa-administrator-epa",
@@ -104658,6 +105028,10 @@
     "placementVerified": false,
     "placementParentId": "exec-ind-epa",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.epa.gov/aboutepa",
+      "https://www.epa.gov/aboutepa/epa-organization-chart"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "EPA Region 1 (New England)",
@@ -104721,11 +105095,7 @@
         }
       ]
     },
-    "parentId": "exec-ind-epa",
-    "placementUrlsRead": [
-      "https://www.epa.gov/aboutepa",
-      "https://www.epa.gov/aboutepa/epa-organization-chart"
-    ]
+    "parentId": "exec-ind-epa"
   },
   {
     "id": "exec-ind-epa-region-ii-new-york",
@@ -104777,6 +105147,10 @@
     "placementVerified": false,
     "placementParentId": "exec-ind-epa",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.epa.gov/aboutepa",
+      "https://www.epa.gov/aboutepa/epa-organization-chart"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "EPA Region 2",
@@ -104840,11 +105214,7 @@
         }
       ]
     },
-    "parentId": "exec-ind-epa",
-    "placementUrlsRead": [
-      "https://www.epa.gov/aboutepa",
-      "https://www.epa.gov/aboutepa/epa-organization-chart"
-    ]
+    "parentId": "exec-ind-epa"
   },
   {
     "id": "exec-ind-epa-region-iii-mid-atlantic",
@@ -104896,6 +105266,10 @@
     "placementVerified": false,
     "placementParentId": "exec-ind-epa",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.epa.gov/aboutepa",
+      "https://www.epa.gov/aboutepa/epa-organization-chart"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "EPA Region 3 (Mid-Atlantic)",
@@ -104959,11 +105333,7 @@
         }
       ]
     },
-    "parentId": "exec-ind-epa",
-    "placementUrlsRead": [
-      "https://www.epa.gov/aboutepa",
-      "https://www.epa.gov/aboutepa/epa-organization-chart"
-    ]
+    "parentId": "exec-ind-epa"
   },
   {
     "id": "exec-ind-epa-region-iv-southeast",
@@ -105015,6 +105385,10 @@
     "placementVerified": false,
     "placementParentId": "exec-ind-epa",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.epa.gov/aboutepa",
+      "https://www.epa.gov/aboutepa/epa-organization-chart"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "EPA Region 4 (Southeast)",
@@ -105078,11 +105452,7 @@
         }
       ]
     },
-    "parentId": "exec-ind-epa",
-    "placementUrlsRead": [
-      "https://www.epa.gov/aboutepa",
-      "https://www.epa.gov/aboutepa/epa-organization-chart"
-    ]
+    "parentId": "exec-ind-epa"
   },
   {
     "id": "exec-ind-epa-region-v-midwest",
@@ -105134,6 +105504,10 @@
     "placementVerified": false,
     "placementParentId": "exec-ind-epa",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.epa.gov/aboutepa",
+      "https://www.epa.gov/aboutepa/epa-organization-chart"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "EPA Region 5",
@@ -105197,11 +105571,7 @@
         }
       ]
     },
-    "parentId": "exec-ind-epa",
-    "placementUrlsRead": [
-      "https://www.epa.gov/aboutepa",
-      "https://www.epa.gov/aboutepa/epa-organization-chart"
-    ]
+    "parentId": "exec-ind-epa"
   },
   {
     "id": "exec-ind-epa-region-vi-south-central",
@@ -105253,6 +105623,10 @@
     "placementVerified": false,
     "placementParentId": "exec-ind-epa",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.epa.gov/aboutepa",
+      "https://www.epa.gov/aboutepa/epa-organization-chart"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "EPA Region 6 (South Central)",
@@ -105316,11 +105690,7 @@
         }
       ]
     },
-    "parentId": "exec-ind-epa",
-    "placementUrlsRead": [
-      "https://www.epa.gov/aboutepa",
-      "https://www.epa.gov/aboutepa/epa-organization-chart"
-    ]
+    "parentId": "exec-ind-epa"
   },
   {
     "id": "exec-ind-epa-region-vii-plains",
@@ -105372,6 +105742,10 @@
     "placementVerified": false,
     "placementParentId": "exec-ind-epa",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.epa.gov/aboutepa",
+      "https://www.epa.gov/aboutepa/epa-organization-chart"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "EPA Region 7 (Midwest)",
@@ -105435,11 +105809,7 @@
         }
       ]
     },
-    "parentId": "exec-ind-epa",
-    "placementUrlsRead": [
-      "https://www.epa.gov/aboutepa",
-      "https://www.epa.gov/aboutepa/epa-organization-chart"
-    ]
+    "parentId": "exec-ind-epa"
   },
   {
     "id": "exec-ind-epa-region-viii-mountain",
@@ -105491,6 +105861,10 @@
     "placementVerified": false,
     "placementParentId": "exec-ind-epa",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.epa.gov/aboutepa",
+      "https://www.epa.gov/aboutepa/epa-organization-chart"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "EPA Region 8 (Mountains and Plains)",
@@ -105554,11 +105928,7 @@
         }
       ]
     },
-    "parentId": "exec-ind-epa",
-    "placementUrlsRead": [
-      "https://www.epa.gov/aboutepa",
-      "https://www.epa.gov/aboutepa/epa-organization-chart"
-    ]
+    "parentId": "exec-ind-epa"
   },
   {
     "id": "exec-ind-epa-region-ix-pacific",
@@ -105610,6 +105980,10 @@
     "placementVerified": false,
     "placementParentId": "exec-ind-epa",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.epa.gov/aboutepa",
+      "https://www.epa.gov/aboutepa/epa-organization-chart"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "EPA Region 9 (Pacific Southwest)",
@@ -105673,11 +106047,7 @@
         }
       ]
     },
-    "parentId": "exec-ind-epa",
-    "placementUrlsRead": [
-      "https://www.epa.gov/aboutepa",
-      "https://www.epa.gov/aboutepa/epa-organization-chart"
-    ]
+    "parentId": "exec-ind-epa"
   },
   {
     "id": "exec-ind-epa-region-x-northwest",
@@ -105729,6 +106099,10 @@
     "placementVerified": false,
     "placementParentId": "exec-ind-epa",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.epa.gov/aboutepa",
+      "https://www.epa.gov/aboutepa/epa-organization-chart"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "EPA Region 10 (Pacific Northwest)",
@@ -105792,11 +106166,7 @@
         }
       ]
     },
-    "parentId": "exec-ind-epa",
-    "placementUrlsRead": [
-      "https://www.epa.gov/aboutepa",
-      "https://www.epa.gov/aboutepa/epa-organization-chart"
-    ]
+    "parentId": "exec-ind-epa"
   },
   {
     "id": "exec-ind-epa--treasury-receipts",
@@ -105940,6 +106310,9 @@
     "placementVerified": false,
     "placementParentId": "exec-independent",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.archives.gov/presidential-libraries"
+    ],
     "directoryListing": {
       "source": "federal_register_agency_directory",
       "listedName": "National Aeronautics and Space Administration",
@@ -106486,10 +106859,7 @@
         }
       ]
     },
-    "parentId": "exec-independent",
-    "placementUrlsRead": [
-      "https://www.archives.gov/presidential-libraries"
-    ]
+    "parentId": "exec-independent"
   },
   {
     "id": "exec-ind-nasa-administrator-nasa",
@@ -107853,6 +108223,10 @@
     "placementVerified": false,
     "placementParentId": "exec-ind-nasa",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.nasa.gov/about/",
+      "https://www.nasa.gov/organization/"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "Exploration Systems Development Mission Directorate",
@@ -107916,11 +108290,7 @@
         }
       ]
     },
-    "parentId": "exec-ind-nasa",
-    "placementUrlsRead": [
-      "https://www.nasa.gov/about/",
-      "https://www.nasa.gov/organization/"
-    ]
+    "parentId": "exec-ind-nasa"
   },
   {
     "id": "exec-ind-nasa-exploration-systems-development-mission-directorate-associate-administrator-exploration-systems-development-mission-directorate",
@@ -108100,6 +108470,10 @@
     "placementVerified": false,
     "placementParentId": "exec-ind-nasa",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.nasa.gov/about/",
+      "https://www.nasa.gov/organization/"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "Space Operations Mission Directorate",
@@ -108163,11 +108537,7 @@
         }
       ]
     },
-    "parentId": "exec-ind-nasa",
-    "placementUrlsRead": [
-      "https://www.nasa.gov/about/",
-      "https://www.nasa.gov/organization/"
-    ]
+    "parentId": "exec-ind-nasa"
   },
   {
     "id": "exec-ind-nasa-space-operations-mission-directorate-associate-administrator-space-operations-mission-directorate",
@@ -108329,6 +108699,10 @@
     "placementVerified": false,
     "placementParentId": "exec-ind-nasa",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.nasa.gov/about/",
+      "https://www.nasa.gov/organization/"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "Aeronautics Research Mission Directorate",
@@ -108392,11 +108766,7 @@
         }
       ]
     },
-    "parentId": "exec-ind-nasa",
-    "placementUrlsRead": [
-      "https://www.nasa.gov/about/",
-      "https://www.nasa.gov/organization/"
-    ]
+    "parentId": "exec-ind-nasa"
   },
   {
     "id": "exec-ind-nasa-aeronautics-research-mission-directorate-associate-administrator-aeronautics-research-mission-directorate",
@@ -108576,6 +108946,10 @@
     "placementVerified": false,
     "placementParentId": "exec-ind-nasa",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.nasa.gov/about/",
+      "https://www.nasa.gov/organization/"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "Space Technology Mission Directorate",
@@ -108639,11 +109013,7 @@
         }
       ]
     },
-    "parentId": "exec-ind-nasa",
-    "placementUrlsRead": [
-      "https://www.nasa.gov/about/",
-      "https://www.nasa.gov/organization/"
-    ]
+    "parentId": "exec-ind-nasa"
   },
   {
     "id": "exec-ind-nasa-space-technology-mission-directorate-associate-administrator-space-technology-mission-directorate",
@@ -110353,6 +110723,9 @@
     "placementVerified": false,
     "placementParentId": "exec-independent",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.archives.gov/presidential-libraries"
+    ],
     "evidenceUrls": [
       "https://www.federalregister.gov/agencies/social-security-administration",
       "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-177"
@@ -110781,10 +111154,7 @@
         }
       ]
     },
-    "parentId": "exec-independent",
-    "placementUrlsRead": [
-      "https://www.archives.gov/presidential-libraries"
-    ]
+    "parentId": "exec-independent"
   },
   {
     "id": "exec-ind-ssa-commissioner-ssa",
@@ -111360,6 +111730,9 @@
     "placementVerified": false,
     "placementParentId": "exec-independent",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.archives.gov/presidential-libraries"
+    ],
     "evidenceUrls": [
       "https://www.federalregister.gov/agencies/postal-service",
       "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-183"
@@ -111496,10 +111869,7 @@
         }
       ]
     },
-    "parentId": "exec-independent",
-    "placementUrlsRead": [
-      "https://www.archives.gov/presidential-libraries"
-    ]
+    "parentId": "exec-independent"
   },
   {
     "id": "exec-ind-usps-deputy-postmaster-general",
@@ -111806,6 +112176,9 @@
     "placementVerified": false,
     "placementParentId": "exec-independent",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.archives.gov/presidential-libraries"
+    ],
     "directoryListing": {
       "source": "federal_register_agency_directory",
       "listedName": "Small Business Administration",
@@ -112220,10 +112593,7 @@
         }
       ]
     },
-    "parentId": "exec-independent",
-    "placementUrlsRead": [
-      "https://www.archives.gov/presidential-libraries"
-    ]
+    "parentId": "exec-independent"
   },
   {
     "id": "exec-ind-sba-administrator-sba",
@@ -112677,6 +113047,9 @@
     "placementVerified": false,
     "placementParentId": "exec-independent",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.archives.gov/presidential-libraries"
+    ],
     "directoryListing": {
       "source": "federal_register_agency_directory",
       "listedName": "National Science Foundation",
@@ -113092,10 +113465,7 @@
         }
       ]
     },
-    "parentId": "exec-independent",
-    "placementUrlsRead": [
-      "https://www.archives.gov/presidential-libraries"
-    ]
+    "parentId": "exec-independent"
   },
   {
     "id": "exec-ind-nsf-director-nsf",
@@ -116210,6 +116580,10 @@
     "placementVerified": false,
     "placementParentId": "exec-ind-nsf",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.nsf.gov/about",
+      "https://www.nsf.gov/about/leadership"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "Technology, Innovation & Partnerships (TIP)",
@@ -116273,11 +116647,7 @@
         }
       ]
     },
-    "parentId": "exec-ind-nsf",
-    "placementUrlsRead": [
-      "https://www.nsf.gov/about",
-      "https://www.nsf.gov/about/leadership"
-    ]
+    "parentId": "exec-ind-nsf"
   },
   {
     "id": "exec-ind-nsf-technology-innovation-partnerships-tip-convergence-accelerator",
@@ -116329,6 +116699,9 @@
     "placementVerified": false,
     "placementParentId": "exec-ind-nsf-technology-innovation-partnerships-tip",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.nsf.gov/tip/latest"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "Convergence Accelerator",
@@ -116392,10 +116765,7 @@
         }
       ]
     },
-    "parentId": "exec-ind-nsf-technology-innovation-partnerships-tip",
-    "placementUrlsRead": [
-      "https://www.nsf.gov/tip/latest"
-    ]
+    "parentId": "exec-ind-nsf-technology-innovation-partnerships-tip"
   },
   {
     "id": "exec-ind-nsf--treasury-receipts",
@@ -116529,6 +116899,9 @@
     "placementVerified": false,
     "placementParentId": "exec-independent",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.archives.gov/presidential-libraries"
+    ],
     "directoryListing": {
       "source": "federal_register_agency_directory",
       "listedName": "Personnel Management Office",
@@ -116960,10 +117333,7 @@
       "toNoNode": 184624085708.49,
       "estimatedChildren": []
     },
-    "parentId": "exec-independent",
-    "placementUrlsRead": [
-      "https://www.archives.gov/presidential-libraries"
-    ]
+    "parentId": "exec-independent"
   },
   {
     "id": "exec-ind-opm-director-opm",
@@ -117529,6 +117899,9 @@
     "placementVerified": false,
     "placementParentId": "exec-independent",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.archives.gov/presidential-libraries"
+    ],
     "evidenceUrls": [
       "https://www.federalregister.gov/agencies/smithsonian-institution",
       "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-186"
@@ -117658,10 +118031,7 @@
       "package": "BUDGET-2027-DB",
       "url": "https://www.govinfo.gov/content/pkg/BUDGET-2027-DB/zip/BUDGET-2027-DB.zip"
     },
-    "parentId": "exec-independent",
-    "placementUrlsRead": [
-      "https://www.archives.gov/presidential-libraries"
-    ]
+    "parentId": "exec-independent"
   },
   {
     "id": "exec-ind-smithsonian-general-counsel",
@@ -145123,6 +145493,9 @@
     "placementVerified": false,
     "placementParentId": "exec-independent",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.archives.gov/presidential-libraries"
+    ],
     "directoryListing": {
       "source": "federal_register_agency_directory",
       "listedName": "General Services Administration",
@@ -145708,10 +146081,7 @@
       "toNoNode": -727219710.15,
       "estimatedChildren": []
     },
-    "parentId": "exec-independent",
-    "placementUrlsRead": [
-      "https://www.archives.gov/presidential-libraries"
-    ]
+    "parentId": "exec-independent"
   },
   {
     "id": "exec-independent-general-services-administration--treasury-receipts",
@@ -145850,6 +146220,9 @@
     "placementVerified": false,
     "placementParentId": "exec-independent",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.archives.gov/presidential-libraries"
+    ],
     "evidenceUrls": [
       "https://www.federalregister.gov/agencies/agency-for-international-development",
       "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-180"
@@ -146217,10 +146590,7 @@
       "toNoNode": 7715784622.97,
       "estimatedChildren": []
     },
-    "parentId": "exec-independent",
-    "placementUrlsRead": [
-      "https://www.archives.gov/presidential-libraries"
-    ]
+    "parentId": "exec-independent"
   },
   {
     "id": "exec-independent-agency-for-international-development--treasury-receipts",
@@ -146340,6 +146710,9 @@
     "placementVerified": false,
     "placementParentId": "exec-independent",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.archives.gov/presidential-libraries"
+    ],
     "treasury_unapportioned": 11926575523.25,
     "treasury_sum": {
       "statementDate": "2026-09-30",
@@ -146441,10 +146814,7 @@
         "verdict": "fetch_failed"
       }
     },
-    "parentId": "exec-independent",
-    "placementUrlsRead": [
-      "https://www.archives.gov/presidential-libraries"
-    ]
+    "parentId": "exec-independent"
   },
   {
     "id": "exec-independent-corps-of-engineers--treasury-receipts",
@@ -153662,6 +154032,9 @@
     "placementVerified": false,
     "placementParentId": "the-constitution-of-the-united-states",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.archives.gov/founding-docs/constitution"
+    ],
     "ombBudget": {
       "source": "omb_public_budget_database",
       "level": "agency",
@@ -153759,10 +154132,7 @@
           "name": "Judicial Support Organizations"
         }
       ]
-    },
-    "placementUrlsRead": [
-      "https://www.archives.gov/founding-docs/constitution"
-    ]
+    }
   },
   {
     "id": "jud-scotus",
@@ -153830,6 +154200,10 @@
     "placementVerified": false,
     "placementParentId": "judicial-branch",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.uscourts.gov/about-federal-courts",
+      "https://www.usa.gov/branches-of-government"
+    ],
     "govmanEntry": {
       "source": "us_government_manual",
       "listedName": "The Supreme Court of the United States",
@@ -153853,11 +154227,7 @@
       "url": "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-080",
       "documentSha256": "c1e5b58cce0a018b4995f900584605d07e473079a37d5a665a3a8ebb5d643138"
     },
-    "parentId": "judicial-branch",
-    "placementUrlsRead": [
-      "https://www.uscourts.gov/about-federal-courts",
-      "https://www.usa.gov/branches-of-government"
-    ]
+    "parentId": "judicial-branch"
   },
   {
     "id": "jud-scotus-chief-justice-of-the-united-states",
@@ -154327,6 +154697,10 @@
     "placementVerified": false,
     "placementParentId": "jud-appeals",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure",
+      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure/court-website-links"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "U.S. Court of Appeals for the Second Circuit",
@@ -154390,11 +154764,7 @@
         }
       ]
     },
-    "parentId": "jud-appeals",
-    "placementUrlsRead": [
-      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure",
-      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure/court-website-links"
-    ]
+    "parentId": "jud-appeals"
   },
   {
     "id": "jud-circuit-3rd-circuit",
@@ -154623,6 +154993,10 @@
     "placementVerified": false,
     "placementParentId": "jud-appeals",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure",
+      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure/court-website-links"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "U.S. Court of Appeals for the Fourth Circuit",
@@ -154686,11 +155060,7 @@
         }
       ]
     },
-    "parentId": "jud-appeals",
-    "placementUrlsRead": [
-      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure",
-      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure/court-website-links"
-    ]
+    "parentId": "jud-appeals"
   },
   {
     "id": "jud-circuit-5th-circuit",
@@ -154742,6 +155112,10 @@
     "placementVerified": false,
     "placementParentId": "jud-appeals",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure",
+      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure/court-website-links"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "U.S. Court of Appeals for the Fifth Circuit",
@@ -154805,11 +155179,7 @@
         }
       ]
     },
-    "parentId": "jud-appeals",
-    "placementUrlsRead": [
-      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure",
-      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure/court-website-links"
-    ]
+    "parentId": "jud-appeals"
   },
   {
     "id": "jud-circuit-6th-circuit",
@@ -154980,6 +155350,10 @@
     "placementVerified": false,
     "placementParentId": "jud-appeals",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure",
+      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure/court-website-links"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "U.S. Court of Appeals for the Seventh Circuit",
@@ -155043,11 +155417,7 @@
         }
       ]
     },
-    "parentId": "jud-appeals",
-    "placementUrlsRead": [
-      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure",
-      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure/court-website-links"
-    ]
+    "parentId": "jud-appeals"
   },
   {
     "id": "jud-circuit-8th-circuit",
@@ -155218,6 +155588,10 @@
     "placementVerified": false,
     "placementParentId": "jud-appeals",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure",
+      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure/court-website-links"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "U.S. Court of Appeals for the Ninth Circuit",
@@ -155281,11 +155655,7 @@
         }
       ]
     },
-    "parentId": "jud-appeals",
-    "placementUrlsRead": [
-      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure",
-      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure/court-website-links"
-    ]
+    "parentId": "jud-appeals"
   },
   {
     "id": "jud-circuit-10th-circuit",
@@ -155624,6 +155994,10 @@
     "placementVerified": false,
     "placementParentId": "jud-appeals",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure",
+      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure/court-website-links"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "U.S. Court of Appeals for the D.C. Circuit",
@@ -155687,11 +156061,7 @@
         }
       ]
     },
-    "parentId": "jud-appeals",
-    "placementUrlsRead": [
-      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure",
-      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure/court-website-links"
-    ]
+    "parentId": "jud-appeals"
   },
   {
     "id": "jud-circuit-d-c-circuit-staff-attorney-multiple",
@@ -155801,6 +156171,10 @@
     "placementVerified": false,
     "placementParentId": "jud-appeals",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure",
+      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure/court-website-links"
+    ],
     "govmanEntry": {
       "source": "us_government_manual",
       "listedName": "United States Court of Appeals for the Federal Circuit",
@@ -155878,11 +156252,7 @@
         }
       ]
     },
-    "parentId": "jud-appeals",
-    "placementUrlsRead": [
-      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure",
-      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure/court-website-links"
-    ]
+    "parentId": "jud-appeals"
   },
   {
     "id": "jud-district",
@@ -156051,6 +156421,9 @@
     "placementVerified": false,
     "placementParentId": "jud-district",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "Southern District of New York (S.D.N.Y.)",
@@ -156114,10 +156487,7 @@
         }
       ]
     },
-    "parentId": "jud-district",
-    "placementUrlsRead": [
-      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure"
-    ]
+    "parentId": "jud-district"
   },
   {
     "id": "jud-specialized-tax",
@@ -156281,6 +156651,9 @@
     "placementVerified": false,
     "placementParentId": "jud-specialized",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure"
+    ],
     "govmanEntry": {
       "source": "us_government_manual",
       "listedName": "United States Court of Federal Claims",
@@ -156367,10 +156740,7 @@
         }
       ]
     },
-    "parentId": "jud-specialized",
-    "placementUrlsRead": [
-      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure"
-    ]
+    "parentId": "jud-specialized"
   },
   {
     "id": "jud-specialized-intl-trade",
@@ -156422,6 +156792,9 @@
     "placementVerified": false,
     "placementParentId": "jud-specialized",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure"
+    ],
     "govmanEntry": {
       "source": "us_government_manual",
       "listedName": "United States Court of International Trade",
@@ -156499,10 +156872,7 @@
         }
       ]
     },
-    "parentId": "jud-specialized",
-    "placementUrlsRead": [
-      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure"
-    ]
+    "parentId": "jud-specialized"
   },
   {
     "id": "jud-specialized-fisc",
@@ -156550,6 +156920,9 @@
     "placementVerified": false,
     "placementParentId": "jud-specialized",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure"
+    ],
     "costNoDocument": {
       "kind": "no_held_document_names_it",
       "name": "Foreign Intelligence Surveillance Court (FISC)",
@@ -156613,10 +156986,7 @@
         }
       ]
     },
-    "parentId": "jud-specialized",
-    "placementUrlsRead": [
-      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure"
-    ]
+    "parentId": "jud-specialized"
   },
   {
     "id": "jud-specialized-caaf",
@@ -157155,6 +157525,9 @@
     "placementVerified": false,
     "placementParentId": "jud-specialized",
     "placementVerifiedAt": "2026-10-26T00:07:26+00:00",
+    "placementUrlsRead": [
+      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure"
+    ],
     "govmanEntry": {
       "source": "us_government_manual",
       "listedName": "Judicial Panel on Multidistrict Litigation",
@@ -157227,10 +157600,7 @@
         }
       ]
     },
-    "parentId": "jud-specialized",
-    "placementUrlsRead": [
-      "https://www.uscourts.gov/about-federal-courts/court-role-and-structure"
-    ]
+    "parentId": "jud-specialized"
   },
   {
     "id": "jud-support-aousc",
@@ -157287,6 +157657,9 @@
     "placementVerified": false,
     "placementParentId": "jud-support",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.uscourts.gov/about-federal-courts/defender-services"
+    ],
     "evidenceUrls": [
       "https://www.federalregister.gov/agencies/administrative-office-of-united-states-courts",
       "https://www.govinfo.gov/app/details/GOVMAN-2025-12-31/GOVMAN-2025-12-31-093"
@@ -157410,10 +157783,7 @@
         }
       ]
     },
-    "parentId": "jud-support",
-    "placementUrlsRead": [
-      "https://www.uscourts.gov/about-federal-courts/defender-services"
-    ]
+    "parentId": "jud-support"
   },
   {
     "id": "jud-support-aousc-general-counsel",
@@ -157571,6 +157941,9 @@
     "placementVerified": false,
     "placementParentId": "jud-support",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.uscourts.gov/about-federal-courts/defender-services"
+    ],
     "govmanEntry": {
       "source": "us_government_manual",
       "listedName": "Federal Judicial Center",
@@ -157617,10 +157990,7 @@
       "package": "BUDGET-2027-DB",
       "url": "https://www.govinfo.gov/content/pkg/BUDGET-2027-DB/zip/BUDGET-2027-DB.zip"
     },
-    "parentId": "jud-support",
-    "placementUrlsRead": [
-      "https://www.uscourts.gov/about-federal-courts/defender-services"
-    ]
+    "parentId": "jud-support"
   },
   {
     "id": "jud-support-ussc",
@@ -157679,6 +158049,9 @@
     "placementVerified": false,
     "placementParentId": "jud-support",
     "placementVerifiedAt": "2026-09-21T05:26:27+00:00",
+    "placementUrlsRead": [
+      "https://www.uscourts.gov/about-federal-courts/defender-services"
+    ],
     "directoryListing": {
       "source": "federal_register_agency_directory",
       "listedName": "United States Sentencing Commission",
@@ -157733,10 +158106,7 @@
       "package": "BUDGET-2027-DB",
       "url": "https://www.govinfo.gov/content/pkg/BUDGET-2027-DB/zip/BUDGET-2027-DB.zip"
     },
-    "parentId": "jud-support",
-    "placementUrlsRead": [
-      "https://www.uscourts.gov/about-federal-courts/defender-services"
-    ]
+    "parentId": "jud-support"
   },
   {
     "id": "jud-support-ussc-staff-director",

@@ -791,27 +791,6 @@
   ]
  },
  {
-  "key": "verification_failure:5593bc7fe379",
-  "kind": "verification_failure",
-  "status": "open",
-  "opened": "2026-12-19",
-  "closed": null,
-  "nodeId": "exec-dept-doj-div-enrd",
-  "nodeName": "Environment & Natural Resources Division",
-  "detail": "a document was read and does not carry this node's name (not_found); a name question or a curation decision",
-  "documents": [
-   {
-    "role": "own_official_page",
-    "url": "https://www.justice.gov/enrd",
-    "says": "does not carry the name Environment & Natural Resources Division"
-   },
-   {
-    "role": "this graph (curated)",
-    "says": "names it Environment & Natural Resources Division"
-   }
-  ]
- },
- {
   "key": "verification_failure:48b92707233b",
   "kind": "verification_failure",
   "status": "open",
@@ -1774,6 +1753,27 @@
     "role": "the copy in use",
     "url": "https://www.opm.gov/data/datasets/",
     "says": "dated 2025-03-31, read 2026-09-08"
+   }
+  ]
+ },
+ {
+  "key": "verification_failure:5593bc7fe379",
+  "kind": "verification_failure",
+  "status": "closed",
+  "opened": "2026-12-19",
+  "closed": "2026-12-19",
+  "nodeId": "exec-dept-doj-div-enrd",
+  "nodeName": "Environment & Natural Resources Division",
+  "detail": "a document was read and does not carry this node's name (not_found); a name question or a curation decision",
+  "documents": [
+   {
+    "role": "own_official_page",
+    "url": "https://www.justice.gov/enrd",
+    "says": "does not carry the name Environment & Natural Resources Division"
+   },
+   {
+    "role": "this graph (curated)",
+    "says": "names it Environment & Natural Resources Division"
    }
   ]
  },

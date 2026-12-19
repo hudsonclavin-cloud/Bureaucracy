@@ -3376,24 +3376,29 @@
     },
     "exec-dept-doj-div-enrd": {
       "name": "Environment & Natural Resources Division",
-      "checkedAt": "2026-12-19T06:58:04+00:00",
+      "checkedAt": "2026-12-19T07:30:51+00:00",
       "siteFrom": "exec-dept-doj-div-enrd",
       "ownPage": true,
-      "status": "not_found",
-      "pagesRead": 1,
-      "failures": [
+      "status": "confirmed",
+      "sources": [
         {
           "url": "https://www.justice.gov/enrd",
-          "reason": "name_not_labelled_on_page"
+          "matchedText": "Energy and Natural Resources Division | Energy and Natural Resources Division",
+          "matchedIn": "content",
+          "matchRule": "matched_on_a_recorded_alternative_name",
+          "matchedAlias": "Energy and Natural Resources Division",
+          "aliasBasis": "The division's own page at www.justice.gov/enrd titles itself 'Energy and Natural Resources Division' in its page content, read 2026-12-19, while the department's chart grid at www.justice.gov/agencies/chart/grid, read the same day, prints 'Environment and Natural Resources Division (ENRD)'. One division, two printed names; this repository does not decide which is current, so the node keeps the name it has and answers to the other for existence evidence only (a reviewed row, S4 round 2, 2026-12-19)."
         }
       ],
+      "method": "name_labelled_on_own_official_page",
+      "pagesRead": 1,
       "placement": {
         "status": "listed",
         "parentId": "exec-dept-doj",
         "url": "https://www.justice.gov/agencies/chart/grid",
         "matchedText": "Environment and Natural Resources Division (ENRD)",
         "matchedIn": "content",
-        "checkedAt": "2026-12-19T06:58:04+00:00"
+        "checkedAt": "2026-12-19T07:30:51+00:00"
       }
     },
     "exec-dept-doj-div-nsd": {
@@ -3422,15 +3427,19 @@
     },
     "exec-dept-doj-div-tax": {
       "name": "Tax Division",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:30:51+00:00",
       "siteFrom": "exec-dept-doj",
       "ownPage": false,
       "status": "inconclusive",
       "reason": "only_an_ancestor_page_was_read",
-      "pagesRead": 1,
+      "pagesRead": 2,
       "failures": [
         {
           "url": "https://www.justice.gov/about",
+          "reason": "name_not_labelled_on_page"
+        },
+        {
+          "url": "https://www.justice.gov/agencies/chart/grid",
           "reason": "name_not_labelled_on_page"
         }
       ],
@@ -3438,9 +3447,10 @@
         "status": "not_listed",
         "parentId": "exec-dept-doj",
         "urlsRead": [
-          "https://www.justice.gov/about"
+          "https://www.justice.gov/about",
+          "https://www.justice.gov/agencies/chart/grid"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00"
+        "checkedAt": "2026-12-19T07:30:51+00:00"
       }
     },
     "exec-dept-doj-solicitor": {
@@ -64234,15 +64244,19 @@
     },
     "exec-dept-doj-foreign-claims-settlement-commission": {
       "name": "Foreign Claims Settlement Commission of the United States",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:30:51+00:00",
       "siteFrom": "exec-dept-doj",
       "ownPage": false,
       "status": "inconclusive",
       "reason": "only_an_ancestor_page_was_read",
-      "pagesRead": 1,
+      "pagesRead": 2,
       "failures": [
         {
           "url": "https://www.justice.gov/about",
+          "reason": "name_not_labelled_on_page"
+        },
+        {
+          "url": "https://www.justice.gov/agencies/chart/grid",
           "reason": "name_not_labelled_on_page"
         }
       ],
@@ -64250,22 +64264,27 @@
         "status": "not_listed",
         "parentId": "exec-dept-doj",
         "urlsRead": [
-          "https://www.justice.gov/about"
+          "https://www.justice.gov/about",
+          "https://www.justice.gov/agencies/chart/grid"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00"
+        "checkedAt": "2026-12-19T07:30:51+00:00"
       }
     },
     "exec-dept-doj-international-criminal-police-organization-washington": {
       "name": "International Criminal Police Organization (INTERPOL)-Washington",
-      "checkedAt": "2026-09-21T05:26:27+00:00",
+      "checkedAt": "2026-12-19T07:30:51+00:00",
       "siteFrom": "exec-dept-doj",
       "ownPage": false,
       "status": "inconclusive",
       "reason": "only_an_ancestor_page_was_read",
-      "pagesRead": 1,
+      "pagesRead": 2,
       "failures": [
         {
           "url": "https://www.justice.gov/about",
+          "reason": "name_not_labelled_on_page"
+        },
+        {
+          "url": "https://www.justice.gov/agencies/chart/grid",
           "reason": "name_not_labelled_on_page"
         }
       ],
@@ -64273,14 +64292,15 @@
         "status": "not_listed",
         "parentId": "exec-dept-doj",
         "urlsRead": [
-          "https://www.justice.gov/about"
+          "https://www.justice.gov/about",
+          "https://www.justice.gov/agencies/chart/grid"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00"
+        "checkedAt": "2026-12-19T07:30:51+00:00"
       }
     },
     "exec-dept-doj-office-community-oriented-policing-services": {
       "name": "Office of Community Oriented Policing Services",
-      "checkedAt": "2026-09-20T23:47:06+00:00",
+      "checkedAt": "2026-12-19T07:30:51+00:00",
       "siteFrom": "exec-dept-doj-office-community-oriented-policing-services",
       "ownPage": true,
       "status": "confirmed",
@@ -64297,9 +64317,10 @@
         "status": "not_listed",
         "parentId": "exec-dept-doj",
         "urlsRead": [
-          "https://www.justice.gov/about"
+          "https://www.justice.gov/about",
+          "https://www.justice.gov/agencies/chart/grid"
         ],
-        "checkedAt": "2026-09-21T05:26:27+00:00"
+        "checkedAt": "2026-12-19T07:30:51+00:00"
       }
     },
     "exec-dept-doj-office-justice-programs": {

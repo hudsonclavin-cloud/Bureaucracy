@@ -5,7 +5,7 @@ the graph just built, `output/change_history.json` and `data/audit/review_queue.
 Do not edit by hand. `docs/DEFINITION_OF_DONE.md` Part 2 ("Change history"), criterion 5
 (the change budget) and criterion 7 (the review queue).
 
-**Review queue: 62 open**, 0 resolved, 24 closed. The queue is the only thing a person is asked to look at between cycles.
+**Review queue: 61 open**, 0 resolved, 25 closed. The queue is the only thing a person is asked to look at between cycles.
 
 ### Open: `measured_cost_moved_with_new_statement` (7)
 
@@ -76,7 +76,7 @@ Do not edit by hand. `docs/DEFINITION_OF_DONE.md` Part 2 ("Change history"), cri
   - the curated file: employees ~550
   - OPM Federal Workforce Data 2026-08: employees 293 — https://data.opm.gov/data/blob/download/chunked/employment_202608_1.txt?customFileName=employment_202608_1.txt&fileType=application/json
 
-### Open: `verification_failure` (40)
+### Open: `verification_failure` (39)
 
 - opened 2026-10-22 — Children & Families (`leg-senate-cmte-health-education-labor-pensions-sub-children-families`): a document was read and does not carry this node's name (not_in_official_list); a name question or a curation decision
   - senate_committee_list: does not carry the name Children & Families — https://www.senate.gov/general/committee_membership/committee_memberships_SSHR.xml
@@ -126,9 +126,6 @@ Do not edit by hand. `docs/DEFINITION_OF_DONE.md` Part 2 ("Change history"), cri
 - opened 2026-10-22 — Emerging Threats & Spending Oversight (`leg-senate-cmte-homeland-security-governmental-affairs-sub-emerging-threats-spending-oversight`): a document was read and does not carry this node's name (not_in_official_list); a name question or a curation decision
   - senate_committee_list: does not carry the name Emerging Threats & Spending Oversight — https://www.senate.gov/general/committee_membership/committee_memberships_SSGA.xml
   - this graph (curated): names it Emerging Threats & Spending Oversight
-- opened 2026-12-19 — Environment & Natural Resources Division (`exec-dept-doj-div-enrd`): a document was read and does not carry this node's name (not_found); a name question or a curation decision
-  - own_official_page: does not carry the name Environment & Natural Resources Division — https://www.justice.gov/enrd
-  - this graph (curated): names it Environment & Natural Resources Division
 - opened 2026-10-22 — House Administrative Offices (`leg-house-admin`): a document was read and does not carry this node's name (not_found); a name question or a curation decision
   - own_official_page: does not carry the name House Administrative Offices — https://www.house.gov/the-house-explained/officers-and-organizations
   - this graph (curated): names it House Administrative Offices
@@ -209,6 +206,22 @@ Do not edit by hand. `docs/DEFINITION_OF_DONE.md` Part 2 ("Change history"), cri
   - the copy in use: dated 2026-08-31, read 2026-11-03 — https://data.opm.gov/api/v1/files/employment?current=true
 
 ## Builds, newest first
+
+### 2026-12-19T07:31:50.933916+00:00 — within the budget
+
+the Treasury anchor is still the statement of 2026-09-30; 5,527 nodes before and 5,527 after (0 added, 0 removed, 0 newly marked replaced, 0 renamed); 0 measured costs moved, 0 gained a measured figure, 0 lost one; 0 estimates moved; pay claims 1,258 -> 1,258 (0 added, 0 withdrawn, 0 changed figure); verification or placement methods: 1 added, 0 withdrawn, 0 changed; within the change budget.
+
+- `node_count_drops`: ok — 5,527 nodes before, 5,527 after; 0 removed
+- `anchor_lost`: ok — anchor record date after: 2026-09-30
+- `anchor_period_goes_backwards`: ok — anchor 2026-09-30 -> 2026-09-30
+- `measured_cost_moved_without_a_new_statement`: ok — the statement is unchanged (2026-09-30) and 0 measured costs moved
+- `pay_claims_withdrawn_above_5_percent`: ok — 0 of 1,258 pay claims withdrawn (0.0%; the limit is 5%)
+- `rebuilt_without_a_statement`: ok — the build read a statement
+- `anchor_fiscal_year_changes`: ok — the anchor stays in fiscal year 2026
+
+Methods added (1):
+
+- Environment & Natural Resources Division (`exec-dept-doj-div-enrd`), `verificationMethod` name_labelled_on_own_official_page
 
 ### 2026-12-19T06:59:15.516963+00:00 — within the budget
 
