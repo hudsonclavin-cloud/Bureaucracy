@@ -423,25 +423,57 @@ function describePlacement(node) {
     listed_under_organization_in_opm_plum_archive: "OPM's PLUM archive, the previous administration's reported positions, files a post of this title under its organisation here",
     listed_under_organization_in_opm_current_plum_export: "OPM's current PLUM export files a post of this title under its organisation here",
   }[String(node.placementMethod || "")];
+  // The page(s) a negative rests on, where the record names them; the panel's
+  // own sentence, so the two views cannot say different things.
+  const pagesRead = () => {
+    const pages = Array.isArray(node.placementUrlsRead) ? node.placementUrlsRead.filter((url) => isHttpUrl(url)) : [];
+    if (!pages.length) return "";
+    const links = pages.map((url) => {
+      let shown = hostnameOf(url);
+      try {
+        const urlPath = new URL(url).pathname.replace(/\/$/, "");
+        if (urlPath) shown += urlPath.length > 36 ? `${urlPath.slice(0, 34)}…` : urlPath;
+      } catch (_error) {
+        /* hostname alone */
+      }
+      return link(url, shown);
+    });
+    return ` · page${pages.length === 1 ? "" : "s"} read: ${links.join(", ")}`;
+  };
+  // Why a parent has no page to read this link against, said only as far as the
+  // parent's own record goes (the panel's uncheckableParentKind).
+  const parentNode = typeof state !== "undefined" && state.nodes ? state.nodes.get(state.parents.get(node.id)) : null;
+  const noDocument = parentNode && parentNode.verificationNoDocument;
+  const parentKind = noDocument && typeof noDocument === "object" ? String(noDocument.kind || "") : "";
+  const uncheckableText = {
+    editorial_grouping: "Could not be checked — its parent is a grouping this graph draws, not a body a document lists, so no document is expected to state this link",
+    curated_count_label: "Could not be checked — its parent is a label this graph writes with a count in it, not a body a document lists, so no page was read for this link",
+    not_on_a_gov_host: "Could not be checked — its parent's page is not on a government host, so none was read for this link",
+  }[parentKind] || "Could not be checked — its parent has no official page on record to read this link against";
+  const replaced = String(node.lifecycle || "") === "superseded";
   let main;
-  if (node.placementVerified === true && directoryPlacement) {
-    main = `${escapeHtml(directoryPlacement)}${node.placementMatchedText ? escapeHtml(`, as "${node.placementMatchedText}"`) : ""}${isHttpUrl(node.placementUrl) ? ` on ${link(node.placementUrl)}` : ""}${checked ? escapeHtml(` · list fetched ${checked}`) : ""}`;
+  if (String(node.type || "") === "Treasury accounting line") {
+    main = escapeHtml("A Treasury accounting line, not an organisation — a parent's page listing it or not listing it says nothing about where it sits");
+  } else if (node.placementVerified === true && directoryPlacement) {
+    main = `${escapeHtml(directoryPlacement.charAt(0).toUpperCase() + directoryPlacement.slice(1))}${node.placementMatchedText ? escapeHtml(`, as "${node.placementMatchedText}"`) : ""}${isHttpUrl(node.placementUrl) ? ` on ${link(node.placementUrl)}` : ""}${checked ? escapeHtml(` · list fetched ${checked}`) : ""}`;
   } else if (node.placementVerified === true) {
     const sameRead = Array.isArray(node.sourceUrls) && node.sourceUrls.includes(node.placementUrl) && node.lastVerified === node.placementVerifiedAt;
     const foldedNote = node.placementMatchRule === "committee_scaffolding_folded" ? ` (the graph's "Committee on" / "Subcommittee on" prefix set aside)` : "";
     const label = node.placementMatchedText ? ` as "${node.placementMatchedText}"${foldedNote}` : "";
     const where = node.placementMatchedIn === "navigation" ? " in its site-wide navigation" : "";
-    main = `${escapeHtml(sameRead ? `The same page read for its existence lists it${where}${label}` : `Its parent's official page lists it${where}${label}`)} on ${isHttpUrl(node.placementUrl) ? link(node.placementUrl) : "an official page"}${checked ? escapeHtml(` · checked ${checked}`) : ""}`;
+    main = `${escapeHtml(sameRead ? `The same page its existence check read lists it${where}${label}` : `Its parent's official page lists it${where}${label}`)} on ${isHttpUrl(node.placementUrl) ? link(node.placementUrl) : "an official page"}${checked ? escapeHtml(` · checked ${checked}`) : ""}`;
+  } else if (replaced) {
+    main = `${escapeHtml(`This unit is recorded as replaced${node.supersededOn ? ` as of ${node.supersededOn}` : ""}; where it sat is kept as part of the record of what the government used to be, and nothing here says the link holds now`)}${node.placementVerified === false ? pagesRead() : ""}`;
   } else if (node.placementVerified === false) {
-    main = escapeHtml(`Its parent's official page was read${checked ? ` ${checked}` : ""} and does not list it as a heading or link — no claim either way`);
+    main = `${escapeHtml(`Its parent's official page was read${checked ? ` ${checked}` : ""} and does not list it as a heading or link — no claim either way`)}${pagesRead()}`;
   } else if (isPost(node) && node.verificationMethod === "name_labelled_on_its_organisations_official_page") {
-    main = escapeHtml("Not claimed separately — the page that names a post is its organisation's own, and that one reading is shown above as evidence the post exists, not a second time as evidence of where it sits");
+    main = escapeHtml("Not claimed separately — the page that names a post is its organisation's own, and that one reading is recorded as evidence the post exists, not a second time as evidence of where it sits");
   } else if (isPost(node) && node.verificationMethod) {
-    main = escapeHtml("Not claimed — the document named above is read as evidence the post exists, not as evidence of where it sits");
+    main = escapeHtml("Not claimed — the document that names it is read as evidence the post exists, not as evidence of where it sits");
   } else if (isPost(node)) {
     main = escapeHtml("No evidence recorded for where this post sits in the hierarchy");
   } else if (node.placementCheckable === false) {
-    main = escapeHtml("Could not be checked — its parent is a curated grouping with no official page of its own");
+    main = escapeHtml(uncheckableText);
   } else {
     main = escapeHtml("No evidence recorded for where this sits in the hierarchy");
   }

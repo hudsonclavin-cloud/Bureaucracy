@@ -559,7 +559,7 @@ try {
     const cabinetPlacement = await text("#verification-placement");
     check(
       "a unit under a curated grouping says its placement could not be checked",
-      /Placement: could not be checked — its parent is a curated grouping with no official page of its own/.test(cabinetPlacement),
+      /Placement: could not be checked — its parent has no official page on record to read this link against/.test(cabinetPlacement),
       cabinetPlacement,
     );
   }
@@ -1546,7 +1546,7 @@ try {
   // Either wording: a separate read of the parent's page, or the same read
   // that confirmed existence (one fetch must not present as two checks).
   // A listing from the site-wide navigation says so between the verb and the label.
-  check("an evidenced placement says the parent's page lists it", /Placement: (its parent's official page|the same page read above) lists it( in its site-wide navigation)? as "/.test(placed), placed);
+  check("an evidenced placement says the parent's page lists it", /Placement: (its parent's official page|the same page its existence check read) lists it( in its site-wide navigation)? as "/.test(placed), placed);
   check("an evidenced placement quotes the label and links the page", /lists it( in its site-wide navigation)? as "[^"]+" on [a-z0-9.-]+\.(gov|mil)/.test(placed), placed);
   check("an evidenced placement never says 'reports to'", !/reports to/i.test(placed), placed);
   // Likewise chosen from the data: a node whose placement is not evidenced.
