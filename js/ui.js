@@ -6352,6 +6352,7 @@ async function initGraphApp() {
   window.__bureaucracy_loaded_node_ids__ = () => state.graph?.getLoadedNodeIds?.() || [];
   window.__bureaucracy_camera__ = () => { const st = state.graph?.getStats?.() || {}; return { zoom: st.zoom, targetZoom: st.targetZoom, lodLabel: st.lodLabel, drawn: st.drawnNodeCount }; };
   window.__bureaucracy_pending_expansions__ = () => Number(state.graph?.getStats?.().pendingExpansions || 0);
+  window.__bureaucracy_visibility_probe__ = () => state.graph?.getVisibilityProbe?.() || null;
   // On a narrow screen the root's panel would cover the picture the page
   // opened to show; a link to a node still opens its panel.
   state.panelClosed = isNarrowScreen();

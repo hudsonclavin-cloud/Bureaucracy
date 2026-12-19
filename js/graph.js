@@ -16,6 +16,18 @@ const DENSITY_STICKY_BONUS = 120;
 //: hold; what lingers is only one that loses its tile while still on screen,
 //: which is the thing that should not have vanished in the first place.
 const DENSITY_HOLD_FRAMES = 80;
+//: A node that a tier (or the selection's exemption) starts or stops drawing
+//: is not switched in one frame: a tier crossing used to show or hide a whole
+//: depth together (3,785 nodes in one frame, measured by
+//: scripts/frontend_stability.mjs on a tree opened to depth 5), which reads
+//: as the picture glitching. Each node waits a delay fixed by its id, spread
+//: over TIER_STAGGER_MS so the level arrives over about a third of a second,
+//: then grows or shrinks over TIER_FADE_MS. It is a drawing state only: no
+//: size or colour a lens states is touched, the ramp ends at exactly the
+//: scale the node would have had, and a still camera ends every ramp within
+//: TIER_STAGGER_MS + TIER_FADE_MS.
+const TIER_STAGGER_MS = 240;
+const TIER_FADE_MS = 240;
 const MAX_NODES = 100000;
 const MAX_DEPTH = 20;
 const MAX_BATCH = 200;
@@ -295,6 +307,8 @@ export function createGovernmentGraph({
   const tempVecB = new THREE.Vector3();
   const tempVecC = new THREE.Vector3();
   const tempVecD = new THREE.Vector3();
+  let probeCache = null;
+  let reducedMotionQuery = null;
   const tempMat4 = new THREE.Matrix4();
   const tempQuat = new THREE.Quaternion();
   const tempScale = new THREE.Vector3();
@@ -939,6 +953,7 @@ export function createGovernmentGraph({
     if (next === state.lens) {
       return;
     }
+    state.rampSnapOnce = true;
     if (next === "whole") {
       // frameWhole pulls the camera far past the ordinary floor, where the
       // other lenses draw next to nothing, so remember where the reader was.
@@ -1872,6 +1887,12 @@ export function createGovernmentGraph({
     // who pressed Expand asked to see these; the cap's job is the pile a
     // reader did not ask for.
     //
+    // The root's own children (the branches and the one Treasury receipts line
+    // that sits beside them) are exempt as well: the boot expansion opens the
+    // root, which no reader does, so they were the only nodes the cap could
+    // still hide, and one lost and regained its place within 14 frames under a
+    // pinch (scripts/frontend_stability.mjs, phone, zoomIn).
+    //
     // Since 2026-10-21 the same holds for every brood a reader opened, not
     // only the selection's: clicking one department of an expanded Cabinet
     // to read it took the other fourteen out of the exemption, and the cap
@@ -1881,7 +1902,7 @@ export function createGovernmentGraph({
       if (!parentObj) {
         continue;
       }
-      if ((parentObj === state.selectedNode && !state.selectedNode.isCluster) || parentObj.readerOpened) {
+      if ((parentObj === state.selectedNode && !state.selectedNode.isCluster) || parentObj.readerOpened || parentObj === state.rootObj) {
         allowed.add(nodeObj.data.id);
       }
     }
@@ -2609,6 +2630,7 @@ export function createGovernmentGraph({
     nodeObj.batch.mesh.setMatrixAt(nodeObj.slot, tempMat4);
     nodeObj.batch.dirty = true;
     nodeObj.renderVisible = finalScale > 0;
+    nodeObj.lastScale = finalScale;
   }
 
   function setNodeColor(nodeObj) {
@@ -2742,11 +2764,18 @@ export function createGovernmentGraph({
     // without them it was a field of unconnected dots.
     const heldEdge = edge.type === "hierarchy" && state.manualDepthFilter >= MAX_DEPTH
       && Boolean(state.framed?.nodes.has(edge.from)) && state.framed.nodes.has(edge.to);
+    // A hierarchy edge follows its child's own tier ramp (shown from half-way
+    // in to half-way out), so a depth's edges do not leave or arrive in one
+    // frame while its nodes stagger. Nodes drawn past the tier's depth by an
+    // exemption (selection, brood) keep the old rule: their edge is not drawn.
+    const max = state.maxVisibleDepth;
+    const rampedIn = (n, depthLimit) =>
+      (n.tierMix ?? 1) >= 0.5 && !(n.tierRenderable !== false && n.depth > depthLimit);
     const depthAllowed =
       heldEdge ||
       (edge.type === "relationship"
-        ? edge.from.depth <= state.maxVisibleDepth && edge.to.depth <= state.maxVisibleDepth
-        : edge.from.depth < state.maxVisibleDepth && edge.to.depth <= state.maxVisibleDepth);
+        ? edge.from.depth <= max && edge.to.depth <= max
+        : rampedIn(edge.from, max - 1) && rampedIn(edge.to, max));
     const show =
       zoomAllowed &&
       edge.from.renderVisible &&
@@ -3400,12 +3429,12 @@ export function createGovernmentGraph({
         if (level === 0) {
           return 0;
         }
-        // Inside the ceiling by a margin, so a settling camera does not sit
-        // on the boundary and flicker between tiers.
-        return CAMERA_DISTANCE / (ceilings[level - 1] * 0.9);
+        // Inside the ceiling by more than the tier hold (lodManager.holdMargin),
+        // so a settling camera is inside the tier, not held at its edge.
+        return CAMERA_DISTANCE / (ceilings[level - 1] / (1 + lodManager.holdMargin * 1.5));
       }
     }
-    return CAMERA_DISTANCE / (ceilings[ceilings.length - 1] * 0.9);
+    return CAMERA_DISTANCE / (ceilings[ceilings.length - 1] / (1 + lodManager.holdMargin * 1.5));
   }
 
   function focusNode(nodeObj) {
@@ -4352,6 +4381,57 @@ export function createGovernmentGraph({
     return lodManager.shouldRenderNode(nodeObj, state.lod) && shouldDisplayNodeByVerification(nodeObj.data);
   }
 
+  // Where a node stands in its tier ramp at `now`, 0 (not drawn) to 1 (drawn at
+  // its full scale). Changes `renderable` into a time-based ramp: see
+  // TIER_STAGGER_MS. A node's first sight, or its return from not being in
+  // the scene at all, starts at its end state: a ramp is for a node the tier
+  // shows or hides, not for one that has just been loaded.
+  function rampSnaps() {
+    // No ramp where a reader asked for less motion, in the Whole lens (every
+    // node is drawn at once, a ramp there would stagger thousands) or on the
+    // frame a lens changed (the whole picture is being replaced anyway).
+    if (state.lens === "whole" || state.rampSnapOnce) {
+      return true;
+    }
+    if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+      if (!reducedMotionQuery) {
+        reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+      }
+      return Boolean(reducedMotionQuery.matches);
+    }
+    return false;
+  }
+
+  function tierMixAt(nodeObj, renderable, now, snap = false) {
+    if (snap) {
+      nodeObj.tierWas = renderable;
+      nodeObj.tierFrom = nodeObj.tierTo = renderable ? 1 : 0;
+      nodeObj.tierT0 = 0;
+      nodeObj.tierMix = nodeObj.tierTo;
+      return nodeObj.tierMix;
+    }
+    if (nodeObj.tierWas === undefined) {
+      nodeObj.tierWas = renderable;
+      nodeObj.tierFrom = nodeObj.tierTo = renderable ? 1 : 0;
+      nodeObj.tierT0 = 0;
+      nodeObj.tierMix = nodeObj.tierTo;
+      return nodeObj.tierMix;
+    }
+    if (renderable !== nodeObj.tierWas) {
+      // A change of mind mid-ramp starts from where the node stands.
+      nodeObj.tierFrom = nodeObj.tierMix;
+      nodeObj.tierTo = renderable ? 1 : 0;
+      if (nodeObj.tierDelay === undefined) {
+        nodeObj.tierDelay = (hashString(String(nodeObj.data?.id || "")) % 1000) / 1000 * TIER_STAGGER_MS;
+      }
+      nodeObj.tierT0 = now + nodeObj.tierDelay;
+      nodeObj.tierWas = renderable;
+    }
+    const progress = THREE.MathUtils.clamp((now - nodeObj.tierT0) / TIER_FADE_MS, 0, 1);
+    nodeObj.tierMix = nodeObj.tierFrom + (nodeObj.tierTo - nodeObj.tierFrom) * progress;
+    return nodeObj.tierMix;
+  }
+
   function applyRenderVisibility() {
     if (!state.clusterBatch) {
       return;
@@ -4360,8 +4440,18 @@ export function createGovernmentGraph({
     updateFrustum();
     const protectedIds = getProtectedNodeIds();
     const lodVisibleNodes = [];
+    const rampNow = performance.now();
+    const rampSnap = rampSnaps();
+    state.rampSnapOnce = false;
+    let tierRamping = false;
     for (const nodeObj of state.visibleNodes) {
-      if (isNodeRenderableAtCurrentLod(nodeObj)) {
+      const renderable = isNodeRenderableAtCurrentLod(nodeObj);
+      nodeObj.tierRenderable = renderable;
+      const mix = tierMixAt(nodeObj, renderable, rampNow, rampSnap);
+      if (mix !== (renderable ? 1 : 0)) {
+        tierRamping = true;
+      }
+      if (renderable || mix > 0) {
         lodVisibleNodes.push(nodeObj);
       }
     }
@@ -4378,7 +4468,12 @@ export function createGovernmentGraph({
 
     for (const nodeObj of state.allNodes) {
       nodeObj.renderVisible = false;
-      if (!isNodeRenderableAtCurrentLod(nodeObj) || nodeObj.clustered) {
+      if (!nodeObj.visible) {
+        nodeObj.tierWas = undefined;
+        hideNodeInstance(nodeObj);
+        continue;
+      }
+      if ((!nodeObj.tierRenderable && !(nodeObj.tierMix > 0)) || nodeObj.clustered) {
         hideNodeInstance(nodeObj);
         continue;
       }
@@ -4389,6 +4484,13 @@ export function createGovernmentGraph({
       nodeObj.culled = !frustum.intersectsSphere(tempSphere);
       if (nodeObj === state.selectedNode || nodeObj === state.rootObj) {
         nodeObj.culled = false;
+      }
+      // Nobody watches a ramp off the edge of the screen, and one left running
+      // would show the node half-faded when it came back (measured: a node
+      // drawn for nine frames after the camera had left its tier).
+      if (nodeObj.culled) {
+        const end = nodeObj.tierRenderable ? 1 : 0;
+        nodeObj.tierFrom = nodeObj.tierTo = nodeObj.tierMix = end;
       }
 
       if (nodeObj.culled) {
@@ -4414,7 +4516,7 @@ export function createGovernmentGraph({
         continue;
       }
       drawnCount += 1;
-      setNodeMatrix(nodeObj, lensScaleOf(nodeObj));
+      setNodeMatrix(nodeObj, lensScaleOf(nodeObj) * nodeObj.tierMix);
     }
     for (const nodeObj of state.allNodes) {
       if (nodeObj.renderVisible && !nodeObj.culled && lodManager.shouldRenderHalo(nodeObj, state.lod)) {
@@ -4468,7 +4570,7 @@ export function createGovernmentGraph({
 
     updatePathGlowMeshes();
 
-    state.renderDirty = clustersSettling;
+    state.renderDirty = clustersSettling || tierRamping;
     if (drawnChanged) {
       notifyCounts();
     }
@@ -4495,7 +4597,7 @@ export function createGovernmentGraph({
     if (positionsChanged) {
       for (const nodeObj of state.allNodes) {
         if (nodeObj.animating && nodeObj.renderVisible && !nodeObj.clustered && !nodeObj.culled) {
-          setNodeMatrix(nodeObj, 1);
+          setNodeMatrix(nodeObj, lensScaleOf(nodeObj) * (nodeObj.tierMix ?? 1));
         }
       }
 
@@ -5291,6 +5393,75 @@ export function createGovernmentGraph({
       }
       ids.sort();
       return ids;
+    },
+    // Per-node account of this frame's visibility, for scripts/frontend_stability.mjs
+    // and nothing else: why each node is drawn or not (the same order
+    // applyRenderVisibility decides in), where its centre projects on the
+    // canvas in CSS pixels, how wide it is drawn, and whether a reader opened
+    // it. Read-only. The arrays keep their identity while the loaded set does
+    // not change, so a recorder can compare frames by index.
+    getVisibilityProbe() {
+      // Twice in one frame (the check's recorder and its camera driver) is one pass.
+      if (probeCache && probeCache.stampFrame === state.frame) {
+        return probeCache;
+      }
+      const nodes = [...state.allNodes];
+      const count = nodes.length;
+      if (!probeCache || probeCache.count !== count) {
+        probeCache = {
+          count,
+          ids: nodes.map((n) => String(n.data?.id || "")),
+          cause: new Uint8Array(count),
+          x: new Float32Array(count),
+          y: new Float32Array(count),
+          z: new Float32Array(count),
+          size: new Float32Array(count),
+          opened: new Uint8Array(count),
+          mix: new Float32Array(count),
+          parentOpened: new Uint8Array(count),
+          clusters: 0,
+        };
+      }
+      const width = renderer.domElement.clientWidth || window.innerWidth;
+      const height = renderer.domElement.clientHeight || window.innerHeight;
+      const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+      const c = probeCache;
+      for (let i = 0; i < count; i += 1) {
+        const nodeObj = nodes[i];
+        let cause;
+        if (!nodeObj.visible || !state.visibleNodes.has(nodeObj)) cause = 0;
+        else if (!isNodeRenderableAtCurrentLod(nodeObj) && !nodeObj.renderVisible) cause = 1;
+        else if (nodeObj.clustered) cause = 2;
+        else if (nodeObj.culled) cause = 3;
+        else if (nodeObj.densityCapped && nodeObj !== state.selectedNode && nodeObj !== state.rootObj) cause = 4;
+        else if (nodeObj.renderVisible) cause = 6;
+        else cause = 5;
+        c.cause[i] = cause;
+        const p = tempVecD.copy(nodeObj.pos).project(camera);
+        c.x[i] = (p.x + 1) * 0.5 * width;
+        c.y[i] = (1 - p.y) * 0.5 * height;
+        c.z[i] = p.z;
+        const dist = Math.max(camera.position.distanceTo(nodeObj.pos), 1);
+        const diameterWorld = 2 * NODE_RADIUS * (nodeObj.lastScale || 0);
+        c.size[i] = (diameterWorld / (2 * tanHalf * dist)) * height;
+        c.opened[i] = nodeObj.readerOpened ? 1 : 0;
+        c.mix[i] = nodeObj.tierMix ?? (nodeObj.renderVisible ? 1 : 0);
+        c.parentOpened[i] = nodeObj.parent?.readerOpened ? 1 : 0;
+      }
+      c.clusters = state.activeClusters.length;
+      let edgesActive = 0, besideFaded = 0;
+      for (const edge of state.allEdges) {
+        if (edge.type !== "hierarchy" || !edge.active) continue;
+        edgesActive += 1;
+        if ((edge.to.tierMix ?? 1) < 0.5 || (edge.from.tierMix ?? 1) < 0.5) besideFaded += 1;
+      }
+      c.edgesActive = edgesActive;
+      c.edgesBesideFadedNode = besideFaded;
+      // The distance the tier is chosen from: the orbit position, which is
+      // lerped on its own after the zoom is (so it lags the zoom).
+      c.cameraDistance = getNavigationDistance();
+      c.stampFrame = state.frame;
+      return c;
     },
     getStats() {
       return {

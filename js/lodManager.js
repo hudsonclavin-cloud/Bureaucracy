@@ -102,6 +102,19 @@ const LEVELS = [
   },
 ];
 
+// A tier is held until the camera has gone this far past its boundary, in the
+// direction of the change. The zoom is lerped toward a target and a trackpad
+// sends small deltas in both directions, so a camera hovering at 500 units
+// crossed the boundary again and again and every node of the depth between
+// the two tiers was hidden and shown with it (measured by
+// scripts/frontend_stability.mjs: 7 to 14 nodes reversing 12 to 27 times in
+// one 270-frame hover, 3,785 nodes going together on a deeper tree). One
+// crossing in each direction is still one crossing; only the hovering is
+// absorbed. The margin is relative so it means the same at every tier.
+const TIER_HOLD_MARGIN = 0.10;
+export const TIER_DWELL_MS = 300;
+export { TIER_HOLD_MARGIN };
+
 const HALO_ROOTS = new Set([
   "constitution",
   "legislative branch",
@@ -178,14 +191,45 @@ const CLUSTER_THRESHOLDS = {
 };
 
 export function createLodManager({ maxDepth = Infinity } = {}) {
+  let heldLevel = null;
+  let lastChangeAt = -Infinity;
+  let lastChangeDir = 0;
+  // The tier for a distance, given the tier the last frame held. Two
+  // hysteresis rules: a margin (the camera must pass a boundary by
+  // TIER_HOLD_MARGIN before the tier follows) and a dwell (a tier change that
+  // reverses the last one waits TIER_DWELL_MS; one that continues in the same
+  // direction, a fast zoom through two tiers, does not).
+  function levelWithHold(cameraDistance, now) {
+    const raw = getLevelForDistance(cameraDistance);
+    if (heldLevel === null || !Number.isFinite(cameraDistance) || raw.level === heldLevel.level) {
+      heldLevel = raw;
+      return raw;
+    }
+    let candidate = heldLevel;
+    if (raw.level < heldLevel.level) {
+      const out = getLevelForDistance(cameraDistance / (1 + TIER_HOLD_MARGIN));
+      if (out.level < heldLevel.level) candidate = out;
+    } else {
+      const inward = getLevelForDistance(cameraDistance * (1 + TIER_HOLD_MARGIN));
+      if (inward.level > heldLevel.level) candidate = inward;
+    }
+    if (candidate === heldLevel || candidate.level === heldLevel.level) return heldLevel;
+    const dir = Math.sign(candidate.level - heldLevel.level);
+    if (dir !== lastChangeDir && now - lastChangeAt < TIER_DWELL_MS) {
+      return heldLevel;
+    }
+    heldLevel = candidate;
+    lastChangeAt = now;
+    lastChangeDir = dir;
+    return heldLevel;
+  }
   return {
     thresholds: DISTANCE_THRESHOLDS,
+    holdMargin: TIER_HOLD_MARGIN,
+    dwellMs: TIER_DWELL_MS,
     levels: LEVELS,
-    getLevel(cameraDistance) {
-      return getLevelForDistance(cameraDistance).level;
-    },
-    updateLOD({ cameraDistance, rootNode, maxDepthFilter = Infinity }) {
-      const levelConfig = getLevelForDistance(cameraDistance);
+    updateLOD({ cameraDistance, rootNode, maxDepthFilter = Infinity, now = (typeof performance !== "undefined" ? performance.now() : Date.now()) }) {
+      const levelConfig = levelWithHold(cameraDistance, now);
       const manualDepth = Number.isFinite(maxDepthFilter)
         ? Math.min(maxDepthFilter, maxDepth)
         : maxDepth;
