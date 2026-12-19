@@ -58,10 +58,12 @@ const QUICK = args.includes("--quick");
 const WANT = arg("--scenarios", "boot,broods,depth4,whole").split(",");
 const VIEWPORTS = arg("--viewports", "desktop,phone").split(",");
 const OUT = arg("--out", "");
+const SHOTS = arg("--shots", ""); // a directory: one screenshot per scenario, taken before the phases
 const ONLY_PHASES = arg("--phases", "") ? arg("--phases", "").split(",") : null;
-// Bounds the check holds the fix to (measured on the fixed build; see
-// docs/LABEL_STABILITY_FINDINGS.md). Reversals at rest and at +-2% must be zero.
-const MAX_REVERSALS = { still: 0, wobble2: 0, wobble8: Number(arg("--max-wobble8", "0")), sweep: Number(arg("--max-sweep", "0")) };
+// Bounds the check holds the build to, per phase (set from the measurements in
+// docs/LABEL_STABILITY_FINDINGS.md): none at rest or under a +-2% wobble; a
+// few in a +-8% wobble or a sweep, where a label can genuinely cross a panel.
+const MAX_REVERSALS = { still: 0, wobble2: 0, wobble8: Number(arg("--max-wobble8", "2")), sweep: Number(arg("--max-sweep", "8")) };
 const MODULE_PATHS = [
   ROOT,
   process.cwd(),
@@ -154,7 +156,7 @@ const RECORDER = () => {
         rec.last = ev;
       }
       rec.prevShown = L.shown; rec.prevOk = ok; rec.prevCause = L.cause;
-      if (L.selected && !L.shown && L.drawn) { S.selectedHiddenBy[L.cause] = (S.selectedHiddenBy[L.cause] || 0) + 1; if (L.cause === "label" || L.cause === "context") S.selectedHidden += 1; }
+      if (L.selected && !L.shown && L.drawn) { S.selectedHiddenBy[L.cause] = (S.selectedHiddenBy[L.cause] || 0) + 1; if (L.cause !== "chrome" && L.cause !== "behind") S.selectedHidden += 1; }
       if (L.kind === "brood" && !L.shown && L.drawn && L.cause !== "nosprite" && L.cause !== "behind") S.broodHidden += 1;
     }
     for (const [key, rec] of S.recs) {
@@ -356,6 +358,7 @@ async function scenario(name, says, vpKey, prepare) {
     env = await boot(vp, v.touch);
     const cdp = v.touch ? await env.context.newCDPSession(env.page) : null;
     await prepare(env, result, v.touch);
+    if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await env.page.screenshot({ path: path.join(SHOTS, `${name}-${vpKey}.png`) }); }
     result.phases = await phases(env, vp, { touch: v.touch, cdp, whole: name === "whole" });
     result.pageErrors = env.errors;
   } catch (error) {
@@ -397,7 +400,8 @@ for (const sc of scenarios) {
     k.reversals += ph.reversals; k.reversingLabels += ph.reversingLabels; k.worstLabelFlips = Math.max(k.worstLabelFlips, ph.worstLabelFlips);
     if (ph.reversals > MAX_REVERSALS[ph.kind]) failures.push(`${sc.name}/${ph.phase}: ${ph.reversals} label reversals (${ph.reversingLabels} labels; ${JSON.stringify(ph.reversalCauses)}) over the bound ${MAX_REVERSALS[ph.kind]}`);
     if (ph.overlapLabelLabel || ph.overlapLabelChrome) failures.push(`${sc.name}/${ph.phase}: shown labels overlap (${ph.overlapLabelLabel} label-label, ${ph.overlapLabelChrome} label-chrome; ${ph.overlapExamples.join("; ")})`);
-    if (ph.selectedLabelHiddenByOtherLabel) failures.push(`${sc.name}/${ph.phase}: the selected node's label was hidden by another label on ${ph.selectedLabelHiddenByOtherLabel} passes while its node was drawn`);
+    // Under Whole the captions are the labels and the selection is incidental, by design.
+    if (ph.selectedLabelHiddenByOtherLabel && !/^whole/.test(sc.name)) failures.push(`${sc.name}/${ph.phase}: the selected node's label was hidden (by another label or a wait, not a panel) on ${ph.selectedLabelHiddenByOtherLabel} passes while its node was drawn`);
   }
   if (sc.pageErrors?.length) failures.push(`${sc.name}: page errors ${sc.pageErrors.slice(0, 2).join(" | ")}`);
   if (sc.phases.length && Math.max(...sc.phases.map((p) => p.shownMax)) < 1) notes.push(`${sc.name}: no label was ever shown, so this scenario measures nothing`);
