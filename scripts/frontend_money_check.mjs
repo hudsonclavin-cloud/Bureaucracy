@@ -98,7 +98,7 @@ const check = (name, ok, detail) => { if (!ok) failures.push(`${name}: ${detail}
 // Money as the panel prints it, derived here from the number: whole dollars,
 // thousands separators, a true minus (U+2212) in front of the dollar sign.
 const money = (value) => `${value < 0 ? "\u2212" : ""}$${Math.round(Math.abs(value)).toLocaleString("en-US")}`;
-const expectedLabel = (part) => `${part.name} \u2014 ${money(part.amount)}`;
+const expectedLabel = (part) => `${part.name}: ${money(part.amount)}`;
 
 try {
   const browser = await chromium.launch({

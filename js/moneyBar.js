@@ -63,13 +63,14 @@ export function moneyBarParts(node) {
 
 // One part's label: the printed name and the exact amount, nothing else.
 export function moneyBarLabel(part) {
-  return `${String(part.name || "unnamed part")} \u2014 ${formatMoneyBarAmount(part.amount)}`;
+  return `${String(part.name || "unnamed part")}: ${formatMoneyBarAmount(part.amount)}`;
 }
 
 function describePart(part) {
   const landing = LANDING[part.where] || LANDING.none;
   const name = String(part.nodeName || part.nodeId || "a node");
-  const kind = KIND_WORDS[part.kind] || KIND_WORDS.line;
+  // A kind this file does not know is given no description of what it is.
+  const kind = KIND_WORDS[part.kind] || "A figure from the statement";
   return `${moneyBarLabel(part)}. ${kind}; ${landing.words(name)}.`;
 }
 
