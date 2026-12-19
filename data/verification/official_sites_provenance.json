@@ -3818,15 +3818,15 @@
   "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it."
  },
  "leg-senate-cmte-foreign-relations": {
-  "url": "https://www.foreign.senate.gov/about/subcommittees#western-hemisphere-transnational-crime-civilian-security-democracy-human-rights-global-womens-issues",
+  "url": "https://www.foreign.senate.gov/about/subcommittees#state-department-usaid-management-international-operations-bilateral-international-development",
   "source": "agent_nomination",
   "role": "own_site",
-  "nominatedFor": "leg-senate-cmte-foreign-relations",
-  "basis": "Correction of an earlier nomination. This URL is the Committee on Foreign Relations' own subcommittees page on its own site, not a page of a parent that lists this unit; the earlier record filed it as parent_listing (or nominated it for another role) in error, which put it under the wrong key. Re-nominated as this unit's own site. Fetched and read 2026-12-19 in the 2026-12-19 probe of the page; the verifier decides by label as ever.",
+  "basis": "Fetched live: the committee's subcommittees page carries an <h2> heading with this subcommittee's exact name (minor comma difference) at the matching anchor id.",
   "confidence": "likely",
-  "run": "s4b-2026-12-19",
-  "nominatedAt": "2026-12-19T07:51:00Z",
-  "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it."
+  "run": "recheck1",
+  "nominatedAt": "2026-09-13T21:58:58Z",
+  "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it.",
+  "nominatedFor": "leg-senate-cmte-foreign-relations-sub-state-department-usaid-management-international-operations-bilateral-international-development"
  },
  "exec-dept-doc-bureau-industry-security": {
   "url": "https://www.bis.gov/",
@@ -3972,14 +3972,14 @@
   "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it."
  },
  "exec-ind-nara": {
-  "url": "https://www.archives.gov/presidential-libraries",
+  "url": "https://www.archives.gov/about/organization",
   "source": "agent_nomination",
   "role": "own_site",
   "nominatedFor": "exec-ind-nara",
-  "basis": "Correction of an earlier nomination. This URL is the National Archives' own page on the presidential libraries it runs, not a page of a parent that lists this unit; the earlier record filed it as parent_listing (or nominated it for another role) in error, which put it under the wrong key. Re-nominated as this unit's own site. Fetched and read 2026-12-19 in the 2026-12-19 probe of the page; the verifier decides by label as ever.",
+  "basis": "leadership page labels 3 of the organisation's 11 checkable post titles in page content (3 not yet confirmed): 'Archivist of the United States' as 'Archivist of the United States'; 'Deputy Archivist' as 'Deputy Archivist of the United States'; 'General Counsel' as 'General Counsel'",
   "confidence": "likely",
-  "run": "s4b-2026-12-19",
-  "nominatedAt": "2026-12-19T07:51:00Z",
+  "run": "leadership-2026-09-21",
+  "nominatedAt": "2026-09-21T03:51:27Z",
   "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it."
  },
  "exec-ind-nsf-engineering-eng": {
@@ -4051,12 +4051,12 @@
  "leg-support-aoc": {
   "url": "https://www.aoc.gov/explore-capitol-campus/buildings-grounds",
   "source": "agent_nomination",
-  "role": "own_site",
-  "nominatedFor": "leg-support-aoc",
-  "basis": "Correction of an earlier nomination. This URL is the Architect of the Capitol's own buildings-and-grounds index, not a page of a parent that lists this unit; the earlier record filed it as parent_listing (or nominated it for another role) in error, which put it under the wrong key. Re-nominated as this unit's own site. Fetched and read 2026-12-19 in the 2026-12-19 probe of the page; the verifier decides by label as ever.",
+  "role": "parent_listing",
+  "nominatedFor": "leg-support-aoc-capitol-power-plant",
+  "basis": "AOC's own Buildings & Grounds index, probed the same day (2,318 readable characters): the label test matches \"Capitol Power Plant\" in content there too. A second, shallower page on the same host, so if the dedicated page moves this one still names the unit.",
   "confidence": "likely",
-  "run": "s4b-2026-12-19",
-  "nominatedAt": "2026-12-19T07:51:00Z",
+  "run": "probe-15",
+  "nominatedAt": "2026-09-18T21:55:31Z",
   "note": "A candidate page to fetch. Not evidence: the verifier decides by reading it."
  },
  "exec-ind-cia": {

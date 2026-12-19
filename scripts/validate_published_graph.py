@@ -8390,6 +8390,37 @@ def placement_urls_read_violations(nodes, tree_parents, label, evidence_path=Non
     return out
 
 
+def placement_checkable_violations(nodes, tree_parents, label, sites=None):
+    """`placementCheckable: false` is stamped exactly where the exporter stamps it.
+
+    The exporter marks an organisation "could not be checked" only when it carries
+    no placement claim and its tree parent has no entry in `official_sites.json`.
+    So the stamp beside a parent that HAS pages on record is a lie about what was
+    tried, and a node with no claim and no such parent that lacks the stamp reads
+    as "no evidence recorded" where the truth is "no page to check against".
+    """
+    if sites is None:
+        sites = official_sites_for_placement()
+    if sites is None:
+        return []
+    out = []
+    for node in nodes:
+        node_id = str(node.get("id") or "")
+        parent = tree_parents.get(node_id)
+        if not parent or "position" in str(node.get("type") or "").casefold():
+            continue
+        stamped = node.get("placementCheckable") is False
+        expected = node.get("placementVerified") is None and str(parent) not in sites
+        if stamped and not expected:
+            if node.get("placementVerified") is not None:
+                out.append("{} is marked placement-uncheckable though it carries a placement claim".format(label(node)))
+            else:
+                out.append("{} is marked placement-uncheckable though its parent has pages on record".format(label(node)))
+        elif expected and not stamped:
+            out.append("{} has no placement claim and its parent has no page on record, but is not marked placement-uncheckable".format(label(node)))
+    return out
+
+
 def placement_page_on_record_violations(nodes, tree_parents, label, sites=None):
     """A page-derived placement claim needs its page on record for the tree parent.
 
@@ -11511,7 +11542,7 @@ def name_decisions_standing(nodes):
         else:
             standing.add(node_id)
             continue
-        if node is not None and node.get("verificationFailure"):
+        if source == "name_decisions" or (node is not None and node.get("verificationFailure")):
             stale[node_id] = why
     return standing, stale
 
@@ -12602,6 +12633,10 @@ def main(argv):
     gate.check(
         "the pages a not-listed placement read are exactly the committed record's own that the exporter publishes and the parent still files, and never beside a listing",
         placement_urls_read_violations(nodes, tree_parents, label),
+    )
+    gate.check(
+        "placementCheckable is false exactly where the parent has no page on record and the node carries no placement claim",
+        placement_checkable_violations(nodes, tree_parents, label),
     )
     gate.check(
         "a placement that rests on a parent's page cites a page still on record under that parent",
@@ -13987,6 +14022,11 @@ def main(argv):
     open_negatives = [n for n in neither if n not in decided_negatives]
     print("  evidence gap         : {:,} of {:,} current organisations carry neither a verification method nor a recorded reason, or were checked and not found and left undecided (criterion 3); {:,} more were checked and not found and carry a standing decision to keep the name".format(
         len(open_negatives), len(current_orgs), len(decided_negatives)))
+    gate.check(
+        "every name decision still explains a negative the node it names carries",
+        ["{}: {}".format(k, v) for k, v in sorted(stale_decisions.items()) if k in {str(n.get("id")) for n in nodes}],
+    )
+    print("  name decisions       : {:,} row(s) stand, each beside a negative they explain".format(len(standing)))
     if stale_decisions:
         print("  stale decisions      : {:,} decision row(s) no longer stand against the graph: {}".format(len(stale_decisions), sorted(stale_decisions)[:5]))
     # Positions are 85% of this graph and carried no evidence of any kind

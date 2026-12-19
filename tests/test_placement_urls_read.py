@@ -238,6 +238,33 @@ class GateTests(unittest.TestCase):
         self.assertIn("placementUrl", out)
         self.assertIn("not a page on record under its parent", out)
 
+    def test_placement_checkable_false_beside_a_parent_with_pages_is_refused(self) -> None:
+        graph = json.loads(json.dumps(self.graph))
+        nodes = index_tree(graph)[0]
+        nodes["exec-dept-doe"]["placementCheckable"] = False   # its parent (executive-branch) has no entry: expected
+        code, out = self._gate(graph)
+        self.assertEqual(code, 0, out)
+        bad = json.loads(json.dumps(self.graph))
+        index_tree(bad)[0]["doe-science"].pop("placementVerified")
+        index_tree(bad)[0]["doe-science"]["placementCheckable"] = False   # parent has pages
+        code, out = self._gate(bad)
+        self.assertEqual(code, 1, out)
+        self.assertIn("though its parent has pages on record", out)
+
+    def test_a_node_with_no_claim_and_no_parent_page_must_carry_the_stamp(self) -> None:
+        graph = json.loads(json.dumps(self.graph))
+        index_tree(graph)[0]["exec-dept-doe"].pop("placementCheckable", None)
+        code, out = self._gate(graph)
+        self.assertEqual(code, 1, out)
+        self.assertIn("not marked placement-uncheckable", out)
+
+    def test_the_stamp_beside_a_placement_claim_is_refused(self) -> None:
+        graph = json.loads(json.dumps(self.graph))
+        index_tree(graph)[0]["doe-nnsa"]["placementCheckable"] = False
+        code, out = self._gate(graph)
+        self.assertEqual(code, 1, out)
+        self.assertIn("though it carries a placement claim", out)
+
     def test_a_record_for_a_different_parent_does_not_license_the_field(self) -> None:
         other = json.loads(json.dumps(self.records))
         other["doe-nnsa"]["placement"]["parentId"] = "legislative-branch"
@@ -305,3 +332,26 @@ class OffRecordApplyTests(unittest.TestCase):
         self.assertEqual(stats["placements_page_off_record"], 1)
         nodes, _ = self._apply({"doe-science": _record(_listed())}, {"exec-dept-doe": [PARENT_PAGE]})
         self.assertIs(nodes["doe-science"]["placementVerified"], True)
+
+
+class PublishedGraphPlacementTests(unittest.TestCase):
+    """The committed graph against the committed sites file, not the synthetic fixtures'."""
+
+    def test_the_committed_graph_satisfies_the_sites_mirrors(self) -> None:
+        graph_path = Path(__file__).resolve().parents[1] / "output" / "graph.json"
+        if not graph_path.exists():
+            self.skipTest("no published graph")
+        graph = json.loads(graph_path.read_text(encoding="utf-8"))
+        nodes, parents = [], {}
+        stack = [(graph, None)]
+        while stack:
+            node, parent = stack.pop()
+            nodes.append(node)
+            parents[str(node.get("id"))] = parent
+            stack.extend((c, str(node.get("id"))) for c in node.get("children") or [])
+        sites = gate.official_sites_for_placement(gate.PROJECT_ROOT / "data" / "verification" / "official_sites.json")
+        self.assertTrue(sites)
+        label = lambda n: str(n.get("id"))
+        self.assertEqual(gate.placement_checkable_violations(nodes, parents, label, sites=sites), [])
+        self.assertEqual(gate.placement_page_on_record_violations(nodes, parents, label, sites=sites), [])
+        self.assertEqual(gate.placement_urls_read_violations(nodes, parents, label, sites=sites), [])

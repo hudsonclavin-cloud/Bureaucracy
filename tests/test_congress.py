@@ -10,6 +10,7 @@ import unittest
 import uuid
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 from data_pipeline.exporter.build_graph import build_graph, index_tree
 from data_pipeline.verification.congress import (
@@ -416,6 +417,9 @@ class HouseTests(unittest.TestCase):
                 self.assertNotIn(field, nodes[node_id])
         self.assertNotIn("house_clerk_committee_list", nodes["leg-house-cmte-armed-services-sub-readiness"].get("sourceTypes") or [])
 
+    # A synthetic graph carries a real id ("House Committees") with no negative; the committed decision rows are not about it.
+    @mock.patch("scripts.validate_published_graph.NAME_DECISIONS_TABLE", Path("/nonexistent/name_decisions.json"))
+    @mock.patch("scripts.validate_published_graph.NAME_DECISIONS_DISPOSITIONS", Path("/nonexistent/list_dispositions.json"))
     def test_the_gate_accepts_the_clerk_s_claims_and_refuses_them_without_the_clerk_s_url(self) -> None:
         base = self.tmp / "base.json"; base.write_text(json.dumps(HOUSE_BASE), encoding="utf-8")
         tree = json.loads(json.dumps(HOUSE_BASE)); node_map, parent_map = index_tree(tree)

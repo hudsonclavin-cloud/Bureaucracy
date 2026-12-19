@@ -618,6 +618,32 @@ class SupersededFilingTests(unittest.TestCase):
         self.assertEqual((moved[0]["from"], moved[0]["to"], moved[0]["node"]), ("grp", "cmte", "cmte"))
         self.assertEqual((moved[0]["earlierRole"], moved[0]["latestRole"]), ("parent_listing", "own_site"))
 
+    def test_a_destination_record_for_a_different_url_is_not_overwritten(self) -> None:
+        sites = {"grp": [self.URL], "cmte": ["https://cmte.house.gov/about"]}
+        other = {"url": "https://cmte.house.gov/about", "role": "own_site", "nominatedFor": "cmte"}
+        provenance = {"grp": {"url": self.URL, "role": "parent_listing", "nominatedFor": "cmte"}, "cmte": dict(other)}
+        history = self.history(self.rec("cmte", "parent_listing", "2026-09-13"), self.rec("cmte", "own_site", "2026-12-19"))
+        moved, _ = nominate.refile_superseded(sites, history, self.PARENTS, self.BY_ID, provenance)
+        self.assertEqual(len(moved), 1)
+        self.assertEqual(sites["cmte"], ["https://cmte.house.gov/about", self.URL])
+        self.assertEqual(provenance["cmte"], other)
+        self.assertNotIn("grp", provenance)
+
+    def test_a_destination_record_for_this_same_url_is_replaced_by_the_latest(self) -> None:
+        sites = {"grp": [self.URL], "cmte": [self.URL]}
+        provenance = {"cmte": {"url": self.URL, "role": "old", "nominatedFor": "cmte"}}
+        history = self.history(self.rec("cmte", "parent_listing", "2026-09-13"), self.rec("cmte", "own_site", "2026-12-19"))
+        nominate.refile_superseded(sites, history, self.PARENTS, self.BY_ID, provenance)
+        self.assertEqual(provenance["cmte"]["role"], "own_site")
+
+    def test_a_destination_record_for_this_url_nominated_for_another_node_is_kept(self) -> None:
+        sites = {"grp": [self.URL], "cmte": [self.URL]}
+        theirs = {"url": self.URL, "role": "own_site", "nominatedFor": "other"}
+        provenance = {"cmte": dict(theirs)}
+        history = self.history(self.rec("cmte", "parent_listing", "2026-09-13"), self.rec("cmte", "own_site", "2026-12-19"))
+        nominate.refile_superseded(sites, history, self.PARENTS, self.BY_ID, provenance)
+        self.assertEqual(provenance["cmte"], theirs)
+
     def test_the_other_direction_own_site_corrected_to_parent_listing_moves_it_up(self) -> None:
         sites = {"cmte": [self.URL]}
         history = self.history(self.rec("cmte", "own_site", "2026-09-13"), self.rec("cmte", "parent_listing", "2026-12-19"))

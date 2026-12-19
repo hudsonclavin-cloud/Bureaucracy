@@ -8,39 +8,12 @@
  ],
  "decisions": [
   {
-   "nodeId": "exec-independent",
-   "name": "Independent Establishments & Government Corporations",
-   "kind": "graphs_own_grouping",
-   "basis": "The graph's own grouping of the independent establishments and government corporations; the government prints no body of that name, and the page read for it (NARA's presidential-libraries index) is a page about one of its children.",
-   "url": "https://www.archives.gov/presidential-libraries",
-   "observed": "Presidential Libraries and Museums of the National Archives | National Archives",
-   "addedOn": "2026-10-26"
-  },
-  {
-   "nodeId": "jud-support",
-   "name": "Judicial Support Organizations",
-   "kind": "graphs_own_grouping",
-   "basis": "The graph's own grouping of the judicial branch's support organisations (the Administrative Office, the Federal Judicial Center, the Sentencing Commission); no official document names the set.",
-   "url": "https://www.uscourts.gov/about-federal-courts/defender-services",
-   "observed": "Defender Services",
-   "addedOn": "2026-10-26"
-  },
-  {
    "nodeId": "jud-specialized",
    "name": "Specialized Federal Courts",
    "kind": "graphs_own_grouping",
    "basis": "The graph's own grouping of the specialized federal courts; uscourts.gov's 'Court Role and Structure' page, the page read for it, describes them and does not use this name.",
    "url": "https://www.uscourts.gov/about-federal-courts/court-role-and-structure",
    "observed": "Court Role and Structure",
-   "addedOn": "2026-10-26"
-  },
-  {
-   "nodeId": "leg-support",
-   "name": "Congressional Support Agencies",
-   "kind": "graphs_own_grouping",
-   "basis": "The graph's own grouping of the congressional support agencies; the Government Manual and the agencies' own pages name the agencies, not the set.",
-   "url": "https://www.aoc.gov/explore-capitol-campus/buildings-grounds",
-   "observed": "Buildings & Grounds",
    "addedOn": "2026-10-26"
   },
   {
@@ -56,10 +29,11 @@
    "nodeId": "leg-house-committees",
    "name": "House Committees",
    "kind": "graphs_own_grouping",
-   "basis": "The graph's own grouping of the House's committees; the Clerk's list prints each committee and no body that contains them all.",
-   "url": "https://rules.house.gov/about/subcommittees",
-   "observed": "Subcommittees",
-   "addedOn": "2026-10-26"
+   "basis": "The graph's own grouping of the House's committees; the House's own list of its committees (www.house.gov/committees) labels each committee and no body that contains them all, and the Clerk's list prints each committee likewise.",
+   "url": "https://www.house.gov/committees",
+   "observed": "Committees | house.gov",
+   "addedOn": "2026-10-26",
+   "updatedOn": "2026-12-19"
   },
   {
    "nodeId": "leg-senate-admin",

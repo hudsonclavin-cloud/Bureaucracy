@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-19T07:54:25.505636+00:00",
+  "timestamp": "2026-12-19T08:18:06.013069+00:00",
   "mode": "offline_regeneration",
   "note": "Rebuilt from the curated base graph and the Treasury anchor already published; no crawler ran. See scripts/regenerate_published_graph.py.",
   "nodes_before": 5498,
@@ -734,10 +734,10 @@
       "stamped": 165,
       "kinds": {
         "name_too_generic": 8,
-        "page_read_does_not_name_it": 57,
+        "page_read_does_not_name_it": 56,
         "curated_count_label": 11,
         "no_public_page_known": 8,
-        "editorial_grouping": 23,
+        "editorial_grouping": 24,
         "host_refuses_crawler": 29,
         "not_on_a_gov_host": 29
       },

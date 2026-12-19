@@ -213,6 +213,18 @@ Do not edit by hand. `docs/DEFINITION_OF_DONE.md` Part 2 ("Change history"), cri
 
 ## Builds, newest first
 
+### 2026-12-19T08:18:06.013069+00:00 — within the budget
+
+the Treasury anchor is still the statement of 2026-09-30; 5,527 nodes before and 5,527 after (0 added, 0 removed, 0 newly marked replaced, 0 renamed); 0 measured costs moved, 0 gained a measured figure, 0 lost one; 0 estimates moved; pay claims 1,258 -> 1,258 (0 added, 0 withdrawn, 0 changed figure); verification or placement methods: 0 added, 0 withdrawn, 0 changed; within the change budget.
+
+- `node_count_drops`: ok — 5,527 nodes before, 5,527 after; 0 removed
+- `anchor_lost`: ok — anchor record date after: 2026-09-30
+- `anchor_period_goes_backwards`: ok — anchor 2026-09-30 -> 2026-09-30
+- `measured_cost_moved_without_a_new_statement`: ok — the statement is unchanged (2026-09-30) and 0 measured costs moved
+- `pay_claims_withdrawn_above_5_percent`: ok — 0 of 1,258 pay claims withdrawn (0.0%; the limit is 5%)
+- `rebuilt_without_a_statement`: ok — the build read a statement
+- `anchor_fiscal_year_changes`: ok — the anchor stays in fiscal year 2026
+
 ### 2026-12-19T07:54:25.505636+00:00 — within the budget
 
 the Treasury anchor is still the statement of 2026-09-30; 5,527 nodes before and 5,527 after (0 added, 0 removed, 0 newly marked replaced, 0 renamed); 0 measured costs moved, 0 gained a measured figure, 0 lost one; 0 estimates moved; pay claims 1,258 -> 1,258 (0 added, 0 withdrawn, 0 changed figure); verification or placement methods: 11 added, 4 withdrawn, 3 changed; within the change budget.
@@ -330,10 +342,6 @@ the Treasury anchor is still the statement of 2026-09-30; 5,527 nodes before and
 - `measured_cost_moved_without_a_new_statement`: ok — the statement is unchanged (2026-09-30) and 0 measured costs moved
 - `pay_claims_withdrawn_above_5_percent`: ok — 0 of 1,258 pay claims withdrawn (0.0%; the limit is 5%)
 - `rebuilt_without_a_statement`: ok — the build read a statement
-
-Sources whose copy changed:
-
-- `opm_fwd_employment`: — → 2026-08-31 (current)
 
 ### 2026-11-03T17:26:15.598505+00:00 — within the budget
 

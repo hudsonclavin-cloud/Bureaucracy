@@ -712,7 +712,12 @@ def refile_superseded(sites, history, parents, by_id, provenance=None):
                 if url not in there:
                     there.append(url)
                     sites[new_key] = there
-                if tied or new_key not in provenance:
+                # One provenance record per key: write the destination's only where it holds
+                # none, or holds this same URL's. A record for a different URL still queued
+                # there is not this move's to overwrite.
+                held = provenance.get(new_key)
+                if held is None or (isinstance(held, dict) and held.get("url") == url
+                                    and held.get("nominatedFor", node_id) == node_id):
                     provenance[new_key] = {
                         "url": url, "source": "agent_nomination", "role": new.get("role"), "nominatedFor": node_id,
                         "basis": new.get("basis"), "confidence": new.get("confidence"),

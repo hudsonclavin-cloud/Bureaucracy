@@ -48,8 +48,32 @@ class RefusalTests(unittest.TestCase):
         nodes = [_node(), _node(id="n2", name="Other"), _node(id="n3", verificationFailure=None)]
         decided, refused = nd.decided_ids(nodes, rows)
         self.assertEqual(decided, {"n1"})
-        # only a node that still carries a negative reports a stale row
-        self.assertEqual(set(refused), {"n2"})
+        # a name-decision row is refused, and said so, whether or not its node still carries a negative
+        self.assertEqual(set(refused), {"n2", "n3"})
+        self.assertIn("no negative", refused["n3"])
+        # a list-disposition row on a node with no negative is the reconciliation's record, not a stale decision
+        ld = {"n3": _row(source="list_dispositions", kind="kept_the_committees_own_wording")}
+        self.assertEqual(nd.decided_ids([_node(id="n3", verificationFailure=None)], ld), (set(), {}))
+
+    def test_the_gate_mirror_reports_a_row_whose_node_has_no_negative_too(self):
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            table = Path(tmp) / "t.json"
+            table.write_text(json.dumps({"decisions": [
+                {"nodeId": "n1", "name": "Some Unit", "kind": "graphs_own_grouping", "basis": "b"},
+                {"nodeId": "n3", "name": "Some Unit", "kind": "graphs_own_grouping", "basis": "b"}]}), encoding="utf-8")
+            none = Path(tmp) / "none.json"
+            table2 = Path(tmp) / "d.json"
+            table2.write_text(json.dumps({"curatedNames": [{"nodeId": "n3", "name": "Some Unit", "disposition": "kept_the_committees_own_wording", "basis": "b"}]}), encoding="utf-8")
+            nodes = [_node(), _node(id="n3", verificationFailure=None)]
+            with mock.patch.object(gate, "NAME_DECISIONS_TABLE", table), mock.patch.object(gate, "NAME_DECISIONS_DISPOSITIONS", none):
+                standing, stale = gate.name_decisions_standing(nodes)
+            self.assertEqual(standing, {"n1"})
+            self.assertEqual(set(stale), {"n3"})
+            self.assertIn("no negative", stale["n3"])
+            with mock.patch.object(gate, "NAME_DECISIONS_TABLE", none), mock.patch.object(gate, "NAME_DECISIONS_DISPOSITIONS", table2):
+                self.assertEqual(gate.name_decisions_standing([_node(id="n3", verificationFailure=None)]), (set(), {}))
 
 
 class ClassTests(unittest.TestCase):

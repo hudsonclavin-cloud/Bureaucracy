@@ -85,6 +85,10 @@ def decided_ids(nodes: Iterable[dict[str, Any]], rows: dict[str, dict[str, Any]]
         why = refusal(row, by_id.get(node_id))
         if why is None:
             decided.add(node_id)
-        elif node_id in by_id and by_id[node_id].get("verificationFailure"):
+        elif row["source"] == "name_decisions" or (node_id in by_id and by_id[node_id].get("verificationFailure")):
+            # A name-decision row that does not stand is reported even where its node
+            # carries no negative (it explains nothing). A list-disposition row on a node
+            # with no negative is the list reconciliation's record (criterion 4a), not a
+            # decision about a negative, so it is reported only while a negative exists.
             refused[node_id] = why
     return decided, refused

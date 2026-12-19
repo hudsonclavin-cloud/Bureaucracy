@@ -83161,19 +83161,15 @@
           "costVerificationReason": "estimated_from_parent",
           "costSourceCount": 0,
           "verificationNoDocument": {
-            "kind": "page_read_does_not_name_it",
+            "kind": "editorial_grouping",
             "basis": "nomination_ledger",
             "name": "Congressional Support Agencies",
-            "recordedAt": "2026-09-20T23:44:26Z",
+            "recordedAt": "2026-12-19T08:14:42Z",
             "ledger": {
-              "file": "source-sweep-2026-09-20.jsonl",
-              "run": "sweep-2026-09-20"
+              "file": "source-s4c-2026-12-19.jsonl",
+              "run": "s4c-2026-12-19"
             },
-            "note": "house.gov does name this exact grouping, just not by the curated umbrella term; this is a curated-name problem, not a missing page, and it is this node's own page (own_site), not a parent's.",
-            "probe": {
-              "url": "https://www.aoc.gov/explore-capitol-campus/buildings-grounds",
-              "verdict": "read_not_labelled"
-            }
+            "note": "A curated umbrella over the congressional support agencies (the Architect of the Capitol, the Government Accountability Office, the Congressional Budget Office, the Government Publishing Office, the Capitol Police and the others it carries). The Government Manual and each agency's own pages name the agencies individual"
           },
           "costNoDocument": {
             "kind": "no_held_document_names_it",
