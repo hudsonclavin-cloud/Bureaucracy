@@ -324,12 +324,12 @@ def test_only_a_page_confirmed_post_is_told_its_reading_is_shown_above():
             {"type": "Position"},
         ]
     )
-    assert "that one reading is shown above" in page
-    assert "page" not in manual and "document named above" in manual
+    assert "that one reading is recorded as evidence the post exists" in page
+    assert "page" not in manual and "the document that names it" in manual
     assert nothing == "No evidence recorded for where this post sits in the hierarchy"
     panel = _function(UI, "renderPlacementLine")
     assert 'isPosition && data.verificationMethod === "name_labelled_on_its_organisations_official_page"' in panel
-    assert panel.count("shown above as evidence the post exists") == 1
+    assert panel.count("recorded as evidence the post exists") == 1
     assert "no evidence recorded for where this post sits in the hierarchy" in panel
 
 

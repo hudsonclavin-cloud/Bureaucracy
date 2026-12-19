@@ -717,7 +717,7 @@ function renderBreadcrumb(nodeObj) {
     // would read as more than any hop carries.
     if (index > 0 && !item.data.isCandidate) {
       const mark = placementMark(item.data);
-      marksUsed.set(mark.glyph, mark.label);
+      marksUsed.set(mark.label, mark.glyph);
       const badge = document.createElement("span");
       badge.className = "bc-mark";
       badge.setAttribute("role", "img");
@@ -732,25 +732,47 @@ function renderBreadcrumb(nodeObj) {
     fragment.appendChild(crumb);
   });
   dom.breadcrumb.appendChild(fragment);
+  // Where the chips scroll sideways (a phone), the unit the reader is on is the last one.
+  dom.breadcrumb.scrollLeft = dom.breadcrumb.scrollWidth;
   renderBreadcrumbKey(marksUsed);
 }
 
 // One line saying what each mark above means, listing only the marks on this
 // path. The marks are per hop; the line says so and claims nothing for the path.
 function renderBreadcrumbKey(marksUsed) {
-  let key = document.getElementById("bc-key");
-  if (!key) {
-    key = document.createElement("div");
+  let wrap = document.getElementById("bc-key-wrap");
+  if (!wrap) {
+    wrap = document.createElement("details");
+    wrap.id = "bc-key-wrap";
+    const summary = document.createElement("summary");
+    summary.textContent = "What the marks mean";
+    const key = document.createElement("div");
     key.id = "bc-key";
-    dom.breadcrumb.parentElement.appendChild(key);
+    wrap.append(summary, key);
+    // Open on a wide screen, closed on a phone, until the reader chooses.
+    wrap.addEventListener("toggle", () => {
+      if (!wrap.dataset.auto) wrap.dataset.touched = "1";
+      delete wrap.dataset.auto;
+    });
+    dom.breadcrumb.parentElement.appendChild(wrap);
   }
+  const key = document.getElementById("bc-key");
   if (!marksUsed.size) {
     key.textContent = "";
-    key.style.display = "none";
+    wrap.style.display = "none";
     return;
   }
-  key.style.display = "";
-  key.textContent = `Mark = that unit's own link to the one before it: ${[...marksUsed].map(([glyph, label]) => `${glyph} ${label}`).join(" · ")}`;
+  wrap.style.display = "";
+  if (!wrap.dataset.touched) {
+    const wantOpen = !(window.matchMedia && window.matchMedia("(max-width: 900px)").matches);
+    if (wrap.open !== wantOpen) {
+      wrap.dataset.auto = "1";
+      wrap.open = wantOpen;
+    }
+  }
+  // Keyed by meaning, one glyph per meaning; "; " separates entries so no mark
+  // doubles as punctuation.
+  key.textContent = `Mark = that unit's own link to the one before it: ${[...marksUsed].map(([label, glyph]) => `${glyph} ${label}`).join("; ")}`;
 }
 
 // "Sits under": the parent, one click away, and the one sentence this node's
@@ -2519,13 +2541,14 @@ function classifyPlacement(data) {
 
 // Why a parent has no page to read this link against, said only as far as the
 // PARENT's own published record goes. An "editorial_grouping" record is the one
-// that says the parent is this graph's own drawing. A parent with no source and
-// no record at all keeps the wording the page has always used for it.
+// that says the parent is this graph's own drawing. A parent with no record of
+// that kind is said only as far as the fields go: no official page is on record.
+// (A parent with no source and no record is NOT called a "curated grouping": 79
+// such links sit under 21 parents, 16 of them real, replaced VA networks.)
 function uncheckableParentKind(parentData) {
   const record = parentData && parentData.verificationNoDocument;
   const kind = record && typeof record === "object" ? String(record.kind || "") : "";
   if (kind === "editorial_grouping" || kind === "curated_count_label" || kind === "not_on_a_gov_host") return kind;
-  if (parentData && !kind && !(Array.isArray(parentData.sourceUrls) && parentData.sourceUrls.length)) return "unsourced";
   return "other";
 }
 
@@ -2533,15 +2556,16 @@ function uncheckableParentKind(parentData) {
 // glyph is never the only carrier (title and aria-label say it in words).
 const PLACEMENT_MARKS = {
   verified: { glyph: "✓", label: "its parent's official page lists it" },
-  verified_directory: { glyph: "✓", label: "an official list files it under its parent" },
-  not_listed: { glyph: "○", label: "its parent's page was read and does not list it; no claim either way" },
-  uncheckable: { glyph: "◇", label: "its parent has no page to read this link against" },
+  verified_directory: { glyph: "§", label: "an official list files it under its parent" },
+  not_listed: { glyph: "○", label: "its parent's page was read and does not list it, so no claim either way" },
+  uncheckable: { glyph: "◇", label: "no page of its parent was read for this link" },
   ancestor: { glyph: "↑", label: "a directory files it under a higher unit, not this parent" },
   disagreement: { glyph: "≠", label: "two sources disagree about its parent" },
-  post: { glyph: "·", label: "a post: placement is not claimed from the page that names it" },
+  post: { glyph: "—", label: "a post: no placement is claimed from the document that names it" },
+  postNone: { glyph: "∅", label: "no document names this post, so nothing is recorded for the link" },
   superseded: { glyph: "†", label: "a replaced unit" },
   accounting: { glyph: "Σ", label: "a Treasury accounting line, not an organisation" },
-  nothing: { glyph: "?", label: "nothing has checked this link" },
+  nothing: { glyph: "?", label: "no check of this link is recorded" },
 };
 
 function placementMark(data) {
@@ -2552,6 +2576,7 @@ function placementMark(data) {
   }
   if (state === "verified" || state === "verified_directory" || state === "not_listed" || state === "uncheckable" || state === "superseded") return PLACEMENT_MARKS[state];
   if (state === "receipts" || state === "accounting_line") return PLACEMENT_MARKS.accounting;
+  if (state === "post_none") return PLACEMENT_MARKS.postNone;
   if (state.startsWith("post_")) return PLACEMENT_MARKS.post;
   return PLACEMENT_MARKS.nothing;
 }
@@ -2591,6 +2616,24 @@ function renderPlacementLine(data, isRoot = false) {
     link.rel = "noopener";
     link.textContent = label;
     dom.verificationPlacement.appendChild(link);
+  };
+  // The page that was read, where the record names it, so a negative can be
+  // audited. Absent (an older graph), the sentence stands as it was.
+  const addPagesRead = () => {
+    const pages = Array.isArray(data.placementUrlsRead) ? data.placementUrlsRead.filter((url) => isHttpUrl(url)) : [];
+    if (!pages.length) return;
+    add(` · page${pages.length === 1 ? "" : "s"} read: `);
+    pages.forEach((url, index) => {
+      if (index > 0) add(", ");
+      let shown = hostnameOf(url);
+      try {
+        const path = new URL(url).pathname.replace(/\/$/, "");
+        if (path) shown += path.length > 36 ? `${path.slice(0, 34)}…` : path;
+      } catch (_error) {
+        /* hostname alone */
+      }
+      addLink(url, shown);
+    });
   };
   const kind = classifyPlacement(data);
   const isPosition = /position/i.test(String(data.type || ""));
@@ -2641,47 +2684,32 @@ function renderPlacementLine(data, isRoot = false) {
     // every page of the parent's site: real evidence, but not the page's own
     // account of itself, and the panel says which.
     const where = data.placementMatchedIn === "navigation" ? " in its site-wide navigation" : "";
-    add(sameRead ? `Placement: the same page read above lists it${where}${label} on ` : `Placement: its parent's official page lists it${where}${label} on `);
+    add(sameRead ? `Placement: the same page its existence check read lists it${where}${label} on ` : `Placement: its parent's official page lists it${where}${label} on `);
     if (isHttpUrl(data.placementUrl)) addLink(data.placementUrl, hostnameOf(data.placementUrl));
     else add("an official page");
     if (checked) add(` · checked ${checked}`);
   } else if (kind === "superseded") {
     const asOf = data.supersededOn ? ` as of ${data.supersededOn}` : "";
     add(`Placement: this unit is recorded as replaced${asOf}; where it sat is kept as part of the record of what the government used to be, and nothing here says the link holds now`);
+    if (data.placementVerified === false) addPagesRead();
   } else if (kind === "not_listed") {
     add(`Placement: its parent's official page was read${checked ? ` ${checked}` : ""} and does not list it as a heading or link — no claim either way`);
-    // The page that was read, where the record names it, so the negative can be
-    // audited. Absent (an older graph), the sentence above stands as it was.
-    const pages = Array.isArray(data.placementUrlsRead) ? data.placementUrlsRead.filter((url) => isHttpUrl(url)) : [];
-    if (pages.length) {
-      add(` · page${pages.length === 1 ? "" : "s"} read: `);
-      pages.forEach((url, index) => {
-        if (index > 0) add(", ");
-        let shown = hostnameOf(url);
-        try {
-          const path = new URL(url).pathname.replace(/\/$/, "");
-          if (path) shown += path.length > 36 ? `${path.slice(0, 34)}…` : path;
-        } catch (_error) {
-          /* hostname alone */
-        }
-        addLink(url, shown);
-      });
-    }
+    addPagesRead();
   } else if (isPosition && data.verificationMethod === "name_labelled_on_its_organisations_official_page") {
     // Positions ARE checked against a page now — their organisation's — but
-    // that read is published above as the post's existence and is never
+    // that read is published as the post's existence and is never
     // repeated here as separate evidence for the edge. Saying "not checked"
     // would be false; saying it was checked would imply a second finding.
     add(
       "Placement: not claimed separately — the page that names a post is its organisation's own,"
-      + " and that one reading is shown above as evidence the post exists, not a second time as evidence of where it sits",
+      + " and that one reading is recorded as evidence the post exists, not a second time as evidence of where it sits",
     );
   } else if (isPosition && data.verificationMethod) {
     // Confirmed by a list or an entry, not a page: no reading of a page to
     // point back at.
-    add("Placement: not claimed — the document named above is read as evidence the post exists, not as evidence of where it sits");
+    add("Placement: not claimed — the document that names it is read as evidence the post exists, not as evidence of where it sits");
   } else if (isPosition) {
-    // Nothing recorded names the post, so nothing is "shown above".
+    // Nothing recorded names the post, so there is no reading to refer to.
     add("Placement: no evidence recorded for where this post sits in the hierarchy");
   } else if (kind === "uncheckable") {
     const why = uncheckableParentKind(placementParentData);
@@ -2690,7 +2718,6 @@ function renderPlacementLine(data, isRoot = false) {
         editorial_grouping: "Placement: could not be checked — its parent is a grouping this graph draws, not a body a document lists, so no document is expected to state this link",
         curated_count_label: "Placement: could not be checked — its parent is a label this graph writes with a count in it, not a body a document lists, so no page was read for this link",
         not_on_a_gov_host: "Placement: could not be checked — its parent's page is not on a government host, so none was read for this link",
-        unsourced: "Placement: could not be checked — its parent is a curated grouping with no official page of its own",
         other: "Placement: could not be checked — its parent has no official page on record to read this link against",
       }[why],
     );

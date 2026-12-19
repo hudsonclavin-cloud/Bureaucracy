@@ -174,7 +174,7 @@ def test_placement_is_the_path_and_the_evidence_for_the_edge_separately():
         assert branch in ATLAS, branch
     for sentence in (
         "does not list it as a heading or link — no claim either way",
-        "Could not be checked — its parent is a curated grouping with no official page of its own",
+        "Could not be checked — its parent has no official page on record to read this link against",
         "No evidence recorded for where this sits in the hierarchy",
         "the two sources disagree, and neither is resolved",
         "Not claimed separately — the page that names a post is its organisation's own",

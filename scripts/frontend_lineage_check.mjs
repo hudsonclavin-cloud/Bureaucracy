@@ -97,6 +97,16 @@ const check = (name, ok, detail) => {
   if (!ok) failures.push(`${name}: ${detail}`);
 };
 const PER_STATE = Number(arg("--per-state", "3"));
+const SHOTS = arg("--shots", "");
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+const panelSentences = new Map();
+const shotDone = new Set();
+// The panel's and the directory's sentence compared as text: the "Placement: "
+// label, link arrows, spacing and the first letter's case are layout.
+const plain = (t) => {
+  const x = String(t).replace(/^Placement:\s*/, "").replace(/\s*↗/g, "").replace(/\s+/g, " ").trim();
+  return x.charAt(0).toLowerCase() + x.slice(1);
+};
 
 // ---- the served graph, flattened with each node's tree parent ----
 const graphJson = JSON.parse(fs.readFileSync(path.join(ROOT, "output", "graph.json"), "utf8"));
@@ -128,7 +138,6 @@ const DIRECTORY_METHODS = [
   "listed_under_committee_in_house_clerk_committee_list",
 ];
 const noDocKind = (n) => (n && n.verificationNoDocument && typeof n.verificationNoDocument === "object" ? String(n.verificationNoDocument.kind || "") : "");
-const hasSources = (n) => Array.isArray(n.sourceUrls) && n.sourceUrls.length > 0;
 function stateOf(n, p) {
   if (String(n.synthetic || "") === "treasury_receipts") return "receipts";
   if (n.type === "Treasury accounting line") return "accounting_line";
@@ -144,7 +153,6 @@ function stateOf(n, p) {
     if (k === "editorial_grouping") return "uncheckable_grouping";
     if (k === "curated_count_label") return "uncheckable_count_label";
     if (k === "not_on_a_gov_host") return "uncheckable_not_gov";
-    if (!k && !hasSources(p)) return "uncheckable_unsourced_parent";
     return "uncheckable_other";
   }
   return "nothing";
@@ -154,12 +162,14 @@ function markOf(n, p) {
   if (n.placementDirectoryDisagreement && typeof n.placementDirectoryDisagreement === "object") return "≠";
   const s = stateOf(n, p);
   if (!s.startsWith("verified") && n.placementDirectoryAncestor && typeof n.placementDirectoryAncestor === "object") return "↑";
-  if (s.startsWith("verified")) return "✓";
+  if (s === "verified") return "✓";
+  if (s === "verified_directory") return "§";
   if (s === "not_listed") return "○";
   if (s.startsWith("uncheckable")) return "◇";
   if (s === "superseded") return "†";
   if (s === "receipts" || s === "accounting_line") return "Σ";
-  if (s.startsWith("post_")) return "·";
+  if (s === "post_none") return "∅";
+  if (s.startsWith("post_")) return "—";
   return "?";
 }
 // The sentence a node's fields support, as patterns.
@@ -171,7 +181,7 @@ function expectation(n, p) {
   const claimWords = [/\blists it\b/, /\bverified\b/i, /files it under its parent/, /carries it under its/];
   switch (s) {
     case "verified": {
-      must.push(/^Placement: (its parent's official page|the same page read above) lists it/);
+      must.push(/^Placement: (its parent's official page|the same page its existence check read) lists it/);
       must.push(nav ? /lists it in its site-wide navigation/ : null);
       if (!nav) never.push(/site-wide navigation/);
       if (n.placementMatchedText) must.push(new RegExp(`as "${n.placementMatchedText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
@@ -204,7 +214,7 @@ function expectation(n, p) {
       never.push(...claimWords);
       break;
     case "post_document":
-      must.push(/^Placement: not claimed — the document named above/);
+      must.push(/^Placement: not claimed — the document that names it is read as evidence the post exists/);
       never.push(...claimWords);
       break;
     case "post_none":
@@ -221,10 +231,6 @@ function expectation(n, p) {
       break;
     case "uncheckable_not_gov":
       must.push(/^Placement: could not be checked — its parent's page is not on a government host/);
-      never.push(...claimWords);
-      break;
-    case "uncheckable_unsourced_parent":
-      must.push(/^Placement: could not be checked — its parent is a curated grouping with no official page of its own/);
       never.push(...claimWords);
       break;
     case "uncheckable_other":
@@ -244,6 +250,9 @@ function expectation(n, p) {
     must.push(/the two sources disagree, and neither is resolved/);
     must.push(new RegExp(`files it under "${String(n.placementDirectoryDisagreement.listedUnder).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}", not under its parent here`));
   }
+  // No sentence may point at a position on the page, and none may call a
+  // parent a "curated grouping" (no field says so for most parents).
+  never.push(/\babove\b|\bbelow\b/, /curated grouping/);
   return { state: s, must: must.filter(Boolean), never };
 }
 
@@ -270,10 +279,23 @@ const spread = (list, k) => {
   return [...new Set(out)];
 };
 const picked = [];
+const nameCounts = new Map();
+for (const r of rows) nameCounts.set(r.node.name, (nameCounts.get(r.node.name) || 0) + 1);
+// Reachable in the Directory: within its six generations and named uniquely.
+const reachable = (r) => r.depth <= 6 && nameCounts.get(r.node.name) === 1;
 for (const [k, list] of [...buckets].sort()) {
   measurements.states[k] = list.length;
   if (list.length < 2) measurements.states[`${k} (fewer than two in the data)`] = list.length;
   for (const r of spread(list, PER_STATE)) if (!picked.some((x) => x.node.id === r.node.id)) picked.push({ ...r, why: k });
+  // Two the Directory can open, so both views can be compared on every class.
+  let extra = picked.filter((x) => x.why === k && reachable(x)).length;
+  for (const r of list) {
+    if (extra >= 2) break;
+    if (reachable(r) && !picked.some((x) => x.node.id === r.node.id)) {
+      picked.push({ ...r, why: k });
+      extra += 1;
+    }
+  }
 }
 
 try {
@@ -282,28 +304,32 @@ try {
     headless: true,
     args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox"],
   });
-  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   const pageErrors = [];
-  page.on("pageerror", (error) => pageErrors.push(String(error)));
-  if (SIMULATE_URLS_READ) {
-    await page.route("**/output/graph.min.json", async (route) => {
-      const served = JSON.parse(fs.readFileSync(path.join(ROOT, "output", "graph.min.json"), "utf8"));
-      stampUrls(served);
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(served) });
-    });
-  }
-  await page.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(
-    () => window.__bureaucracy_ui_loaded__ && (() => { const el = document.getElementById("loading"); return !el || getComputedStyle(el).opacity === "0"; })(),
-    null,
-    { timeout: 90000 },
-  );
-  await page.waitForTimeout(1500);
-  // The first-visit "How to read this" modal covers the page until closed.
-  if (await page.locator("#reading-guide.open").count()) {
-    await page.locator("#btn-reading-guide-close").click();
-    await page.waitForTimeout(300);
-  }
+  const openPage = async (viewport) => {
+    const pg = await browser.newPage({ viewport });
+    pg.on("pageerror", (error) => pageErrors.push(String(error)));
+    if (SIMULATE_URLS_READ) {
+      await pg.route("**/output/graph.min.json", async (route) => {
+        const served = JSON.parse(fs.readFileSync(path.join(ROOT, "output", "graph.min.json"), "utf8"));
+        stampUrls(served);
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(served) });
+      });
+    }
+    await pg.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: "domcontentloaded" });
+    await pg.waitForFunction(
+      () => window.__bureaucracy_ui_loaded__ && (() => { const el = document.getElementById("loading"); return !el || getComputedStyle(el).opacity === "0"; })(),
+      null,
+      { timeout: 90000 },
+    );
+    await pg.waitForTimeout(1500);
+    // The first-visit "How to read this" modal covers the page until closed.
+    if (await pg.locator("#reading-guide.open").count()) {
+      await pg.locator("#btn-reading-guide-close").click();
+      await pg.waitForTimeout(300);
+    }
+    return pg;
+  };
+  let page = await openPage({ width: 1400, height: 900 });
   const text = async (selector) => (await page.locator(selector).first().innerText()).trim();
   const settle = () => page.waitForTimeout(700);
   const selectId = async (id) => {
@@ -323,7 +349,7 @@ try {
     const parentName = (await page.locator("#btn-sits-under-parent").innerText()).trim();
     check(`${label} — the row names the tree parent`, parentName === p.name, `${JSON.stringify(parentName)} vs ${JSON.stringify(p.name)}`);
     const typeText = await text("#sits-under-parent-type");
-    check(`${label} — the row gives the parent's type`, p.type ? typeText.includes(String(p.type)) : true, typeText);
+    check(`${label} — the row gives the parent's type`, p.type ? typeText.toLowerCase().includes(String(p.type).toLowerCase()) : true, typeText);
     // The sentence: inside the row, and the same element the smoke check reads.
     const sentence = await text("#info-sits-under #verification-placement");
     const expected = expectation(n, p);
@@ -335,7 +361,8 @@ try {
       check(`${label} — no "verified" on a node with no listing`, !/verified/i.test(sentence), sentence);
     }
     // placementUrlsRead: named as links where the data carries it; not invented where it does not.
-    if (expected.state === "not_listed") {
+    panelSentences.set(String(n.id), sentence);
+    if (expected.state === "not_listed" || (expected.state === "superseded" && n.placementVerified === false)) {
       const urls = Array.isArray(n.placementUrlsRead) ? n.placementUrlsRead : [];
       const hrefs = await page.locator("#info-sits-under #verification-placement a").evaluateAll((els) => els.map((e) => e.href));
       if (urls.length) {
@@ -353,6 +380,12 @@ try {
     check(`${label} — a mark on every hop but the root`, marks.length === chain.length - 1, `${marks.length} marks`);
     marks.forEach((m, i) => {
       const hop = chain[i + 1];
+      // A count that does not match must be a recorded failure, not a crash that
+      // ends every remaining example.
+      if (!hop) {
+        check(`${label} — mark ${i + 1} has a hop to compare with`, false, `${marks.length} marks for ${chain.length} hops`);
+        return;
+      }
       check(`${label} — hop ${hop.node.name}: mark is the one its fields give`, m.glyph === markOf(hop.node, hop.parent), `${m.glyph} vs ${markOf(hop.node, hop.parent)}`);
       check(`${label} — hop ${hop.node.name}: mark has a title and aria-label`, Boolean(m.title && m.aria && m.title.length > 8 && m.aria.length > 8), JSON.stringify(m));
     });
@@ -360,6 +393,16 @@ try {
     check(`${label} — nothing states the path is verified`, !/verified path|path is verified|verified to the root|fully verified/i.test(lineage), lineage);
     const keyText = await page.locator("#bc-key").innerText().catch(() => "");
     check(`${label} — a one-line key is present`, marks.length === 0 || keyText.length > 10, keyText);
+    // One glyph, one meaning: no two meanings share a glyph in the key, and each
+    // mark on the path appears in the key with its own title's meaning.
+    const keyPairs = keyText.replace(/^Mark = [^:]*:\s*/, "").split("; ").map((e) => e.trim()).filter(Boolean);
+    const glyphsInKey = keyPairs.map((e) => e.split(" ")[0]);
+    check(`${label} — the key never gives one glyph two meanings`, new Set(glyphsInKey).size === glyphsInKey.length, keyText);
+    marks.forEach((m) => check(`${label} — the key carries the meaning of ${m.glyph}`, keyPairs.some((e) => e.startsWith(`${m.glyph} `) && m.title.endsWith(e.slice(m.glyph.length + 1))), `${m.title} | ${keyText}`));
+    if (SHOTS && !shotDone.has(r.why)) {
+      shotDone.add(r.why);
+      await page.screenshot({ path: path.join(SHOTS, `desktop_${r.why}.png`) });
+    }
 
     // Clicking the parent selects it, and its own row names ITS parent.
     await page.locator("#btn-sits-under-parent").click();
@@ -382,6 +425,94 @@ try {
   check("the root has no Sits under row", !(await page.locator("#info-sits-under").isVisible()), "visible");
   const rootLine = await text("#verification-placement");
   check("the root's placement line is still printed", /the root of the graph/.test(rootLine), rootLine);
+  // ---- the Directory says the same thing as the panel ----
+  await page.locator('.view-switch[data-view="atlas"]').click();
+  await page.waitForFunction(() => window.__atlas_loaded__ === true, null, { timeout: 30000 });
+  await page.check("#atlas-show-superseded");
+  measurements.directoryCompared = {};
+  for (const r of picked) {
+    if (!reachable(r) || !panelSentences.has(String(r.node.id))) continue;
+    const n = r.node;
+    const stateName = stateOf(n, r.parent);
+    if ((measurements.directoryCompared[stateName] || 0) >= 2) continue;
+    const label = `${stateName}: ${n.name} (${n.id}) in the Directory`;
+    await page.fill("#atlas-search", n.name);
+    await page.waitForTimeout(300);
+    const result = page.locator(`#atlas-search-results .atlas-result[data-result-id="${n.id}"]`);
+    if (!(await result.count())) {
+      check(`${label} — the Directory finds it`, false, "no search result");
+      continue;
+    }
+    await result.first().click();
+    await page.waitForTimeout(250);
+    const dd = await page.locator("#atlas-detail .detail-row", { has: page.locator("dt", { hasText: /^Placement$/ }) }).locator("dd").first().innerText();
+    check(`${label} — the same placement sentence as the panel`, plain(dd) === plain(panelSentences.get(String(n.id))), `directory: ${JSON.stringify(plain(dd))} | panel: ${JSON.stringify(plain(panelSentences.get(String(n.id))))}`);
+    measurements.directoryCompared[stateName] = (measurements.directoryCompared[stateName] || 0) + 1;
+  }
+  for (const k of Object.keys(measurements.states)) {
+    if (/^(modifier|verified_in|verified_folded|verified_post|not_listed_with|.* \()/.test(k)) continue;
+    const openable = (buckets.get(k) || []).filter(reachable).length;
+    if (openable < 2) measurements.states[`${k} (fewer than two the Directory can open: ${openable})`] = openable;
+    if (openable >= 2) check(`two ${k} examples were compared in the Directory`, (measurements.directoryCompared[k] || 0) >= 2, `${measurements.directoryCompared[k] || 0}`);
+  }
+  await page.close();
+
+  // ---- a phone: 390 x 844 ----
+  page = await openPage({ width: 390, height: 844 });
+  measurements.phone = [];
+  const phonePicks = [];
+  for (const r of [...picked].sort((a, b) => b.depth - a.depth)) if (!phonePicks.some((x) => x.why === r.why)) phonePicks.push(r);
+  for (const r of phonePicks) {
+    const n = r.node;
+    const label = `phone ${r.why}: ${n.name} (${n.id})`;
+    await selectId(n.id);
+    const panelOpen = await page.locator("#info-panel.open").count();
+    check(`${label} — the panel opens`, panelOpen === 1, "panel closed");
+    const geo = await page.evaluate(() => {
+      const box = (el) => (el ? el.getBoundingClientRect() : null);
+      const type = document.getElementById("sits-under-parent-type");
+      const btn = document.getElementById("btn-sits-under-parent");
+      const panel = document.getElementById("info-panel");
+      const bt = box(btn), ty = box(type);
+      return {
+        typeBelow: !type || !type.textContent.trim() || (ty.top >= bt.bottom - 1 && ty.left >= bt.left - 1),
+        panelFits: panel.scrollWidth <= panel.clientWidth + 1,
+        rowFits: !btn || bt.right <= innerWidth + 1,
+      };
+    });
+    check(`${label} — the parent's type sits under its button`, geo.typeBelow, JSON.stringify(geo));
+    check(`${label} — nothing in the panel overflows sideways`, geo.panelFits && geo.rowFits, JSON.stringify(geo));
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `phone_${r.why}_panel.png`) });
+    await page.locator("#info-close").click();
+    await page.waitForTimeout(500);
+    const lin = await page.evaluate(() => {
+      const items = [...document.querySelectorAll("#bc-items .bc-item")];
+      const tops = new Set(items.map((e) => Math.round(e.getBoundingClientRect().top)));
+      const wrap = document.getElementById("bc-key-wrap");
+      const bc = document.getElementById("breadcrumb").getBoundingClientRect();
+      return {
+        oneRow: tops.size === 1,
+        keyClosed: wrap ? !wrap.open : null,
+        height: Math.round(bc.height),
+        pageFits: document.documentElement.scrollWidth <= innerWidth + 1,
+        visible: bc.height > 0 && getComputedStyle(document.getElementById("breadcrumb")).display !== "none",
+      };
+    });
+    check(`${label} — the chips are on one row`, lin.oneRow, JSON.stringify(lin));
+    check(`${label} — the key starts closed`, lin.keyClosed === true, JSON.stringify(lin));
+    check(`${label} — the lineage is short (under 130px with the key closed)`, lin.visible && lin.height < 130, JSON.stringify(lin));
+    check(`${label} — the page does not overflow sideways`, lin.pageFits, JSON.stringify(lin));
+    check(`${label} — the unit being read is the last chip, in view`, await page.evaluate(() => { const c = document.querySelectorAll("#bc-items .bc-item"); const last = c[c.length - 1]; const box = document.getElementById("bc-items").getBoundingClientRect(); const l = last.getBoundingClientRect(); return l.right <= box.right + 1; }), "last chip scrolled out of view");
+    measurements.phone.push({ why: r.why, height: lin.height });
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `phone_${r.why}_lineage.png`) });
+    await page.locator("#bc-key-wrap > summary").click();
+    await page.waitForTimeout(200);
+    const keyOpen = await page.locator("#bc-key").innerText().catch(() => "");
+    check(`${label} — the key opens and says what the marks mean`, keyOpen.length > 10, keyOpen);
+    if (SHOTS && phonePicks.indexOf(r) === 0) await page.screenshot({ path: path.join(SHOTS, `phone_${r.why}_lineage_key_open.png`) });
+    await page.locator("#bc-key-wrap > summary").click();
+    await page.waitForTimeout(150);
+  }
   check("no page error", pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "));
   measurements.examples = picked.length;
   await browser.close();
@@ -390,5 +521,5 @@ try {
 } finally {
   server.close();
 }
-console.log(JSON.stringify({ ok: failures.length === 0, failures: failures.slice(0, 60), failureCount: failures.length, measurements }, null, 2));
+console.log(JSON.stringify({ ok: failures.length === 0, failures: failures.slice(0, 200), failureCount: failures.length, measurements }, null, 2));
 process.exit(failures.length === 0 ? 0 : 1);

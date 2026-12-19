@@ -1817,14 +1817,14 @@ class FrontendWordingTests(unittest.TestCase):
         body = self._placement_renderer()
         for state, phrase in {
             "listed": "its parent's official page lists it",
-            "listed, same read": "the same page read above lists it",
+            "listed, same read": "the same page its existence check read lists it",
             "listed in the site chrome": "in its site-wide navigation",
             "not listed": "does not list it as a heading or link — no claim either way",
             # A post IS checked against a page — its organisation's — and that
             # one reading is published as its existence, never repeated here
             # as a second, independent finding about the edge.
             "position": "not claimed separately",
-            "unreachable": "its parent is a curated grouping with no official page of its own",
+            "unreachable": "its parent has no official page on record to read this link against",
             "nothing": "no evidence recorded for where this sits in the hierarchy",
         }.items():
             with self.subTest(state=state):
