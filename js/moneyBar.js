@@ -19,7 +19,7 @@
 //     each at its own signed amount. Nothing is taken in absolute value for
 //     what is printed; widths are lengths on the axis, never a printed figure.
 //   * The net total is marked at the published `total`.
-//   * Every segment is a printed line, so every segment is filled (measured).
+//   * Every segment is a figure from the statement, so every segment is filled (a header's is a sum of printed lines).
 //     Estimates are not drawn: the block publishes their names, not amounts.
 //   * "Not attributed" is the arithmetic gap and is never used for toNoNode.
 
@@ -36,15 +36,24 @@ export function formatMoneyBarAmount(value) {
   return `${amount < 0 ? "\u2212" : ""}$${Math.round(Math.abs(amount)).toLocaleString("en-US")}`;
 }
 
-export const MONEY_BAR_TITLE = "The Treasury statement\u2019s lines under this unit, and where each landed in this graph";
+
+export const MONEY_BAR_TITLE = "The Treasury statement\u2019s figures under this unit, and where each landed in this graph";
+export const MONEY_BAR_IDLE = "Tap or hover over a segment to read its line.";
 
 const LANDING = {
   child: { cls: "is-landed", words: (name) => `landed on ${name}, a child of this unit` },
   descendant: { cls: "is-landed", words: (name) => `landed on ${name}, deeper in this unit` },
   elsewhere: { cls: "is-elsewhere", words: (name) => `measured as ${name}, drawn outside this unit; the money stays in this total` },
-  none: { cls: "is-no-node", words: () => "a line printed beneath this unit that this graph has no node for" },
+  none: { cls: "is-no-node", words: () => "this graph has no node for it" },
 };
-const KIND_WORDS = { receipts: "receipts line", header: "header, at the sum of its lines", line: "line" };
+// What each kind of part IS. A line is printed by the statement; a header's
+// figure is a sum this repository performed over printed lines; a receipts part
+// is the section's receipts-type lines taken together. Never conflate them.
+const KIND_WORDS = {
+  line: "A line the statement prints",
+  header: "The sum of the lines the statement prints beneath this header",
+  receipts: "The section\u2019s receipts-type lines, taken together",
+};
 
 export function moneyBarParts(node) {
   const block = node && node.treasury_sum;
@@ -61,12 +70,12 @@ function describePart(part) {
   const landing = LANDING[part.where] || LANDING.none;
   const name = String(part.nodeName || part.nodeId || "a node");
   const kind = KIND_WORDS[part.kind] || KIND_WORDS.line;
-  return `${moneyBarLabel(part)}. ${kind[0].toUpperCase()}${kind.slice(1)}; ${landing.words(name)}.`;
+  return `${moneyBarLabel(part)}. ${kind}; ${landing.words(name)}.`;
 }
 
-// options.select(id): called when a segment that landed on a node is chosen.
-// options.canSelect(id): false when this view cannot open that node, in which
-// case the segment is drawn but is not a control.
+// options.select(id): opens a node; called only by the readout's Open button.
+// options.canSelect(id): false when this view cannot open that node.
+// options.listBelow: true when the caller also draws the parts as a list.
 export function buildMoneyBar(node, options = {}) {
   const block = moneyBarParts(node);
   if (!block) return null;
@@ -104,11 +113,54 @@ export function buildMoneyBar(node, options = {}) {
   track.setAttribute("role", "group");
   track.setAttribute("aria-label", MONEY_BAR_TITLE);
 
+  // The readout: a chosen segment stays here until another is chosen; hover
+  // previews on a mouse. The Open button lives here, never on the segment.
   const read = document.createElement("div");
   read.className = "money-bar-read";
   read.setAttribute("aria-live", "polite");
-  const idleText = "Hover over or focus a segment to read its line.";
-  read.textContent = idleText;
+  const readText = document.createElement("span");
+  readText.className = "money-bar-read-text";
+  const readOpen = document.createElement("button");
+  readOpen.type = "button";
+  readOpen.className = "money-open";
+  readOpen.hidden = true;
+  read.appendChild(readText);
+  read.appendChild(readOpen);
+  readText.textContent = MONEY_BAR_IDLE;
+
+  const segs = [];
+  let chosen = -1;
+  const openableIndex = (part) => Boolean(select) && (part.where === "child" || part.where === "descendant") && part.nodeId && canSelect(part.nodeId);
+  const showChosen = () => {
+    if (chosen < 0) {
+      readText.textContent = MONEY_BAR_IDLE;
+      readOpen.hidden = true;
+      return;
+    }
+    const part = parts[chosen];
+    readText.textContent = describePart(part);
+    if (openableIndex(part)) {
+      readOpen.hidden = false;
+      readOpen.textContent = `Open ${part.nodeName || part.nodeId}`;
+      readOpen.setAttribute("data-select-id", String(part.nodeId));
+    } else {
+      readOpen.hidden = true;
+      readOpen.removeAttribute("data-select-id");
+    }
+  };
+  const choose = (index) => {
+    chosen = index;
+    segs.forEach((el, i) => {
+      el.classList.toggle("is-chosen", i === index);
+      el.setAttribute("aria-pressed", i === index ? "true" : "false");
+    });
+    showChosen();
+  };
+  readOpen.addEventListener("click", () => {
+    if (chosen < 0 || !select) return;
+    const part = parts[chosen];
+    if (openableIndex(part)) select(part.nodeId);
+  });
 
   let cursorPositive = 0;
   let cursorNegative = 0;
@@ -116,18 +168,16 @@ export function buildMoneyBar(node, options = {}) {
     const amount = FINITE(part.amount);
     const landing = LANDING[part.where] || LANDING.none;
     const text = describePart(part);
-    const openable = Boolean(select) && (part.where === "child" || part.where === "descendant") && part.nodeId && canSelect(part.nodeId);
-    const seg = document.createElement(openable ? "button" : "span");
-    if (openable) seg.type = "button";
-    else seg.tabIndex = 0;
-    seg.className = `money-seg ${landing.cls}${amount !== null && amount < 0 ? " is-negative" : ""}${openable ? " is-control" : ""}`;
+    const seg = document.createElement("button");
+    seg.type = "button";
+    seg.className = `money-seg ${landing.cls}${amount !== null && amount < 0 ? " is-negative" : ""}`;
     seg.setAttribute("data-part-index", String(index));
     seg.setAttribute("data-where", String(part.where));
+    seg.setAttribute("data-kind", String(part.kind));
     seg.setAttribute("data-label", moneyBarLabel(part));
     seg.setAttribute("data-side", amount !== null && amount < 0 ? "negative" : "positive");
-    if (openable) seg.setAttribute("data-select-id", String(part.nodeId));
-    seg.setAttribute("aria-label", openable ? `${text} Select ${part.nodeName || part.nodeId}.` : text);
-    if (!openable) seg.setAttribute("role", "img");
+    seg.setAttribute("aria-label", text);
+    seg.setAttribute("aria-pressed", "false");
     seg.title = text;
     let start = 0;
     let width = 0;
@@ -142,13 +192,11 @@ export function buildMoneyBar(node, options = {}) {
     }
     seg.style.left = `${start.toFixed(4)}%`;
     seg.style.width = `${width.toFixed(4)}%`;
-    const show = () => { read.textContent = text; };
-    const hide = () => { if (!root.contains(document.activeElement) || document.activeElement === document.body) read.textContent = idleText; };
-    seg.addEventListener("mouseenter", show);
-    seg.addEventListener("focus", show);
-    seg.addEventListener("mouseleave", hide);
-    seg.addEventListener("blur", hide);
-    if (openable) seg.addEventListener("click", () => select(part.nodeId));
+    seg.addEventListener("mouseenter", () => { readText.textContent = text; readOpen.hidden = true; });
+    seg.addEventListener("mouseleave", showChosen);
+    seg.addEventListener("focus", () => choose(index));
+    seg.addEventListener("click", () => choose(index));
+    segs.push(seg);
     track.appendChild(seg);
   });
 
@@ -168,10 +216,8 @@ export function buildMoneyBar(node, options = {}) {
     mark.setAttribute("aria-label", netText);
     mark.title = netText;
     mark.style.left = `${at(net).toFixed(4)}%`;
-    mark.addEventListener("mouseenter", () => { read.textContent = netText; });
-    mark.addEventListener("focus", () => { read.textContent = netText; });
-    mark.addEventListener("mouseleave", () => { read.textContent = idleText; });
-    mark.addEventListener("blur", () => { read.textContent = idleText; });
+    mark.addEventListener("focus", () => { readText.textContent = netText; readOpen.hidden = true; });
+    mark.addEventListener("blur", showChosen);
     track.appendChild(mark);
   }
   root.appendChild(track);
@@ -189,15 +235,15 @@ export function buildMoneyBar(node, options = {}) {
     key.appendChild(li);
   };
   const used = new Set(parts.map((p) => (LANDING[p.where] || LANDING.none).cls));
-  if (used.has("is-landed")) entry("is-landed", "landed on a node in this unit (select it)");
-  if (used.has("is-no-node")) entry("is-no-node", "the unit\u2019s own printed line, no node in this graph");
-  if (used.has("is-elsewhere")) entry("is-elsewhere", "measured under a unit drawn elsewhere");
+  if (used.has("is-landed")) entry("is-landed", "landed on a node in this unit (choose it, then open it from the readout)");
+  if (used.has("is-no-node")) entry("is-no-node", "this unit\u2019s own figure, no node in this graph for it");
+  if (used.has("is-elsewhere")) entry("is-elsewhere", "measured under a unit drawn elsewhere (outlined)");
   const zeroKey = document.createElement("li");
   const zeroSwatch = document.createElement("span");
   zeroSwatch.className = "money-swatch is-zero";
   zeroSwatch.setAttribute("aria-hidden", "true");
   zeroKey.appendChild(zeroSwatch);
-  zeroKey.appendChild(document.createTextNode("zero line: receipts and other negative lines sit to its left"));
+  zeroKey.appendChild(document.createTextNode("zero line: negative amounts sit to its left"));
   key.appendChild(zeroKey);
   if (net !== null) {
     const netKey = document.createElement("li");
@@ -213,12 +259,14 @@ export function buildMoneyBar(node, options = {}) {
   const notes = document.createElement("p");
   notes.className = "money-bar-notes";
   const gap = FINITE(block.notAttributed) || 0;
-  const bits = ["Every segment is a line the Treasury prints, so every segment is filled: none is an estimate."];
+  const bits = ["Every segment is a figure from the statement (a header\u2019s segment is the sum of its printed lines); none is an estimate."];
   if (Array.isArray(block.estimatedChildren) && block.estimatedChildren.length) {
-    bits.push("Estimated shares of this unit\u2019s unlined children are not drawn: the statement\u2019s block names those children and publishes no amount for them.");
+    bits.push("This block carries no amounts for this unit\u2019s unlined children: their shares are apportioned from the parts that reach no node, and they are not drawn here.");
   }
   const smallest = Math.min(...parts.map((p) => (FINITE(p.amount) === null ? Infinity : Math.abs(FINITE(p.amount)))));
-  if (smallest / span < 0.01) bits.push("A part too small to see at this scale is still a segment, drawn at its true width: tab to it, or read it in the list below.");
+  if (smallest / span < 0.01) {
+    bits.push(`A part too small to see at this scale is still a segment, drawn at its true width: reach it with the Tab key${options.listBelow ? ", or read it in the list below" : ""}.`);
+  }
   if (Math.abs(gap) > 0.005) bits.push(`Not attributed: ${formatMoneyBarAmount(gap)} \u2014 the parts do not sum to the total by this amount, so the net marker does not meet the end of the stack.`);
   notes.textContent = bits.join(" ");
   root.appendChild(notes);

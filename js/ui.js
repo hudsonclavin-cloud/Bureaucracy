@@ -3785,6 +3785,7 @@ function buildTreasurySumLines(node) {
   const bar = buildMoneyBar(node, {
     select: (id) => { revealAndSelect(id); },
     canSelect: () => Boolean(state.graph),
+    listBelow: true,
   });
   if (bar) host.appendChild(bar);
   const list = document.createElement("ul");
