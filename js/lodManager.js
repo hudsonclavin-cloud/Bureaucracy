@@ -102,6 +102,17 @@ const LEVELS = [
   },
 ];
 
+// A tier is held until the camera has gone this far past its boundary, in the
+// direction of the change. The zoom is lerped toward a target and a trackpad
+// sends small deltas in both directions, so a camera hovering at 500 units
+// crossed the boundary again and again and every node of the depth between
+// the two tiers was hidden and shown with it (measured by
+// scripts/frontend_stability.mjs: 7 to 14 nodes reversing 12 to 27 times in
+// one 270-frame hover, 3,785 nodes going together on a deeper tree). One
+// crossing in each direction is still one crossing; only the hovering is
+// absorbed. The margin is relative so it means the same at every tier.
+const TIER_HOLD_MARGIN = 0.06;
+
 const HALO_ROOTS = new Set([
   "constitution",
   "legislative branch",
@@ -178,6 +189,28 @@ const CLUSTER_THRESHOLDS = {
 };
 
 export function createLodManager({ maxDepth = Infinity } = {}) {
+  let heldLevel = null;
+  // The tier for a distance, given the tier the last frame held.
+  function levelWithHold(cameraDistance) {
+    const raw = getLevelForDistance(cameraDistance);
+    if (heldLevel === null || !Number.isFinite(cameraDistance) || raw.level === heldLevel.level) {
+      heldLevel = raw;
+      return raw;
+    }
+    if (raw.level < heldLevel.level) {
+      // Moving out: only once it is beyond the boundary by the margin.
+      const out = getLevelForDistance(cameraDistance / (1 + TIER_HOLD_MARGIN));
+      if (out.level < heldLevel.level) {
+        heldLevel = out;
+      }
+    } else {
+      const inward = getLevelForDistance(cameraDistance * (1 + TIER_HOLD_MARGIN));
+      if (inward.level > heldLevel.level) {
+        heldLevel = inward;
+      }
+    }
+    return heldLevel;
+  }
   return {
     thresholds: DISTANCE_THRESHOLDS,
     levels: LEVELS,
@@ -185,7 +218,7 @@ export function createLodManager({ maxDepth = Infinity } = {}) {
       return getLevelForDistance(cameraDistance).level;
     },
     updateLOD({ cameraDistance, rootNode, maxDepthFilter = Infinity }) {
-      const levelConfig = getLevelForDistance(cameraDistance);
+      const levelConfig = levelWithHold(cameraDistance);
       const manualDepth = Number.isFinite(maxDepthFilter)
         ? Math.min(maxDepthFilter, maxDepth)
         : maxDepth;
