@@ -51,6 +51,9 @@ const dom = {
   verificationSources: null,
   verificationLastVerified: null,
   verificationPlacement: null,
+  sitsUnder: null,
+  sitsUnderParent: null,
+  sitsUnderType: null,
   verificationBadge: null,
   togglesWrap: null,
   toggleUnverified: null,
@@ -696,6 +699,7 @@ function renderBreadcrumb(nodeObj) {
 
   dom.breadcrumb.replaceChildren();
   const fragment = document.createDocumentFragment();
+  const marksUsed = new Map();
   path.forEach((item, index) => {
     if (index > 0) {
       const separator = document.createElement("span");
@@ -706,11 +710,97 @@ function renderBreadcrumb(nodeObj) {
 
     const crumb = document.createElement("span");
     crumb.className = "bc-item";
-    crumb.textContent = item.data.name.length > 28 ? `${item.data.name.slice(0, 26)}…` : item.data.name;
-    makeInteractiveRow(crumb, `Go to ${item.data.name}`, () => state.graph.setSelectedNode(item));
+    let ariaLabel = `Go to ${item.data.name}`;
+    // The mark on a hop is computed from that node's OWN fields and says only
+    // what they say about its link to the parent before it. There is no mark
+    // for the chain: a path is as strong as its weakest hop, and a summary
+    // would read as more than any hop carries.
+    if (index > 0 && !item.data.isCandidate) {
+      const mark = placementMark(item.data);
+      marksUsed.set(mark.glyph, mark.label);
+      const badge = document.createElement("span");
+      badge.className = "bc-mark";
+      badge.setAttribute("role", "img");
+      badge.setAttribute("aria-label", `Link to ${path[index - 1].data.name}: ${mark.label}`);
+      badge.title = `Link to its parent, ${path[index - 1].data.name}: ${mark.label}`;
+      badge.textContent = mark.glyph;
+      crumb.appendChild(badge);
+      ariaLabel += `. Link to its parent: ${mark.label}`;
+    }
+    crumb.appendChild(document.createTextNode(item.data.name.length > 28 ? `${item.data.name.slice(0, 26)}…` : item.data.name));
+    makeInteractiveRow(crumb, ariaLabel, () => state.graph.setSelectedNode(item));
     fragment.appendChild(crumb);
   });
   dom.breadcrumb.appendChild(fragment);
+  renderBreadcrumbKey(marksUsed);
+}
+
+// One line saying what each mark above means, listing only the marks on this
+// path. The marks are per hop; the line says so and claims nothing for the path.
+function renderBreadcrumbKey(marksUsed) {
+  let key = document.getElementById("bc-key");
+  if (!key) {
+    key = document.createElement("div");
+    key.id = "bc-key";
+    dom.breadcrumb.parentElement.appendChild(key);
+  }
+  if (!marksUsed.size) {
+    key.textContent = "";
+    key.style.display = "none";
+    return;
+  }
+  key.style.display = "";
+  key.textContent = `Mark = that unit's own link to the one before it: ${[...marksUsed].map(([glyph, label]) => `${glyph} ${label}`).join(" · ")}`;
+}
+
+// "Sits under": the parent, one click away, and the one sentence this node's
+// own fields support about the link. The sentence is the placement line itself
+// (renderPlacementLine), moved up here, so there is one wording for one state.
+function ensureSitsUnderRow() {
+  if (dom.sitsUnder) return dom.sitsUnder;
+  if (!dom.infoType || !dom.verificationPlacement) return null;
+  const row = document.createElement("div");
+  row.id = "info-sits-under";
+  row.style.display = "none";
+  const head = document.createElement("div");
+  head.className = "sits-under-head";
+  const label = document.createElement("span");
+  label.className = "sits-under-label";
+  label.textContent = "Sits under";
+  const parentButton = document.createElement("button");
+  parentButton.type = "button";
+  parentButton.id = "btn-sits-under-parent";
+  parentButton.className = "sits-under-parent";
+  const parentType = document.createElement("span");
+  parentType.id = "sits-under-parent-type";
+  parentType.className = "sits-under-type";
+  head.append(label, parentButton, parentType);
+  row.appendChild(head);
+  dom.infoType.insertAdjacentElement("afterend", row);
+  dom.sitsUnder = row;
+  dom.sitsUnderParent = parentButton;
+  dom.sitsUnderType = parentType;
+  return row;
+}
+
+function renderSitsUnder(nodeObj) {
+  const row = ensureSitsUnderRow();
+  if (!row) return;
+  const parent = nodeObj.parent;
+  const shows = Boolean(parent && parent.data && !nodeObj.isCluster && !nodeObj.data.isCandidate);
+  if (shows) {
+    if (dom.verificationPlacement.parentElement !== row) row.appendChild(dom.verificationPlacement);
+  } else if (dom.verificationPlacement.parentElement === row) {
+    dom.verificationLastVerified.insertAdjacentElement("afterend", dom.verificationPlacement);
+  }
+  row.style.display = shows ? "block" : "none";
+  if (!shows) return;
+  const fullName = String(parent.data.name || "");
+  setText(dom.sitsUnderParent, fullName);
+  dom.sitsUnderParent.setAttribute("aria-label", `Select ${fullName}, the unit this one sits under`);
+  dom.sitsUnderParent.title = `Select ${fullName}`;
+  dom.sitsUnderParent.onclick = () => state.graph.setSelectedNode(parent);
+  setText(dom.sitsUnderType, parent.data.type ? String(parent.data.type) : "");
 }
 
 function ensureOriginUi() {
@@ -2397,6 +2487,77 @@ function hostnameOf(url) {
   }
 }
 
+// What a link to the parent is, as that NODE's own published fields say it,
+// with the parent consulted only for what kind of body it is. One classifier
+// feeds the sentence, the "Sits under" row and the mark on each lineage hop,
+// so the three cannot drift apart. It reads fields and decides nothing else.
+const directoryPlacement = {
+  listed_under_parent_in_federal_register_agency_directory: "the Federal Register's agency directory files it under its parent here",
+  listed_under_parent_in_us_government_manual: "the United States Government Manual files it under its parent here",
+  listed_under_organization_in_opm_plum_archive: "OPM's PLUM archive, the previous administration's reported positions, files a post of this title under its organisation here",
+  listed_under_organization_in_opm_current_plum_export: "OPM's current PLUM export files a post of this title under its organisation here",
+  listed_under_committee_in_senate_committee_list: "the Senate's official committee list carries it under its committee here",
+  listed_under_committee_in_house_clerk_committee_list: "the House Clerk's official committee list carries it under its committee here",
+};
+
+function classifyPlacement(data) {
+  if (data.isCandidate) return "candidate";
+  if (String(data.synthetic || "") === "treasury_receipts") return "receipts";
+  if (String(data.type || "") === "Treasury accounting line") return "accounting_line";
+  if (data.placementVerified === true) {
+    return directoryPlacement[String(data.placementMethod || "")] ? "verified_directory" : "verified";
+  }
+  if (isReplacedUnit(data)) return "superseded";
+  if (data.placementVerified === false) return "not_listed";
+  if (/position/i.test(String(data.type || ""))) {
+    if (data.verificationMethod === "name_labelled_on_its_organisations_official_page") return "post_org_page";
+    return data.verificationMethod ? "post_document" : "post_none";
+  }
+  if (data.placementCheckable === false) return "uncheckable";
+  return "nothing";
+}
+
+// Why a parent has no page to read this link against, said only as far as the
+// PARENT's own published record goes. An "editorial_grouping" record is the one
+// that says the parent is this graph's own drawing. A parent with no source and
+// no record at all keeps the wording the page has always used for it.
+function uncheckableParentKind(parentData) {
+  const record = parentData && parentData.verificationNoDocument;
+  const kind = record && typeof record === "object" ? String(record.kind || "") : "";
+  if (kind === "editorial_grouping" || kind === "curated_count_label" || kind === "not_on_a_gov_host") return kind;
+  if (parentData && !kind && !(Array.isArray(parentData.sourceUrls) && parentData.sourceUrls.length)) return "unsourced";
+  return "other";
+}
+
+// One mark per hop: a glyph, a short phrase and the key it belongs to. The
+// glyph is never the only carrier (title and aria-label say it in words).
+const PLACEMENT_MARKS = {
+  verified: { glyph: "✓", label: "its parent's official page lists it" },
+  verified_directory: { glyph: "✓", label: "an official list files it under its parent" },
+  not_listed: { glyph: "○", label: "its parent's page was read and does not list it; no claim either way" },
+  uncheckable: { glyph: "◇", label: "its parent has no page to read this link against" },
+  ancestor: { glyph: "↑", label: "a directory files it under a higher unit, not this parent" },
+  disagreement: { glyph: "≠", label: "two sources disagree about its parent" },
+  post: { glyph: "·", label: "a post: placement is not claimed from the page that names it" },
+  superseded: { glyph: "†", label: "a replaced unit" },
+  accounting: { glyph: "Σ", label: "a Treasury accounting line, not an organisation" },
+  nothing: { glyph: "?", label: "nothing has checked this link" },
+};
+
+function placementMark(data) {
+  const state = classifyPlacement(data);
+  if (data.placementDirectoryDisagreement && typeof data.placementDirectoryDisagreement === "object") return PLACEMENT_MARKS.disagreement;
+  if (state !== "verified" && state !== "verified_directory" && data.placementDirectoryAncestor && typeof data.placementDirectoryAncestor === "object") {
+    return PLACEMENT_MARKS.ancestor;
+  }
+  if (state === "verified" || state === "verified_directory" || state === "not_listed" || state === "uncheckable" || state === "superseded") return PLACEMENT_MARKS[state];
+  if (state === "receipts" || state === "accounting_line") return PLACEMENT_MARKS.accounting;
+  if (state.startsWith("post_")) return PLACEMENT_MARKS.post;
+  return PLACEMENT_MARKS.nothing;
+}
+
+let placementParentData = null;
+
 function renderPlacementLine(data, isRoot = false) {
   if (!dom.verificationPlacement) return;
   if (isRoot) {
@@ -2418,14 +2579,29 @@ function renderPlacementLine(data, isRoot = false) {
     );
     return;
   }
-  const isPosition = /position/i.test(String(data.type || ""));
   const checked = data.placementVerifiedAt
     ? new Date(data.placementVerifiedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" })
     : null;
   dom.verificationPlacement.replaceChildren();
   const add = (text) => dom.verificationPlacement.appendChild(document.createTextNode(text));
-  if (String(data.synthetic || "") === "treasury_receipts") {
+  const addLink = (url, label) => {
+    const link = document.createElement("a");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = label;
+    dom.verificationPlacement.appendChild(link);
+  };
+  const kind = classifyPlacement(data);
+  const isPosition = /position/i.test(String(data.type || ""));
+  if (kind === "receipts") {
     add("Placement: a Treasury accounting line, placed beneath the unit whose published total it reconciles; not an organisation and not checked against any page");
+    return;
+  }
+  if (kind === "accounting_line") {
+    // Whatever a parent's page does or does not list, a statement line is not
+    // an organisation it could list.
+    add("Placement: a Treasury accounting line, not an organisation — a parent's page listing it or not listing it says nothing about where it sits");
     return;
   }
   const disagreement = data.placementDirectoryDisagreement;
@@ -2444,29 +2620,15 @@ function renderPlacementLine(data, isRoot = false) {
     dom.verificationPlacement.appendChild(document.createElement("br"));
     add(`${directoryName(disagreement.source)} files it under "${disagreement.listedUnder}", not under its parent here — the two sources disagree, and neither is resolved`);
   };
-  const directoryPlacement = {
-    listed_under_parent_in_federal_register_agency_directory: "the Federal Register's agency directory files it under its parent here",
-    listed_under_parent_in_us_government_manual: "the United States Government Manual files it under its parent here",
-    listed_under_organization_in_opm_plum_archive: "OPM's PLUM archive, the previous administration's reported positions, files a post of this title under its organisation here",
-    listed_under_organization_in_opm_current_plum_export: "OPM's current PLUM export files a post of this title under its organisation here",
-    listed_under_committee_in_senate_committee_list: "the Senate's official committee list carries it under its committee here",
-    listed_under_committee_in_house_clerk_committee_list: "the House Clerk's official committee list carries it under its committee here",
-  }[String(data.placementMethod || "")];
-  if (data.placementVerified === true && directoryPlacement) {
-    add(`Placement: ${directoryPlacement}, as "${data.placementMatchedText || ""}" on `);
-    if (isHttpUrl(data.placementUrl)) {
-      const link = document.createElement("a");
-      link.href = data.placementUrl;
-      link.target = "_blank";
-      link.rel = "noopener";
-      link.textContent = hostnameOf(data.placementUrl);
-      dom.verificationPlacement.appendChild(link);
-    }
+  const directoryText = directoryPlacement[String(data.placementMethod || "")];
+  if (kind === "verified_directory") {
+    add(`Placement: ${directoryText}, as "${data.placementMatchedText || ""}" on `);
+    if (isHttpUrl(data.placementUrl)) addLink(data.placementUrl, hostnameOf(data.placementUrl));
     if (checked) add(` · list fetched ${checked}`);
     addDisagreement();
     return;
   }
-  if (data.placementVerified === true) {
+  if (kind === "verified") {
     // The claim carries its own audit trail: the page, and the label on it.
     // When it is the same page and the same read as the existence line above,
     // say so — one fetch must not read as two independent checks.
@@ -2480,19 +2642,31 @@ function renderPlacementLine(data, isRoot = false) {
     // account of itself, and the panel says which.
     const where = data.placementMatchedIn === "navigation" ? " in its site-wide navigation" : "";
     add(sameRead ? `Placement: the same page read above lists it${where}${label} on ` : `Placement: its parent's official page lists it${where}${label} on `);
-    if (isHttpUrl(data.placementUrl)) {
-      const link = document.createElement("a");
-      link.href = data.placementUrl;
-      link.target = "_blank";
-      link.rel = "noopener";
-      link.textContent = hostnameOf(data.placementUrl);
-      dom.verificationPlacement.appendChild(link);
-    } else {
-      add("an official page");
-    }
+    if (isHttpUrl(data.placementUrl)) addLink(data.placementUrl, hostnameOf(data.placementUrl));
+    else add("an official page");
     if (checked) add(` · checked ${checked}`);
-  } else if (data.placementVerified === false) {
+  } else if (kind === "superseded") {
+    const asOf = data.supersededOn ? ` as of ${data.supersededOn}` : "";
+    add(`Placement: this unit is recorded as replaced${asOf}; where it sat is kept as part of the record of what the government used to be, and nothing here says the link holds now`);
+  } else if (kind === "not_listed") {
     add(`Placement: its parent's official page was read${checked ? ` ${checked}` : ""} and does not list it as a heading or link — no claim either way`);
+    // The page that was read, where the record names it, so the negative can be
+    // audited. Absent (an older graph), the sentence above stands as it was.
+    const pages = Array.isArray(data.placementUrlsRead) ? data.placementUrlsRead.filter((url) => isHttpUrl(url)) : [];
+    if (pages.length) {
+      add(` · page${pages.length === 1 ? "" : "s"} read: `);
+      pages.forEach((url, index) => {
+        if (index > 0) add(", ");
+        let shown = hostnameOf(url);
+        try {
+          const path = new URL(url).pathname.replace(/\/$/, "");
+          if (path) shown += path.length > 36 ? `${path.slice(0, 34)}…` : path;
+        } catch (_error) {
+          /* hostname alone */
+        }
+        addLink(url, shown);
+      });
+    }
   } else if (isPosition && data.verificationMethod === "name_labelled_on_its_organisations_official_page") {
     // Positions ARE checked against a page now — their organisation's — but
     // that read is published above as the post's existence and is never
@@ -2509,8 +2683,17 @@ function renderPlacementLine(data, isRoot = false) {
   } else if (isPosition) {
     // Nothing recorded names the post, so nothing is "shown above".
     add("Placement: no evidence recorded for where this post sits in the hierarchy");
-  } else if (data.placementCheckable === false) {
-    add("Placement: could not be checked — its parent is a curated grouping with no official page of its own");
+  } else if (kind === "uncheckable") {
+    const why = uncheckableParentKind(placementParentData);
+    add(
+      {
+        editorial_grouping: "Placement: could not be checked — its parent is a grouping this graph draws, not a body a document lists, so no document is expected to state this link",
+        curated_count_label: "Placement: could not be checked — its parent is a label this graph writes with a count in it, not a body a document lists, so no page was read for this link",
+        not_on_a_gov_host: "Placement: could not be checked — its parent's page is not on a government host, so none was read for this link",
+        unsourced: "Placement: could not be checked — its parent is a curated grouping with no official page of its own",
+        other: "Placement: could not be checked — its parent has no official page on record to read this link against",
+      }[why],
+    );
   } else {
     add("Placement: no evidence recorded for where this sits in the hierarchy");
   }
@@ -5318,7 +5501,9 @@ function renderInfoPanel(nodeObj) {
   if (dom.btnTraceOrigin) {
     renderOriginTrace(nodeObj);
   }
+  placementParentData = nodeObj.parent && nodeObj.parent.data ? nodeObj.parent.data : null;
   renderVerificationPanel(data, !nodeObj.isCluster && !data.isCandidate && nodeObj === state.graph.getRootNode());
+  renderSitsUnder(nodeObj);
   renderBreadcrumb(nodeObj);
   // A different node starts at the top; a re-render of the same one keeps
   // the reader's place.

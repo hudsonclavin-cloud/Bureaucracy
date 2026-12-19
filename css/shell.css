@@ -222,6 +222,21 @@ a { color: var(--gold); } a:hover { color: var(--gold-bright); }
 }
 .bc-item:hover, .bc-item:focus-visible { border-color: var(--gold); color: var(--gold-bright); outline: none; }
 .bc-sep { font-size: 12px; color: var(--text-3); padding: 0 2px; }
+.bc-mark { display: inline-block; min-width: 14px; margin-right: 6px; text-align: center; font: 600 12px/1 var(--mono); color: var(--gold); }
+#bc-key { font-size: 12px; line-height: 1.4; color: var(--text-2); max-width: 100%; }
+
+/* "Sits under": the parent, and the one sentence this node's own fields support about the link. */
+#info-sits-under { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+.sits-under-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; margin-bottom: 6px; }
+.sits-under-label { font: 500 12px/1.4 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-3); }
+.sits-under-parent {
+  font: 600 14px/1.3 var(--sans); color: var(--gold-bright); background: none; cursor: pointer; text-align: left;
+  padding: 3px 8px; border-radius: var(--r-s); border: 1px solid var(--line-strong);
+}
+.sits-under-parent:hover, .sits-under-parent:focus-visible { border-color: var(--gold); outline: none; }
+.sits-under-type { font-size: 12px; color: var(--text-2); }
+#info-sits-under #verification-placement { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-2); }
+#info-sits-under #verification-placement a { color: var(--gold); }
 
 #controls-hint {
   position: fixed; top: calc(var(--topbar) + 12px); right: calc(var(--inspector) + 16px); z-index: 10; pointer-events: none;
